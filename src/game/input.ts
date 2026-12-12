@@ -32,6 +32,14 @@ export class KeyboardInput {
     skill3: false,
     skill4: false,
   }
+  private readonly pendingActionPresses: GameActionInput = {
+    attack: false,
+    dodge: false,
+    skill1: false,
+    skill2: false,
+    skill3: false,
+    skill4: false,
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -40,6 +48,7 @@ export class KeyboardInput {
     window.addEventListener('blur', this.clear)
     document.addEventListener('visibilitychange', this.handleVisibilityChange)
     canvas.addEventListener('pointerdown', this.focusCanvas)
+    canvas.addEventListener('pointerdown', this.handleCanvasPointerDown)
   }
 
   getMovement(): Readonly<PlayerMovementInput> {
@@ -54,6 +63,15 @@ export class KeyboardInput {
     return this.actionInput
   }
 
+  getPendingActionPresses(): Readonly<GameActionInput> {
+    return this.pendingActionPresses
+  }
+
+  clearPendingActionPresses(): void {
+    this.pendingActionPresses.attack = false
+    this.pendingActionPresses.dodge = false
+  }
+
   getHeldCodes(): string[] {
     return [...this.held]
   }
@@ -65,6 +83,7 @@ export class KeyboardInput {
 
   clear = (): void => {
     this.held.clear()
+    this.clearPendingActionPresses()
   }
 
   dispose(): void {
@@ -73,6 +92,7 @@ export class KeyboardInput {
     window.removeEventListener('blur', this.clear)
     document.removeEventListener('visibilitychange', this.handleVisibilityChange)
     this.canvas.removeEventListener('pointerdown', this.focusCanvas)
+    this.canvas.removeEventListener('pointerdown', this.handleCanvasPointerDown)
     this.clear()
   }
 
@@ -113,8 +133,17 @@ export class KeyboardInput {
     this.canvas.focus({ preventScroll: true })
   }
 
+  private handleCanvasPointerDown = (event: PointerEvent): void => {
+    if (event.pointerType === 'mouse' && event.button === 0) {
+      this.pendingActionPresses.attack = true
+    }
+  }
+
   private setKey(code: string, isDown: boolean): void {
     if (isDown) {
+      if (!this.held.has(code) && code === 'Space') {
+        this.pendingActionPresses.dodge = true
+      }
       const opposite = OPPOSITES[code]
       if (opposite) this.held.delete(opposite)
       this.held.add(code)

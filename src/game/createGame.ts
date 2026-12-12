@@ -1,6 +1,7 @@
 import {
   ACESFilmicToneMapping,
   BufferGeometry,
+  InstancedMesh,
   LineSegments,
   Material,
   Mesh,
@@ -16,7 +17,17 @@ import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
 import { TouchControls } from './touchControls'
 import { createGameState, getPlayerEntity } from './simulation/gameState'
-import { updatePlayerMovement } from './simulation/playerMovement'
+import { CombatSystem } from './combat/combatSystem'
+import { getAttackTuning } from './combat/attackSystem'
+import { DODGE_COOLDOWN_SECONDS } from './combat/dodgeSystem'
+import { applyDamage } from './combat/damageSystem'
+import { DamageNumberPool } from './combat/damageNumberPool'
+import {
+  createEnemyPresentation,
+  updateEnemyPresentation,
+} from './combat/createEnemyPresentation'
+import type { EnemyPresentation } from './combat/createEnemyPresentation'
+import type { CombatEvent } from './combat/types'
 import type {
   EntityId,
   GameActionInput,
@@ -39,6 +50,7 @@ interface DebugState {
   heldKeys: string[]
   heldActions: GameActionSlot[]
   touchMovement: { x: number; forward: number }
+  lastTouchMovement: { x: number; forward: number }
   actionInput: {
     attack: boolean
     dodge: boolean
@@ -46,6 +58,22 @@ interface DebugState {
     skill2: boolean
     skill3: boolean
     skill4: boolean
+  }
+  combat: {
+    attackPhase: string
+    comboStage: number
+    attackCooldown: number
+    comboWindow: number
+    dodgeActive: boolean
+    dodgeCooldown: number
+    invulnerability: number
+    dodgeDirection: { x: number; z: number }
+  }
+  enemy: null | {
+    id: EntityId
+    health: { current: number; maximum: number; isDead: boolean }
+    position: { x: number; y: number; z: number }
+    behavior: string
   }
   drawCalls: number
   triangles: number
@@ -56,8 +84,11 @@ interface DebugState {
 
 interface EclipseDebugApi {
   step(frames?: number, deltaSeconds?: number): void
+  setPaused(paused: boolean): void
   press(...codes: string[]): void
   release(...codes: string[]): void
+  pressAction(slot: GameActionSlot): void
+  damagePlayer(amount: number): number
   teleport(x: number, z: number): void
   state(): DebugState
 }
@@ -99,7 +130,7 @@ function mergeActionInputs(
 }
 
 export function createGame(root: HTMLElement): RunningGame {
-  document.title = 'PROJECT ECLIPSE | Stage 03'
+  document.title = 'PROJECT ECLIPSE | Stage 04'
 
   const shell = document.createElement('main')
   shell.className = 'game-shell'
@@ -119,9 +150,20 @@ export function createGame(root: HTMLElement): RunningGame {
       <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
       <div class="brand-subtitle">A DARK FANTASY ACTION RPG</div>
     </div>
-    <div class="stage-label"><span class="stage-dot"></span> STAGE 03 / BARBARIAN FOUNDATION</div>
+    <div class="stage-label"><span class="stage-dot"></span> STAGE 04 / BARBARIAN COMBAT</div>
   `
   shell.append(brand)
+
+  const combatHud = document.createElement('section')
+  combatHud.className = 'combat-hud'
+  combatHud.setAttribute('aria-label', 'Player health and resource')
+  combatHud.innerHTML = `
+    <div class="combat-hud-heading"><span>VITALITY</span><strong data-health-value>100 / 100</strong></div>
+    <div class="combat-health-track"><span data-health-fill></span></div>
+    <div class="combat-hud-heading combat-resource-heading"><span>RAGE</span><strong data-resource-value>0 / 100</strong></div>
+    <div class="combat-resource-track"><span data-resource-fill></span></div>
+  `
+  shell.append(combatHud)
 
   const debugPanel = document.createElement('section')
   debugPanel.className = 'debug-panel'
@@ -161,7 +203,8 @@ export function createGame(root: HTMLElement): RunningGame {
   controls.innerHTML = `
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
     <span><kbd>SHIFT</kbd> SPRINT</span>
-    <span><kbd>SPACE</kbd> DODGE INPUT</span>
+    <span><kbd>SPACE</kbd> DODGE</span>
+    <span>LEFT CLICK ATTACK</span>
     <span>CLICK SCENE TO FOCUS</span>
   `
   shell.append(controls)
@@ -177,6 +220,10 @@ export function createGame(root: HTMLElement): RunningGame {
   const webglValue = debugPanel.querySelector<HTMLElement>('[data-webgl]')
   const heldValue = debugPanel.querySelector<HTMLElement>('[data-held]')
   const actionValue = debugPanel.querySelector<HTMLElement>('[data-actions]')
+  const healthValue = combatHud.querySelector<HTMLElement>('[data-health-value]')
+  const healthFill = combatHud.querySelector<HTMLElement>('[data-health-fill]')
+  const resourceValue = combatHud.querySelector<HTMLElement>('[data-resource-value]')
+  const resourceFill = combatHud.querySelector<HTMLElement>('[data-resource-fill]')
 
   if (
     !fpsValue
@@ -188,6 +235,10 @@ export function createGame(root: HTMLElement): RunningGame {
     || !webglValue
     || !heldValue
     || !actionValue
+    || !healthValue
+    || !healthFill
+    || !resourceValue
+    || !resourceFill
   ) {
     throw new Error('The performance panel is missing a required field.')
   }
@@ -222,6 +273,28 @@ export function createGame(root: HTMLElement): RunningGame {
   }
   syncPlayerPresentation()
 
+  const enemyPresentations = new Map<EntityId, EnemyPresentation>()
+  for (const entity of gameState.entities.values()) {
+    if (entity.kind !== 'enemy') continue
+    const presentation = createEnemyPresentation()
+    enemyPresentations.set(entity.id, presentation)
+    scene.add(presentation.root)
+  }
+  const damageNumbers = new DamageNumberPool(scene)
+  const combatSystem = new CombatSystem(ARENA_WORLD)
+
+  const handleCombatEvent = (event: CombatEvent): void => {
+    if (event.type !== 'attackHit' && event.type !== 'playerDamaged') return
+    const target = gameState.entities.get(event.targetId)
+    if (!target) return
+    damageNumbers.spawn(
+      target.components.transform.position,
+      event.amount,
+      event.type === 'attackHit' && event.isHeavy,
+      event.type === 'playerDamaged',
+    )
+  }
+
   const camera = new PerspectiveCamera(
     BASE_CAMERA_FOV,
     window.innerWidth / window.innerHeight,
@@ -253,7 +326,6 @@ export function createGame(root: HTMLElement): RunningGame {
     forwardX: 0,
     forwardZ: 0,
   }
-  const movementDirection = { x: 0, z: 0 }
   camera.position.copy(player.root.position).add(cameraOffset)
   cameraTarget.copy(player.root.position).add(new Vector3(0, 0.9, 0))
   camera.lookAt(cameraTarget)
@@ -262,6 +334,14 @@ export function createGame(root: HTMLElement): RunningGame {
   const input = new KeyboardInput(canvas)
   const touchControls = new TouchControls(shell)
   const combinedActions: GameActionInput = {
+    attack: false,
+    dodge: false,
+    skill1: false,
+    skill2: false,
+    skill3: false,
+    skill4: false,
+  }
+  const debugActionPresses: GameActionInput = {
     attack: false,
     dodge: false,
     skill1: false,
@@ -289,6 +369,7 @@ export function createGame(root: HTMLElement): RunningGame {
   let elapsedTime = 0
   let lastPanelUpdate = 0
   let disposed = false
+  let debugPaused = false
 
   const resize = (): void => {
     const width = Math.max(1, window.innerWidth)
@@ -306,12 +387,65 @@ export function createGame(root: HTMLElement): RunningGame {
     currentFps = 0
   }
 
+  const syncCombatPresentation = (deltaSeconds: number): void => {
+    const combat = playerEntity.combat
+    const attack = combat.basicAttack
+    const stage = attack.comboStage === 0 ? 1 : attack.comboStage
+    const tuning = getAttackTuning(stage)
+    const direction = stage === 2 ? -1 : 1
+    const strength = stage === 3 ? 1.28 : 0.92
+
+    if (attack.phase === 'windup') {
+      const progress = Math.min(1, attack.phaseElapsed / tuning.windup)
+      player.weapon.rotation.z = -direction * strength * progress
+    } else if (attack.phase === 'active') {
+      const progress = Math.min(1, attack.phaseElapsed / tuning.active)
+      player.weapon.rotation.z = direction * strength * (progress * 2 - 1)
+    } else if (attack.phase === 'recovery') {
+      const progress = Math.min(1, attack.phaseElapsed / tuning.recovery)
+      player.weapon.rotation.z = direction * strength * (1 - progress)
+    } else {
+      player.weapon.rotation.z = 0
+    }
+
+    const dodge = combat.dodge
+    const isDead = playerEntity.components.health.isDead
+    const facingX = Math.sin(playerEntity.components.transform.rotationY)
+    const facingZ = Math.cos(playerEntity.components.transform.rotationY)
+    const lateralDodge = facingX * dodge.direction.z - facingZ * dodge.direction.x
+    player.body.rotation.x = dodge.active ? -0.08 : 0
+    player.body.rotation.z = dodge.active ? Math.max(-0.2, Math.min(0.2, lateralDodge * 0.2)) : 0
+    const dodgeScale = dodge.active && !isDead ? 1.045 : 1
+    player.root.scale.set(
+      dodgeScale,
+      isDead ? Math.max(0.05, 1 - combat.deathElapsed / 0.75) : dodgeScale,
+      dodgeScale,
+    )
+    player.body.position.y = isDead
+      ? 0
+      : dodge.active
+        ? 0.035
+        : currentSpeed > 0
+          ? 0.025 + Math.sin(elapsedTime * 11) * 0.018
+          : 0
+    player.body.scale.setScalar(1 + Math.min(0.035, combat.hitFlashRemaining * 0.18))
+
+    for (const entity of gameState.entities.values()) {
+      if (entity.kind !== 'enemy') continue
+      const presentation = enemyPresentations.get(entity.id)
+      if (presentation) updateEnemyPresentation(presentation, entity)
+    }
+    damageNumbers.update(deltaSeconds)
+  }
+
   const update = (deltaSeconds: number): void => {
     const delta = Math.min(Math.max(deltaSeconds, 0), MAX_DELTA)
     elapsedTime += delta
 
     const inputState = input.getMovement()
     const touchMovement = touchControls.getMovement()
+    const keyboardPresses = input.getPendingActionPresses()
+    const touchPresses = touchControls.getPendingActionPresses()
     mergeActionInputs(combinedActions, input.getActionInput(), touchControls.getActionInput())
     camera.getWorldDirection(cameraForward)
     cameraForward.y = 0
@@ -324,20 +458,29 @@ export function createGame(root: HTMLElement): RunningGame {
     movementBasis.rightZ = cameraRight.z
     movementBasis.forwardX = cameraForward.x
     movementBasis.forwardZ = cameraForward.z
-    currentSpeed = updatePlayerMovement(
-      gameState.mode,
-      playerEntity,
-      inputState,
-      touchMovement,
-      movementBasis,
+    currentSpeed = combatSystem.update(
+      gameState,
+      {
+        attackPressed: combinedActions.attack
+          || keyboardPresses.attack
+          || touchPresses.attack
+          || debugActionPresses.attack,
+        dodgePressed: keyboardPresses.dodge
+          || touchPresses.dodge
+          || debugActionPresses.dodge,
+        keyboard: inputState,
+        touch: touchMovement,
+        lastTouch: touchControls.getLastMovement(),
+        camera: movementBasis,
+      },
       delta,
-      ARENA_WORLD,
-      movementDirection,
+      handleCombatEvent,
     )
-    const hasMovement = currentSpeed > 0
+    input.clearPendingActionPresses()
+    touchControls.clearPendingActionPresses()
+    for (const slot of GAME_ACTION_SLOTS) debugActionPresses[slot] = false
     syncPlayerPresentation()
-
-    player.body.position.y = hasMovement ? 0.025 + Math.sin(elapsedTime * 11) * 0.018 : 0
+    syncCombatPresentation(delta)
 
     cameraTarget.copy(player.root.position).add(playerFocusOffset)
     desiredCameraPosition.copy(player.root.position).add(cameraOffset)
@@ -355,6 +498,13 @@ export function createGame(root: HTMLElement): RunningGame {
     positionValue.textContent = `${position.x.toFixed(1)} / ${position.y.toFixed(1)} / ${position.z.toFixed(1)}`
     entityValue.textContent = `${playerEntity.id} / ${playerEntity.classId.toUpperCase()}`
     statusValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.resource.current}`
+    healthValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.health.maximum}`
+    healthFill.style.transform = `scaleX(${playerEntity.components.health.current / playerEntity.components.health.maximum})`
+    resourceValue.textContent = `${playerEntity.components.resource.current} / ${playerEntity.components.resource.maximum}`
+    resourceFill.style.transform = `scaleX(${playerEntity.components.resource.current / playerEntity.components.resource.maximum})`
+    touchControls.setDodgeCooldown(
+      playerEntity.combat.dodge.cooldownRemaining / DODGE_COOLDOWN_SECONDS,
+    )
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`
     renderValue.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`
     heldValue.textContent = input.getHeldCodes().join(' ') || 'NONE'
@@ -373,7 +523,7 @@ export function createGame(root: HTMLElement): RunningGame {
 
     const delta = Math.min((now - previousFrameTime) / 1000, MAX_DELTA)
     previousFrameTime = now
-    update(delta)
+    if (!debugPaused) update(delta)
     render()
 
     fpsFrameCount += 1
@@ -390,6 +540,23 @@ export function createGame(root: HTMLElement): RunningGame {
   const getDebugState = (): DebugState => {
     const playerScreenPosition = player.root.position.clone().add(new Vector3(0, 1, 0)).project(camera)
     const transform = playerEntity.components.transform
+    let enemyState: DebugState['enemy'] = null
+    for (const entity of gameState.entities.values()) {
+      if (entity.kind !== 'enemy') continue
+      const enemyPosition = entity.components.transform.position
+      enemyState = {
+        id: entity.id,
+        health: { ...entity.components.health },
+        position: {
+          x: enemyPosition.x,
+          y: enemyPosition.y,
+          z: enemyPosition.z,
+        },
+        behavior: entity.combat.behavior,
+      }
+      break
+    }
+
     return {
       fps: currentFps,
       gameMode: gameState.mode,
@@ -415,7 +582,22 @@ export function createGame(root: HTMLElement): RunningGame {
       heldKeys: input.getHeldCodes(),
       heldActions: GAME_ACTION_SLOTS.filter((action) => combinedActions[action]),
       touchMovement: { ...touchControls.getMovement() },
+      lastTouchMovement: { ...touchControls.getLastMovement() },
       actionInput: { ...combinedActions },
+      combat: {
+        attackPhase: playerEntity.combat.basicAttack.phase,
+        comboStage: playerEntity.combat.basicAttack.comboStage,
+        attackCooldown: playerEntity.combat.basicAttack.cooldownRemaining,
+        comboWindow: playerEntity.combat.basicAttack.comboWindowRemaining,
+        dodgeActive: playerEntity.combat.dodge.active,
+        dodgeCooldown: playerEntity.combat.dodge.cooldownRemaining,
+        invulnerability: playerEntity.combat.dodge.invulnerabilityRemaining,
+        dodgeDirection: {
+          x: playerEntity.combat.dodge.direction.x,
+          z: playerEntity.combat.dodge.direction.z,
+        },
+      },
+      enemy: enemyState,
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,
@@ -425,6 +607,10 @@ export function createGame(root: HTMLElement): RunningGame {
   }
 
   const debugApi: EclipseDebugApi = {
+    setPaused(paused) {
+      debugPaused = paused
+      resetTimingOnVisibilityChange()
+    },
     step(frames = 60, deltaSeconds = 1 / 60) {
       const count = Math.max(0, Math.min(600, Math.floor(frames)))
       const delta = Math.min(Math.max(deltaSeconds, 0), 1 / 30)
@@ -439,6 +625,15 @@ export function createGame(root: HTMLElement): RunningGame {
     },
     release(...codes) {
       for (const code of codes) input.setDebugKey(code, false)
+    },
+    pressAction(slot) {
+      debugActionPresses[slot] = true
+    },
+    damagePlayer(amount) {
+      for (const entity of gameState.entities.values()) {
+        if (entity.kind === 'enemy') return applyDamage(entity, playerEntity, amount)
+      }
+      throw new Error('Cannot apply debug damage because the test enemy is missing.')
     },
     teleport(x, z) {
       const transform = playerEntity.components.transform
@@ -483,6 +678,7 @@ export function createGame(root: HTMLElement): RunningGame {
       const materials = new Set<Material>()
       scene.traverse((object) => {
         if (!(object instanceof Mesh) && !(object instanceof LineSegments)) return
+        if (object instanceof InstancedMesh) object.dispose()
         geometries.add(object.geometry)
         if (Array.isArray(object.material)) {
           for (const material of object.material) materials.add(material)

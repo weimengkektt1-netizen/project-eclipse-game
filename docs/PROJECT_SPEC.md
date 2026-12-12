@@ -21,13 +21,15 @@ Develop the current prototype as a modular TypeScript/Three.js application with 
 
 - **Stage 1:** rendering and keyboard-input foundation completed.
 - **Stage 2:** procedural arena, world bounds/collision, aspect-aware camera, and safe-area layout are implemented. Alternate-ratio visual evidence review remains open; physical Android cutout behavior is unverified.
-- **Mobile Controls Foundation:** joystick, attack/four skill-intent buttons, keyboard coexistence, and typed action/cooldown interfaces are implemented and browser-checked. Stage 3 adds a separate Dodge input button and keyboard command; these report intent only. Native Android multitouch and device-specific ergonomics remain unverified.
-- **Stage 3:** a typed single-player simulation foundation and Barbarian state are implemented. The player transform, health, Rage resource, entity ID, and game mode are independent of Three.js; movement updates simulation state and synchronizes the visual proxy. Dodge is input-only; no dodge effect or combat is implemented.
+- **Mobile Controls Foundation:** virtual joystick, basic-attack/four skill/Dodge buttons, keyboard and mouse coexistence, pointer-ID tracking, action-press pulses, and cooldown presentation are implemented and browser-checked. Native Android multitouch and device-specific ergonomics remain unverified.
+- **Stage 3:** the typed single-player simulation foundation and Barbarian state remain in place. Player transform, health, Rage resource, entity ID, and game mode are independent of Three.js; simulation movement synchronizes the visual proxy.
+- **Stage 4:** the modular combat layer implements the Barbarian's three-stage basic combo, range/facing hit checks, health/damage/death, direction Dodge/cooldown/invulnerability, and one Ashen Reaver with a basic approach/telegraph/attack/recovery loop. Four skill buttons remain input-only; audio cues are typed interfaces only and do not play sound.
 - **Controlled desktop-browser benchmark (not an Android benchmark):** Windows 10, VS Code embedded Chromium 150, Intel HD Graphics 4000, WebGL 2, 1280x720 viewport, DPR 1, and 1088x612 internal render resolution. With the page visible and focused, direct requestAnimationFrame counts over 10.014 seconds measured:
   - Spawn: **48.43 FPS average**, 28 draw calls, 7,018 triangles; one-second buckets ranged from 39 to 50 FPS.
   - Near shrine: **49.73 FPS average**, 29 draw calls, 7,054 triangles; one-second buckets ranged from 49 to 50 FPS.
 - The previous 24.9 / 22.5 FPS readings were not reproducible under these controlled conditions. The Android target remains at least 30 FPS on agreed supported hardware; **actual Android performance is not yet verified**.
 - **Stage 3 desktop check (not an Android benchmark):** at 1280x720, DPR 1, and 1088x612 internal resolution, a visible Vite browser sample measured **49.73 FPS average over 10.0135 seconds** after a one-second settling period, with 28 draw calls and 7,018 triangles. Intel HD Graphics 4000 / WebGL 2 was detected. This is +1.30 FPS versus the accepted Stage 1 spawn sample, with unchanged draw calls and triangle count; it does not verify Android performance.
+- **Stage 4 render telemetry:** browser captures of the combat scene reported 37-44 draw calls and 7,326-7,702 triangles, depending on enemy telegraph and active damage-number effects. A 10.24-second frame sample counted 108 frames (~10.55 FPS), but the browser reported `document.visibilityState === "hidden"`; discard this as a throttled, invalid FPS benchmark. The accepted Stage 1/3 desktop samples remain the only controlled FPS benchmarks. No Android performance claim is made.
 
 ### Design pillars
 
@@ -78,11 +80,11 @@ Touchscreen controls are the primary design. Keep all control regions inside the
 | Left side | Floating or fixed virtual joystick | Move |
 | Right side | Basic attack button | Basic attack |
 | Right side | Four skill buttons | Use the corresponding available/equipped skill slot |
-| Right side | Independent Dodge button | Emit Dodge intent; gameplay behavior is implemented in a later stage |
+| Right side | Independent Dodge button | Directional dash with cooldown and a short invulnerability window |
 
-The joystick and six right-side action buttons must accept simultaneous multitouch. Track each active pointer independently, capture it to its owning control, and handle pointer cancellation/focus loss without leaving an action stuck. Keep joystick movement isolated from right-side actions. The current controls expose input intent only; gameplay effects and cooldowns must be supplied by game systems. Dodge has its own button and does not consume one of the four skill slots. Prevent page scrolling/gestures over active game controls without disabling normal browser navigation outside the game.
+The joystick and six right-side action buttons accept independent pointer IDs, capture pointers to their owning controls, and clear safely on cancellation/focus loss. Joystick movement is isolated from right-side actions; active movement and attack can be processed together. The attack and Dodge buttons now invoke their Stage 4 combat systems. Four skill buttons remain intent-only and have no skill effects or fabricated cooldowns. Dodge has its own button and does not consume one of the four skill slots. Prevent page scrolling/gestures over active game controls without disabling normal browser navigation outside the game.
 
-The four skill buttons represent four distinct active-skill slots. Dodge has a separately approved right-side mobile button and does not consume one of the four skill slots. Its current control reports intent only; movement, invulnerability, and cooldown behavior are deferred to combat implementation.
+The four skill buttons represent four distinct active-skill slots but remain unimplemented in Stage 4. Dodge has a separately approved right-side mobile button and does not consume one of the four skill slots.
 
 Keep keyboard and mouse controls available for desktop development and testing:
 
@@ -137,7 +139,11 @@ Resource names and exact rules are proposals to validate in playtests. Start wit
 
 ### Combat
 
-- Start with one basic attack and one class ability for the slice hero.
+- Stage 4 implements a three-stage Barbarian melee combo. Each attack has its own wind-up, active, and recovery phases; prototype damages are 18, 22, and 34, with one successful hit resolution per attack. Melee targeting checks facing and reach (2.45 world units for stages one/two and 2.65 for stage three, before target radius), and the 0.78-second combo window returns to stage one when it expires. These are tuning defaults, not final balance.
+- Stage 4 Dodge uses current joystick direction, then the last valid joystick direction, keyboard direction, and finally facing as fallback. Its prototype duration is 0.42 seconds, travel distance 2.4 world units, cooldown 1.2 seconds, and initial invulnerability window 0.30 seconds. Dodge suppresses normal movement and interrupts an attack; input during the dash may queue a basic attack after it ends. Values remain subject to playtesting.
+- One Ashen Reaver prototype has 64 HP and a 12-damage melee attack after a 0.62-second directional telegraph. It locks its facing during the warning, approaches, attacks once per cycle, recovers, and becomes inert at zero HP. This is not the full enemy AI stage.
+- No active skills, resource costs, skill effects, or playback audio are implemented in Stage 4. Combat events expose typed audio cues for a future audio adapter.
+- Future combat abilities should follow the same action path; do not add them before the core loop is reviewed.
 - Communicate attack wind-up, active hit window, and recovery through animation or procedural pose, sound, and effects.
 - Use simple and testable hit regions. For melee, evaluate range and facing; for later projectiles, use explicit projectile or target collision.
 - Give enemies a short, readable response to player hits: hit flash, stagger or knockback where appropriate, and a clear death state.
@@ -210,7 +216,18 @@ src/
     collision.ts
     input.ts
     touchControls.ts
+    combat/
+      attackSystem.ts
+      combatSystem.ts
+      createEnemyPresentation.ts
+      damageNumberPool.ts
+      damageSystem.ts
+      dodgeSystem.ts
+      enemySystem.ts
+      healthSystem.ts
+      types.ts
     simulation/
+      ashenReaver.ts
       types.ts
       gameState.ts
       barbarian.ts
@@ -218,13 +235,13 @@ src/
   game.css
 ```
 
-`createGame.ts` remains the orchestrator for the loop, world, camera, input adapters, and debug UI. A small simulation module now owns the player entity ID, game mode, transform, health, Rage resource, Barbarian defaults, and camera-relative movement/collision call. `createPlayer.ts` is presentation only; its Three.js proxy is synchronized from simulation state. Keyboard and touch adapters produce separate action intent, including Dodge, and do not implement combat effects.
+`createGame.ts` remains the incremental orchestrator for the loop, camera, input adapters, presentation, and debug UI. `GameState` owns numeric entity IDs and typed player/enemy state. `combat/` owns attack/dodge/HP/damage/defeat rules and a small enemy decision loop without importing Three.js or DOM. `createPlayer.ts` and `combat/createEnemyPresentation.ts` are presentation adapters; combat state drives their procedural movement, hit, telegraph, and defeat feedback. Keyboard and touch adapters deliver shared action intent and press pulses; the four skill slots still have no gameplay effects.
 
 ### Recommended incremental game model
 
 - **Avoid a heavyweight/general-purpose ECS for this project's current scale.** Use stable entity IDs and explicit typed state records. Add small components (transform, collider, health, resource, team, ability state, inventory) only when multiple actors or systems need them. Keep composition and update order visible and statically typed; avoid dynamic component registries, reflection, and a framework dependency.
 - **Simulation state is authoritative within the local game.** Player/enemy positions, health, resources, action state, AI timers, drops, and game mode belong in TypeScript data, not in Three.js objects or DOM nodes. For the first conversion, introduce a `GameState`/world state and a few typed actor records; migrate incrementally from the current `Group.position` without rewriting Stage 1/2.
-- **Current Stage 3 boundary:** `GameState` uses numeric entity IDs and typed player state with Transform, Health, and Resource components. The Barbarian's initial movement/health/Rage defaults are prototype values for later tuning. The simulation movement module receives keyboard/touch input and a camera basis, resolves against the existing arena collision data, and then the presentation proxy is synchronized. `GameMode` is an explicit typed union; this does not yet add pause/combat transitions.
+- **Current Stage 3/4 boundary:** `GameState` uses numeric entity IDs and typed player/enemy state with Transform, Collider, Health, Resource, attack, and Dodge data. The combat module updates these records and uses the existing arena collision data; Three.js objects are synchronized from state. Balance values are prototype defaults. This does not add a generic ECS or a server.
 - **Presentation is an adapter.** Map entity IDs to Three.js meshes/animation and render state from simulation. The HUD reads state and emits player intent; it must not change HP, inventory, drops, cooldown completion, or enemy state directly. Keep DOM/UI references confined to input and presentation modules.
 - **Simulation flow:** input adapters produce commands/intents -> movement and collision -> enemy decisions -> skill/combat validation and resolution -> health/status/death -> progression/reward state -> Three.js/UI/audio presentation. Use direct calls and a small explicit event/result list only where presentation needs effects; avoid a global event bus until real coupling justifies it.
 
@@ -232,12 +249,12 @@ src/
 
 - **Entity / Component:** Use entities as identity plus typed gameplay state. A player and enemy may share transform, collider, health, team, and status data while retaining class/AI-specific state. Do not force every UI, camera, or decorative prop into the gameplay entity model.
 - **Character:** Keep class definitions, base stats, resource rules, level/experience, equipment-derived stats, and character state in plain TypeScript data. Keep visual rig/model references outside the domain state.
-- **Combat:** One system validates actor state, range/targeting, cooldown/resource cost, and action timing; resolves hit queries; applies damage/status; and transitions defeated actors. Damage results should be inspectable without rendering. Effects and hit reactions observe the result.
-- **Skill:** Store skill identity and tunable data (slot, cost, cooldown, range/targeting, timings) separately from execution logic. Use small behavior handlers for the actual skills; do not build a visual scripting system. Start with Barbarian basic attack, dodge, and one ability, then add a second class to prove the shared boundary.
+- **Combat:** `combatSystem.ts` coordinates small typed attack, dodge, enemy, damage, and health modules. Damage results and death state are independent of rendering; the current event callback is a narrow presentation/audio-cue seam, not a global event bus.
+- **Skill:** Four slots exist only as input contracts in Stage 4. Store future skill identity and tunable data separately from execution logic; add behavior only after the core combat review, and do not build a visual scripting system.
 - **Enemy AI:** Begin with an explicit finite-state machine (approach, telegraph, attack, recovery, stagger, defeated) that outputs intents consumed by movement/combat systems. Keep navigation simple for the bounded arena; add pathfinding only when level layouts demand it.
 - **Inventory / Equipment:** Use item definition IDs plus per-instance rolled properties/unique IDs; keep inventory slots and equipment slots in character/game state. Generate drops through a small, testable loot-table function. Do not couple loot rules to icons, DOM, or Three.js pickups.
 - **Game State:** Represent high-level mode explicitly (loading, playing, paused, victory, defeat, dungeon transition). Keep state transitions and pause behavior in the game layer, not inferred from which UI element happens to be visible.
-- **Input:** Keyboard and `TouchControls` remain device adapters. Both expose the shared typed action intent; Space and a separate mobile Dodge button report Dodge without applying an effect. Basic attack and four skill slots remain input-only until their gameplay systems are implemented. UI controls do not own the resulting game rules.
+- **Input:** Keyboard/mouse and `TouchControls` remain device adapters. Both route basic attack/Dodge into the same simulation combat path; independent press pulses prevent quick taps from being lost between frames. Four skill slots remain input-only. UI controls do not own combat rules.
 - **Persistence:** Keep IndexedDB behind a local repository boundary. Persist validated character, inventory/equipment, progression, dungeon/checkpoint, and settings data at meaningful transitions; do not write each frame.
 
 Introduce only the modules needed by the next stage (for example `simulation`, `combat`, `skills`, `actors`, `progression`, and `persistence`) under the existing `src/game` boundary. Do not create empty target folders or relocate all current code in advance.

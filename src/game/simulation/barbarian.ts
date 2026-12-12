@@ -27,12 +27,37 @@ export function createBarbarianEntity(id: EntityId): PlayerEntityState {
       health: {
         current: BARBARIAN_CLASS_DATA.health.maximum,
         maximum: BARBARIAN_CLASS_DATA.health.maximum,
+        isDead: false,
       },
       resource: {
         kind: BARBARIAN_CLASS_DATA.resource.kind,
         current: BARBARIAN_CLASS_DATA.resource.starting,
         maximum: BARBARIAN_CLASS_DATA.resource.maximum,
       },
+      collider: {
+        radius: 0.38,
+      },
+    },
+    combat: {
+      basicAttack: {
+        phase: 'ready',
+        phaseElapsed: 0,
+        comboStage: 0,
+        comboWindowRemaining: 0,
+        cooldownRemaining: 0,
+        queuedInput: false,
+        hitResolved: false,
+      },
+      dodge: {
+        active: false,
+        elapsed: 0,
+        remaining: 0,
+        cooldownRemaining: 0,
+        invulnerabilityRemaining: 0,
+        direction: { x: 0, z: 0 },
+      },
+      hitFlashRemaining: 0,
+      deathElapsed: 0,
     },
   }
 }

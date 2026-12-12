@@ -1,0 +1,57 @@
+import type { EntityId, PlanarDirection } from '../simulation/types'
+
+export type CombatAudioCue =
+  | 'attack-swing-light'
+  | 'attack-swing-heavy'
+  | 'attack-hit'
+  | 'enemy-telegraph'
+  | 'enemy-hit'
+  | 'enemy-death'
+  | 'player-hit'
+  | 'player-death'
+  | 'dodge'
+
+export interface CombatAudioSink {
+  play(cue: CombatAudioCue): void
+}
+
+export type CombatEvent =
+  | {
+    type: 'attackStarted'
+    attackerId: EntityId
+    comboStage: number
+    audioCue: 'attack-swing-light' | 'attack-swing-heavy'
+  }
+  | {
+    type: 'attackHit'
+    attackerId: EntityId
+    targetId: EntityId
+    amount: number
+    comboStage: number
+    isHeavy: boolean
+    audioCue: 'attack-hit'
+  }
+  | {
+    type: 'playerDamaged'
+    attackerId: EntityId
+    targetId: EntityId
+    amount: number
+    audioCue: 'player-hit'
+  }
+  | {
+    type: 'entityDefeated'
+    attackerId: EntityId
+    targetId: EntityId
+    audioCue: 'enemy-death' | 'player-death'
+  }
+  | {
+    type: 'dodgeStarted'
+    entityId: EntityId
+    direction: Readonly<PlanarDirection>
+    audioCue: 'dodge'
+  }
+  | {
+    type: 'enemyTelegraph'
+    enemyId: EntityId
+    audioCue: 'enemy-telegraph'
+  }

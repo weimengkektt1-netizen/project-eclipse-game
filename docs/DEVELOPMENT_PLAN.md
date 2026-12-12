@@ -8,7 +8,7 @@ The first playable vertical slice uses one original dungeon space, one Barbarian
 
 Dependencies below are actual prerequisites, not just sequence numbers. Stages may overlap only when their inputs and validation targets are stable.
 
-**Current status:** Stage 1 is complete. Stage 2 environment, bounds/collision, and aspect-aware camera are implemented; alternate-ratio visual evidence review remains open. The Mobile Controls Foundation is implemented, browser-checked, committed, and deployed; native Android multitouch and safe-area behavior remain unverified. Stage 3 simulation and Barbarian foundation are implemented and browser-validated. The user previously reported Android Chrome at approximately 90-120 FPS; this is not an independently recorded benchmark, and the device model is not documented.
+**Current status:** Stage 1 is complete. Stage 2 environment, bounds/collision, and aspect-aware camera are implemented; alternate-ratio visual evidence review remains open. The Mobile Controls Foundation is implemented, browser-checked, committed, and deployed; native Android multitouch and safe-area behavior remain unverified. Stage 3 simulation and Barbarian foundation are implemented. Stage 4 combat, basic enemy, and Dodge are implemented and browser-validated; active skills remain out of scope. No Stage 4 Android performance or physical multitouch result is claimed. The user-reported Android Chrome 90-120 FPS is not an independently recorded benchmark and the device model is undocumented.
 
 ## Stage 0 - Preproduction and scope approval
 
@@ -161,31 +161,37 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - Physical Android performance and native multitouch remain unverified; no Android 30 FPS claim is made. Stage 2 alternate-ratio visual review also remains open.
 - No enemies, full combat, inventory, online code, or Wizard/Demon Hunter implementation is required in this stage.
 
-## Stage 4 - Combat, health, and skill foundation
+## Stage 4 - Core combat, Dodge, and basic enemy — implemented and browser-validated
 
 **Deliverables**
 
-- Add a single combat resolution path for action eligibility, range/targeting, cooldown/resource cost, hit query, damage, health, status, and death.
-- Implement Barbarian basic attack, dodge, and one distinct active skill; use an isolated training target/harness before introducing live enemy AI.
-- Drive the four touch skill slots and desktop commands through the shared action interface. Unconfigured slots remain visibly unavailable.
-- Add simple class resource/health HUD state and clear attack/hit/death feedback.
-- Keep combat and skill rules in simulation modules; make Three.js animation and UI observe results rather than apply damage.
+- Add `combat/` modules for attack timing, Dodge, enemy action, damage, HP, and combat events without introducing a general ECS or new dependencies.
+- Implement the Barbarian three-stage melee combo (18/22/34 prototype damage; 0.78-second combo window), per-stage wind-up/active/recovery, facing/range checks, one hit per attack, and queued recovery input.
+- Implement directional Dodge (2.4 world units over 0.42 seconds, 1.2-second cooldown, 0.30-second invulnerability) prioritizing current joystick, last valid joystick, keyboard, then facing. Normal movement is suppressed during the dash, and Dodge interrupts the current attack.
+- Add one Ashen Reaver prototype with independent entity/HP state, approach, a facing-locked directional telegraph, one melee strike, recovery, hit flash, HP bar, and an inert/death state. This is intentionally a small loop, not Stage 5 tracking AI.
+- Add a health/resource HUD, enemy health display, pooled world-space damage digits, procedural weapon swing, Dodge presentation, and death feedback. Audio is represented by typed cues only; there is no sound playback.
+- Preserve the four skill buttons as input-only slots. No skill behavior, damage, resource cost, or cooldown is implemented.
+- Keep combat rules in simulation modules; Three.js/DOM observe state and events rather than applying damage.
 
 **Dependencies:** Stage 3 game state, player command flow, and Barbarian data.
 
-**Testing / acceptance**
+**Testing / acceptance completed**
 
-- Verify attack timing/range/facing, damage, HP bounds, resource costs, cooldown gating, dodge invulnerability/window, death, and input release using repeatable scenarios.
-- Confirm invalid/unavailable actions do not spend resources or create success-shaped effects.
-- Run the same combat checks with keyboard and touch action inputs; test joystick plus each configured action concurrently.
-- Inspect and capture idle, attack wind-up/hit/recovery, dodge, hit reaction, and defeat at the gameplay camera; review the mobile HUD at alternate landscape ratios.
-- Record browser and device conditions; Android performance remains unverified until physical-device testing.
+- `npm run build` and `git diff --check` pass. Vite retains its existing advisory that the minified JavaScript chunk exceeds 500 kB; no package was added.
+- Loaded Vite localhost in the browser and inspected the gameplay camera, enemy, HUD, attack, telegraph, damage-number, and death states. At 720x450 the canvas measured 720x450 and all touch controls were visible; the responsive 1280x720 viewport was also opened. The browser automation's screenshot surface was not a reliable 1280x720 capture, so the 720x450 screenshot is the clear attached visual reference.
+- Simulation-driven combo checks confirmed stage order 1→2→3, 64 HP to 46→24→0, one hit per attack, the recovery input queue, and stage-one reset after the combo window expired. A target outside reach and a target outside the facing arc were not hit; an in-range target in front was hit once and stayed at 46 HP after another 60 simulation frames.
+- The enemy reached its telegraph/recovery states, damaged the player by 12, stopped acting when dead, and accepted no further damage as a dead source. Lethal player damage set HP to zero and prevented further movement.
+- Keyboard W moved at 3.2 units/second and stopped on release; movement at the east boundary resolved to x=12.7. Keyboard W+Space initiated a directional dash at 5.71 units/second, then stopped normal movement; cooldown blocked an immediate second Dodge.
+- A touch-button press initiated basic attack. Synthetic pointer IDs with pointer capture mocked verified joystick+attack simultaneity, joystick cancellation without clearing the held attack, and independent action release. A joystick drag followed by release retained its last valid direction for Dodge; that remembered joystick direction takes priority over keyboard input. These are browser/synthetic checks, not physical Android multitouch validation.
+- A focused browser regression check supplied a remembered rightward joystick direction while holding keyboard-left, then triggered Dodge. The dash started along the remembered joystick vector (world direction approximately x=0.854, z=-0.520), confirming source priority; the result does not verify physical Android input.
+- `damagePlayer(12)` through the development test hook was rejected during the real Dodge invulnerability state and accepted after the 0.30-second window. Four skill buttons remain inputs only.
+- Current browser render telemetry ranged from 37-44 draw calls and 7,326-7,702 triangles depending on telegraph/damage-number activity; one paused 720x450 view with the enemy telegraph active reported 40 draw calls and 7,490 triangles. A 10.24-second frame sample ran while `document.visibilityState` was hidden (108 frames); its ~10.55 FPS is invalid due to browser throttling and is not a controlled desktop or Android benchmark. Physical Android performance and native multitouch remain unverified.
 
 ## Stage 5 - Enemy AI, dungeon encounter, and boss
 
 **Deliverables**
 
-- Add one basic enemy with a small explicit state machine: approach, telegraph, attack, recovery, stagger, and defeated.
+- Expand the Stage 4 Ashen Reaver into the approved encounter AI state machine, adding tracking/navigation and stagger behavior only where the dungeon layout requires it.
 - Build one compact, original dungeon route from the current arena foundation, with a bounded encounter and collision/navigation rules.
 - Add one original boss with 2-3 readable attacks, encounter start, victory/defeat transitions, and one temporary reward.
 - Make AI generate movement/combat intents that use the same collision and damage rules as the player; keep AI state separate from meshes and UI.

@@ -13,6 +13,7 @@ import {
 export interface PlayerProxy {
   root: Group
   body: Group
+  weapon: Group
 }
 
 export function createPlayer(): PlayerProxy {
@@ -22,6 +23,10 @@ export function createPlayer(): PlayerProxy {
   const body = new Group()
   body.name = 'player-body'
   root.add(body)
+  const weapon = new Group()
+  weapon.name = 'barbarian-weapon'
+  weapon.position.set(0.48, 1.08, 0.15)
+  body.add(weapon)
 
   const armor = new MeshStandardMaterial({
     color: 0x426b78,
@@ -83,11 +88,21 @@ export function createPlayer(): PlayerProxy {
   addMesh(new SphereGeometry(0.17, 8, 6), trim, [-0.37, 1.25, 0])
   addMesh(new SphereGeometry(0.17, 8, 6), trim, [0.37, 1.25, 0])
 
+  const grip = new Mesh(new CylinderGeometry(0.045, 0.055, 0.3, 6), trim)
+  grip.position.y = -0.02
+  weapon.add(grip)
+  const blade = new Mesh(new BoxGeometry(0.14, 0.62, 0.065), darkArmor)
+  blade.position.set(0, 0.39, 0)
+  weapon.add(blade)
+  const bladeEdge = new Mesh(new BoxGeometry(0.035, 0.57, 0.018), accent)
+  bladeEdge.position.set(0.075, 0.39, 0.01)
+  weapon.add(bladeEdge)
+
   const footMarker = new Mesh(new TorusGeometry(0.55, 0.035, 6, 36), marker)
   footMarker.name = 'player-ground-marker'
   footMarker.rotation.x = Math.PI / 2
   footMarker.position.y = 0.015
   root.add(footMarker)
 
-  return { root, body }
+  return { root, body, weapon }
 }

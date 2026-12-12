@@ -30,7 +30,16 @@ export class TouchControls {
   private readonly pointersByAction = new Map<GameActionSlot, Set<number>>()
   private readonly actionByPointer = new Map<number, GameActionSlot>()
   private readonly movement: TouchMovement = { x: 0, forward: 0 }
+  private readonly lastMovement: TouchMovement = { x: 0, forward: 0 }
   private readonly actionInput: GameActionInput = {
+    attack: false,
+    dodge: false,
+    skill1: false,
+    skill2: false,
+    skill3: false,
+    skill4: false,
+  }
+  private readonly pendingActionPresses: GameActionInput = {
     attack: false,
     dodge: false,
     skill1: false,
@@ -53,23 +62,23 @@ export class TouchControls {
         <span class="touch-joystick-label">MOVE</span>
       </div>
       <div class="touch-actions" role="group" aria-label="Combat action inputs">
-        <span class="touch-actions-note">INPUT ONLY | COMBAT NOT IMPLEMENTED</span>
-        <button class="touch-action-button touch-skill touch-skill-1" type="button" data-action="skill1" aria-label="Skill 1 input, gameplay not implemented" aria-pressed="false">
+        <span class="touch-actions-note">FOUR SKILLS RESERVED</span>
+        <button class="touch-action-button touch-skill touch-skill-1" type="button" data-action="skill1" aria-label="Skill 1, effect not implemented" aria-pressed="false">
           <span class="touch-action-label">S1</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
-        <button class="touch-action-button touch-skill touch-skill-2" type="button" data-action="skill2" aria-label="Skill 2 input, gameplay not implemented" aria-pressed="false">
+        <button class="touch-action-button touch-skill touch-skill-2" type="button" data-action="skill2" aria-label="Skill 2, effect not implemented" aria-pressed="false">
           <span class="touch-action-label">S2</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
-        <button class="touch-action-button touch-skill touch-skill-3" type="button" data-action="skill3" aria-label="Skill 3 input, gameplay not implemented" aria-pressed="false">
+        <button class="touch-action-button touch-skill touch-skill-3" type="button" data-action="skill3" aria-label="Skill 3, effect not implemented" aria-pressed="false">
           <span class="touch-action-label">S3</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
-        <button class="touch-action-button touch-skill touch-skill-4" type="button" data-action="skill4" aria-label="Skill 4 input, gameplay not implemented" aria-pressed="false">
+        <button class="touch-action-button touch-skill touch-skill-4" type="button" data-action="skill4" aria-label="Skill 4, effect not implemented" aria-pressed="false">
           <span class="touch-action-label">S4</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
-        <button class="touch-action-button touch-dodge" type="button" data-action="dodge" aria-label="Dodge input, gameplay not implemented" aria-pressed="false">
-          <span class="touch-action-label">DODGE</span>
+        <button class="touch-action-button touch-dodge" type="button" data-action="dodge" aria-label="Dodge" aria-pressed="false">
+          <span class="touch-action-label">DODGE</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
-        <button class="touch-action-button touch-attack" type="button" data-action="attack" aria-label="Basic attack input, gameplay not implemented" aria-pressed="false">
+        <button class="touch-action-button touch-attack" type="button" data-action="attack" aria-label="Basic attack" aria-pressed="false">
           <span class="touch-action-label">ATK</span>
         </button>
       </div>
@@ -111,8 +120,20 @@ export class TouchControls {
     return this.movement
   }
 
+  getLastMovement(): Readonly<TouchMovement> {
+    return this.lastMovement
+  }
+
   getActionInput(): Readonly<GameActionInput> {
     return this.actionInput
+  }
+
+  getPendingActionPresses(): Readonly<GameActionInput> {
+    return this.pendingActionPresses
+  }
+
+  clearPendingActionPresses(): void {
+    for (const slot of ACTION_SLOTS) this.pendingActionPresses[slot] = false
   }
 
   getHeldActions(): GameActionSlot[] {
@@ -120,8 +141,16 @@ export class TouchControls {
   }
 
   setSkillCooldown(slot: SkillActionSlot, remainingFraction: number): void {
+    this.setCooldown(slot, remainingFraction)
+  }
+
+  setDodgeCooldown(remainingFraction: number): void {
+    this.setCooldown('dodge', remainingFraction)
+  }
+
+  private setCooldown(slot: GameActionSlot, remainingFraction: number): void {
     if (!Number.isFinite(remainingFraction)) {
-      throw new RangeError('Skill cooldown progress must be a finite number.')
+      throw new RangeError('Action cooldown progress must be a finite number.')
     }
 
     const button = this.actionButtons.get(slot)
@@ -178,6 +207,7 @@ export class TouchControls {
 
     this.movement.x = knobX / this.joystickTravel
     this.movement.forward = -knobY / this.joystickTravel
+    this.rememberMovement()
     this.joystickKnob.style.transform =
       `translate(calc(-50% + ${knobX}px), calc(-50% + ${knobY}px))`
   }
@@ -186,7 +216,7 @@ export class TouchControls {
     if (this.joystickPointerId === event.pointerId) {
       this.resetJoystick()
     }
-    this.releaseAction(event.pointerId)
+    this.releaseAction(event.pointerId, event.type !== 'pointerup')
   }
 
   private handleVisibilityChange = (): void => {
@@ -223,6 +253,7 @@ export class TouchControls {
     const knobY = offsetY * scale
     this.movement.x = knobX / this.joystickTravel
     this.movement.forward = -knobY / this.joystickTravel
+    this.rememberMovement()
     this.joystickKnob.style.transform =
       `translate(calc(-50% + ${knobX}px), calc(-50% + ${knobY}px))`
   }
@@ -239,12 +270,13 @@ export class TouchControls {
     button.setPointerCapture(event.pointerId)
     this.actionByPointer.set(event.pointerId, slot)
     pointers.add(event.pointerId)
+    if (pointers.size === 1) this.pendingActionPresses[slot] = true
     this.actionInput[slot] = true
     button.classList.add('is-pressed')
     button.setAttribute('aria-pressed', 'true')
   }
 
-  private releaseAction(pointerId: number): void {
+  private releaseAction(pointerId: number, cancelled = false): void {
     const slot = this.actionByPointer.get(pointerId)
     if (!slot) return
 
@@ -257,22 +289,36 @@ export class TouchControls {
 
     pointers.delete(pointerId)
     const isPressed = pointers.size > 0
+    if (cancelled && !isPressed) this.pendingActionPresses[slot] = false
     this.actionInput[slot] = isPressed
     button.classList.toggle('is-pressed', isPressed)
     button.setAttribute('aria-pressed', String(isPressed))
   }
 
-  private resetJoystick(): void {
+  private resetJoystick(forgetDirection = false): void {
     this.joystickPointerId = null
     this.movement.x = 0
     this.movement.forward = 0
+    if (forgetDirection) {
+      this.lastMovement.x = 0
+      this.lastMovement.forward = 0
+    }
     this.joystickKnob.style.transform = ''
     this.joystick.classList.remove('is-active')
   }
 
+  private rememberMovement(): void {
+    const lengthSquared = this.movement.x * this.movement.x
+      + this.movement.forward * this.movement.forward
+    if (lengthSquared <= 0.01) return
+    this.lastMovement.x = this.movement.x
+    this.lastMovement.forward = this.movement.forward
+  }
+
   private clear = (): void => {
-    this.resetJoystick()
+    this.resetJoystick(true)
     this.actionByPointer.clear()
+    this.clearPendingActionPresses()
 
     for (const slot of ACTION_SLOTS) {
       const pointers = this.pointersByAction.get(slot)

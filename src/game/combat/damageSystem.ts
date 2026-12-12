@@ -1,0 +1,36 @@
+import { applyHealthDamage } from './healthSystem'
+import type { GameEntityState } from '../simulation/types'
+
+export function applyDamage(
+  source: GameEntityState,
+  target: GameEntityState,
+  amount: number,
+): number {
+  if (source.components.health.isDead || target.components.health.isDead) return 0
+  if (
+    target.kind === 'player'
+    && target.combat.dodge.invulnerabilityRemaining > 0
+  ) {
+    return 0
+  }
+
+  const applied = applyHealthDamage(target.components.health, amount)
+  if (applied > 0) target.combat.hitFlashRemaining = 0.16
+
+  if (applied > 0 && target.components.health.isDead) {
+    if (target.kind === 'enemy') {
+      target.combat.behavior = 'dead'
+      target.combat.timer = 0
+      target.combat.deathElapsed = 0
+    } else {
+      target.combat.basicAttack.phase = 'ready'
+      target.combat.basicAttack.queuedInput = false
+      target.combat.dodge.active = false
+      target.combat.dodge.remaining = 0
+      target.combat.dodge.invulnerabilityRemaining = 0
+      target.combat.deathElapsed = 0
+    }
+  }
+
+  return applied
+}

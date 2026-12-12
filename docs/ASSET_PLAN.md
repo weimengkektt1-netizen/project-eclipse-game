@@ -57,7 +57,7 @@ The previous 24.9 / 22.5 FPS readings were not reproducible under controlled con
 
 ### Player classes
 
-**First-slice procedural placeholders:** one Barbarian silhouette, a simple weapon, original palette accents, and readable idle/move/attack/dodge/hit/defeat poses. Avoid high-detail assets before the combat camera and scale are approved.
+**First-slice procedural placeholders:** one Barbarian silhouette, a simple weapon, original palette accents, and readable idle/move/attack/dodge/hit/defeat poses. Stage 4 currently uses a low-poly proxy, a simple blade, three procedural swing poses, a brief Dodge lean, and a compressed defeat pose. These are readability prototypes, not production animation.
 
 **Offline milestone placeholders:** add original Wizard and Demon Hunter silhouettes after the shared combat/character rules are validated. Make weapon, armor, palette, and animation silhouettes distinct at mobile camera distance; class identity must not rely on small texture details.
 
@@ -77,7 +77,7 @@ Plan animation by gameplay needs and add only when a class enters implementation
 
 ### Procedural placeholders - first playable slice
 
-- One basic enemy with an immediately distinguishable silhouette, simple weapon, approach/attack/recovery poses, hit flash, and defeat effect.
+- One basic enemy with an immediately distinguishable silhouette, simple weapon, approach/attack/recovery poses, hit flash, and defeat effect. The current Stage 4 Ashen Reaver uses reused primitive geometry, an instanced low-poly silhouette, a simple HP bar, a directional orange attack telegraph arc, and a short collapse at defeat.
 - One boss with a larger but still low-cost silhouette and clearly differentiated attack preparation poses for only 2-3 attacks.
 - Use a small number of shared materials and geometry components to keep iteration fast.
 
@@ -102,6 +102,8 @@ Enemy visual state (telegraph, hit, stagger, defeat) must reflect the AI/combat 
 
 Use lightweight geometry, particles, and restrained material effects. Keep warning shapes visually distinct from harmless decoration and avoid large opaque flashes that conceal the player or boss. Limit particle count, transparent overdraw, and full-screen effects for mobile GPUs. Start without a post-processing stack; evaluate bloom, fog, and other effects only after the baseline scene is visible and performant on Android.
 
+Stage 4 currently provides procedural weapon-swing poses, a short Dodge body/position cue, a facing-locked directional enemy telegraph arc, hit flashes, defeat collapse, and pooled world-space seven-segment damage digits. There is no particle trail, hit-stop, or full-screen effect yet; do not describe the Dodge cue as a finished VFX.
+
 Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 1280x720 and representative landscape aspect ratios. A screenshot is evidence for composition, but actual gameplay and physical Android testing are required to verify timing, readability, and performance.
 
 ### Future production assets
@@ -116,7 +118,7 @@ Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 128
 ### Procedural placeholders - first playable slice
 
 - Code-drawn health and class-resource bars.
-- A left-side virtual joystick and right-side basic-attack, four distinct skill-slot buttons, and a separate Dodge button. Dodge has its own intent-only input and must not consume a skill slot. Clearly distinguish pressed, cooldown, resource, and unavailable states as gameplay systems are implemented.
+- A left-side virtual joystick and right-side basic-attack, four distinct skill-slot buttons, and a separate Dodge button. Dodge has its own gameplay action and cooldown display; the four skill buttons remain input-only and must not consume or fabricate skill state.
 - Keyboard labels and mouse hints only for the desktop development/test path; do not make mobile controls depend on keyboard glyphs.
 - Boss health/name display, interaction prompt, pause menu, victory/defeat screen, and reward notification.
 - XP/level-up feedback, inventory/equipment screens, and item comparison once progression systems enter development.
@@ -129,7 +131,7 @@ Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 128
 - Refined borders, typography, menus, and subtle transitions.
 - Item rarity can use restrained frame/material variation, while name/stats/rarity must remain readable without relying on color alone.
 - UI art must remain legible on small Android landscape screens and desktop, adapt to aspect ratio and safe areas, and must not make health/cooldown state dependent on color alone.
-- Use simple, low-cost control visuals with distinct shapes and states for attack, Dodge, and skill inputs. Test simultaneous joystick and button touches on a physical Android device; desktop pointer emulation is not sufficient.
+- Use simple, low-cost control visuals with distinct shapes and states for attack, Dodge, and skill inputs. Stage 4 adds Dodge cooldown shading; skill cooldowns have no gameplay source yet. Test simultaneous joystick and button touches on a physical Android device; desktop pointer emulation is not sufficient.
 - Do not use generated images as health bars, progress meters, or other controls whose state needs precise updates.
 
 ## 8. Audio
@@ -148,6 +150,11 @@ Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 128
 - Prefer short, varied combat sounds and consistent mixing; warning and successful defensive cues must remain audible.
 - Store audio locally for offline play and keep music, effects, and master controls separate.
 - Record source and license for every sound and music file. Do not use extracted or imitation recordings from commercial games.
+
+### Stage 4 placeholder status
+
+- Combat events carry typed attack, hit, enemy-warning, defeat, player-hit, and Dodge audio cues for a future local audio adapter.
+- No audio files, synthesized playback, music, or downloaded assets were added. The cue interface is not audible feedback and should not be presented as implemented sound.
 
 ## 9. Asset delivery and review
 
@@ -170,7 +177,7 @@ Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 128
 | Boss | One low-cost placeholder with 2-3 telegraphed attacks | Original dungeon boss encounters with authored, readable attacks |
 | Combat VFX | Lightweight attack, hit, dodge, warning, death, and reward cues | More detailed class-specific projectiles/trails and encounter effects within the mobile budget |
 | UI | Code-drawn health/resource HUD, basic skill state, boss bar, prompts | Four skill slots, class resource/health, XP/level, inventory/equipment, loot, menus, and refined original icons |
-| Touch controls | Existing procedural joystick and attack/four skill-intent controls with safe-area-aware layout | Tuned responsive controls for each class and tested physical Android devices |
+| Touch controls | Existing procedural joystick, working basic attack/Dodge, and four reserved skill-intent controls with safe-area-aware layout | Tuned responsive controls for each class and tested physical Android devices |
 | Progression/items | One reward pickup; no full itemization required | XP/levels, randomized item drops, inventory, equipment, and readable item comparison |
 | Audio | Minimal optional local cues or temporary synthesis | Original/licensed ambience, class/enemy/boss effects, and music |
 | Persistence | Minimal versioned local save/reload | Local save of class/character progression, inventory/equipment, dungeon state, and settings |
