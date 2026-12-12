@@ -299,6 +299,180 @@ body {
   gap: 4px;
 }
 
+.touch-controls {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-joystick {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  left: max(16px, env(safe-area-inset-left, 0px));
+  display: grid;
+  width: 144px;
+  height: 144px;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-joystick-base {
+  position: absolute;
+  width: 102px;
+  height: 102px;
+  border: 1px solid rgba(208, 197, 177, 0.4);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(91, 108, 116, 0.2) 0 42%, transparent 43%),
+    rgba(10, 14, 21, 0.42);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.38), 0 3px 14px rgba(0, 0, 0, 0.2);
+}
+
+.touch-joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(232, 209, 173, 0.74);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #79848a, #34404a 74%);
+  box-shadow: 0 0 15px rgba(197, 143, 95, 0.2);
+  transform: translate(-50%, -50%);
+  transition: background 100ms ease, box-shadow 100ms ease;
+  pointer-events: none;
+}
+
+.touch-joystick.is-active .touch-joystick-knob {
+  background: radial-gradient(circle at 35% 30%, #b99a72, #4a4645 74%);
+  box-shadow: 0 0 18px rgba(197, 143, 95, 0.42);
+}
+
+.touch-joystick-label {
+  position: absolute;
+  bottom: 1px;
+  color: rgba(235, 225, 209, 0.65);
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.18em;
+  pointer-events: none;
+}
+
+.touch-actions {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-areas:
+    "skill1 skill2 attack"
+    "skill3 skill4 attack";
+  grid-template-columns: repeat(3, 52px);
+  grid-template-rows: repeat(2, 52px);
+  gap: 7px;
+  pointer-events: none;
+}
+
+.touch-actions-note {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  color: rgba(238, 204, 162, 0.68);
+  font: 7px Consolas, monospace;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.touch-action-button {
+  position: relative;
+  display: grid;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(211, 195, 168, 0.48);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, rgba(80, 83, 87, 0.88), rgba(15, 20, 27, 0.94) 74%);
+  color: #eee1cb;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.32);
+  font-family: Consolas, monospace;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 90ms ease, background 90ms ease, transform 90ms ease;
+}
+
+.touch-action-button:focus-visible {
+  outline: 2px solid #e6c18f;
+  outline-offset: 3px;
+}
+
+.touch-action-button.is-pressed {
+  transform: scale(0.94);
+  border-color: #e7c393;
+  background: radial-gradient(circle at 36% 28%, rgba(154, 111, 69, 0.94), rgba(35, 28, 25, 0.96) 76%);
+}
+
+.touch-action-label {
+  position: relative;
+  z-index: 2;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+
+.touch-cooldown-overlay {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(
+    rgba(5, 8, 13, 0.82) var(--cooldown-angle, 0deg),
+    transparent var(--cooldown-angle, 0deg)
+  );
+  pointer-events: none;
+}
+
+.touch-skill-1 {
+  grid-area: skill1;
+}
+
+.touch-skill-2 {
+  grid-area: skill2;
+}
+
+.touch-skill-3 {
+  grid-area: skill3;
+}
+
+.touch-skill-4 {
+  grid-area: skill4;
+}
+
+.touch-attack {
+  grid-area: attack;
+  width: 72px;
+  height: 72px;
+  justify-self: center;
+  align-self: center;
+  border-color: rgba(218, 164, 103, 0.72);
+  background: radial-gradient(circle at 36% 28%, rgba(130, 89, 55, 0.88), rgba(24, 19, 19, 0.96) 74%);
+}
+
+.touch-attack .touch-action-label {
+  font-size: 12px;
+}
+
 kbd {
   display: inline-grid;
   min-width: 17px;
@@ -353,5 +527,76 @@ kbd {
 
   .controls-hint {
     gap: 8px;
+  }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .touch-controls {
+    display: block;
+  }
+
+  .controls-hint,
+  .location-label {
+    display: none;
+  }
+
+  .touch-joystick {
+    width: clamp(120px, 19vw, 144px);
+    height: clamp(120px, 19vw, 144px);
+  }
+
+  .touch-joystick-base {
+    width: 71%;
+    height: 71%;
+  }
+
+  .touch-joystick-knob {
+    width: 31%;
+    height: 31%;
+  }
+
+  .touch-actions {
+    grid-template-columns: repeat(3, clamp(48px, 7.5vh, 56px));
+    grid-template-rows: repeat(2, clamp(48px, 7.5vh, 56px));
+    gap: clamp(5px, 1.2vh, 8px);
+  }
+
+  .touch-attack {
+    width: clamp(64px, 10vh, 76px);
+    height: clamp(64px, 10vh, 76px);
+  }
+
+  .touch-actions-note {
+    font-size: 6px;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 430px) {
+  .touch-joystick {
+    width: 116px;
+    height: 116px;
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .touch-actions {
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 430px) {
+  .touch-joystick {
+    left: max(8px, env(safe-area-inset-left, 0px));
+  }
+
+  .touch-actions {
+    right: max(8px, env(safe-area-inset-right, 0px));
+    grid-template-columns: repeat(3, 48px);
+    grid-template-rows: repeat(2, 48px);
+    gap: 5px;
+  }
+
+  .touch-attack {
+    width: 64px;
+    height: 64px;
   }
 }

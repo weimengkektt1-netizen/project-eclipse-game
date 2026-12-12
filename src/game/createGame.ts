@@ -15,6 +15,12 @@ import { createPlayer } from './createPlayer'
 import { KeyboardInput } from './input'
 import { movePlayerWithinArena } from './collision'
 import { ARENA_WORLD } from './world'
+import {
+  TouchControls,
+  type GameActionInput,
+  type GameActionSlot,
+  type SkillActionSlot,
+} from './touchControls'
 
 interface DebugState {
   fps: number
@@ -23,6 +29,15 @@ interface DebugState {
   playerScreen: { x: number; y: number }
   movementSpeed: number
   heldKeys: string[]
+  heldActions: GameActionSlot[]
+  touchMovement: { x: number; forward: number }
+  actionInput: {
+    attack: boolean
+    skill1: boolean
+    skill2: boolean
+    skill3: boolean
+    skill4: boolean
+  }
   drawCalls: number
   triangles: number
   geometries: number
@@ -54,6 +69,8 @@ const MAX_CAMERA_FOV = 58
 
 export interface RunningGame {
   dispose(): void
+  getActionInput(): Readonly<GameActionInput>
+  setSkillCooldown(slot: SkillActionSlot, remainingFraction: number): void
 }
 
 export function createGame(root: HTMLElement): RunningGame {
@@ -97,6 +114,7 @@ export function createGame(root: HTMLElement): RunningGame {
       <div class="metric metric-webgl"><span>RENDERER</span><strong data-webgl>WebGL</strong></div>
     </div>
     <div class="panel-footnote">WASD INPUT <span data-held>NONE</span></div>
+    <div class="panel-footnote">ACTION INPUT <span data-actions>NONE</span></div>
   `
   shell.append(debugPanel)
 
@@ -128,8 +146,17 @@ export function createGame(root: HTMLElement): RunningGame {
   const renderValue = debugPanel.querySelector<HTMLElement>('[data-render]')
   const webglValue = debugPanel.querySelector<HTMLElement>('[data-webgl]')
   const heldValue = debugPanel.querySelector<HTMLElement>('[data-held]')
+  const actionValue = debugPanel.querySelector<HTMLElement>('[data-actions]')
 
-  if (!fpsValue || !positionValue || !speedValue || !renderValue || !webglValue || !heldValue) {
+  if (
+    !fpsValue
+    || !positionValue
+    || !speedValue
+    || !renderValue
+    || !webglValue
+    || !heldValue
+    || !actionValue
+  ) {
     throw new Error('The performance panel is missing a required field.')
   }
 
@@ -171,6 +198,7 @@ export function createGame(root: HTMLElement): RunningGame {
   updateCameraProjection(window.innerWidth, window.innerHeight)
 
   const cameraOffset = new Vector3(7, 12.5, 11.5)
+  const playerFocusOffset = new Vector3(0, 0.92, 0)
   const cameraTarget = new Vector3()
   const desiredCameraPosition = new Vector3()
   const cameraForward = new Vector3()
@@ -182,6 +210,7 @@ export function createGame(root: HTMLElement): RunningGame {
   camera.updateMatrixWorld()
 
   const input = new KeyboardInput(canvas)
+  const touchControls = new TouchControls(shell)
   const webglContext = renderer.getContext()
   const rendererInfo = webglContext.getExtension('WEBGL_debug_renderer_info')
   const rendererName = rendererInfo
@@ -224,6 +253,7 @@ export function createGame(root: HTMLElement): RunningGame {
     elapsedTime += delta
 
     const inputState = input.getMovement()
+    const touchMovement = touchControls.getMovement()
     camera.getWorldDirection(cameraForward)
     cameraForward.y = 0
     cameraForward.normalize()
@@ -232,8 +262,11 @@ export function createGame(root: HTMLElement): RunningGame {
     cameraRight.normalize()
 
     movement.set(0, 0, 0)
-    movement.addScaledVector(cameraRight, inputState.x)
-    movement.addScaledVector(cameraForward, inputState.forward)
+    movement.addScaledVector(cameraRight, Math.max(-1, Math.min(1, inputState.x + touchMovement.x)))
+    movement.addScaledVector(
+      cameraForward,
+      Math.max(-1, Math.min(1, inputState.forward + touchMovement.forward)),
+    )
 
     const hasMovement = movement.lengthSq() > 0
     if (hasMovement) movement.normalize()
@@ -247,7 +280,7 @@ export function createGame(root: HTMLElement): RunningGame {
 
     player.body.position.y = hasMovement ? 0.025 + Math.sin(elapsedTime * 11) * 0.018 : 0
 
-    cameraTarget.copy(player.root.position).add(new Vector3(0, 0.92, 0))
+    cameraTarget.copy(player.root.position).add(playerFocusOffset)
     desiredCameraPosition.copy(player.root.position).add(cameraOffset)
     const followBlend = 1 - Math.exp(-5.5 * delta)
     camera.position.lerp(desiredCameraPosition, followBlend)
@@ -264,6 +297,9 @@ export function createGame(root: HTMLElement): RunningGame {
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`
     renderValue.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`
     heldValue.textContent = input.getHeldCodes().join(' ') || 'NONE'
+    actionValue.textContent = touchControls.getHeldActions()
+      .map((action) => action === 'attack' ? 'ATK' : action.toUpperCase())
+      .join(' ') || 'NONE'
   }
 
   const render = (): void => {
@@ -309,6 +345,9 @@ export function createGame(root: HTMLElement): RunningGame {
       },
       movementSpeed: currentSpeed,
       heldKeys: input.getHeldCodes(),
+      heldActions: touchControls.getHeldActions(),
+      touchMovement: { ...touchControls.getMovement() },
+      actionInput: { ...touchControls.getActionInput() },
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,
@@ -351,6 +390,12 @@ export function createGame(root: HTMLElement): RunningGame {
   animationFrame = window.requestAnimationFrame(frame)
 
   return {
+    getActionInput() {
+      return touchControls.getActionInput()
+    },
+    setSkillCooldown(slot, remainingFraction) {
+      touchControls.setSkillCooldown(slot, remainingFraction)
+    },
     dispose() {
       if (disposed) return
       disposed = true
@@ -358,6 +403,7 @@ export function createGame(root: HTMLElement): RunningGame {
       window.removeEventListener('resize', resize)
       document.removeEventListener('visibilitychange', resetTimingOnVisibilityChange)
       input.dispose()
+      touchControls.dispose()
 
       if (window.__eclipseDebug === debugApi) delete window.__eclipseDebug
 

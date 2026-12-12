@@ -8,7 +8,7 @@ The proposed slice uses one original environment, one Berserker, one basic enemy
 
 Dependencies below are actual prerequisites, not just sequence numbers. Stages may overlap only when their inputs and validation targets are stable.
 
-**Current status:** Stage 1 is complete. Stage 2 is the current approved stage. The controlled desktop-browser benchmark exceeds 30 FPS at both tested locations. Android performance remains unverified, so the mobile performance gate is still open.
+**Current status:** Stage 1 and the Stage 2 arena implementation are complete. Alternate-ratio screenshot review remains open. The current approved task is the Mobile Controls Foundation below, before Stage 3. The user reports Android Chrome loads in portrait and landscape at approximately 90-120 FPS; this report is not an independently recorded benchmark, and the device model is not yet documented.
 
 ## Stage 0 - Preproduction and scope approval
 
@@ -100,7 +100,39 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - Confirm the scene is original and does not recreate a recognizable map or landmark.
 - Capture and review Stage 2 screenshots from the intended gameplay camera at the reference and alternate landscape ratios.
 
-## Stage 3 - Responsive player and touch-control foundation
+## Mobile Controls Foundation - current approved task, before Stage 3
+
+**Deliverables**
+
+- Add a safe-area-aware virtual joystick and right-side basic-attack plus four skill-intent buttons. Preserve keyboard movement and desktop development.
+- Use Pointer Events, pointer capture, pointer IDs, cancellation/lost-capture handling, and focus/visibility cleanup so joystick, attack, and skill inputs remain independent during multitouch.
+- Share normalized movement input with the existing camera-relative movement path. Releasing or cancelling the joystick must immediately clear its movement vector.
+- Expose a typed action-intent interface for attack and four skill slots, plus a cooldown-display API through the running-game interface for future gameplay systems to drive.
+- Keep actions visibly marked as input-only while no combat/skill system exists. Do not invent attack effects, damage, resource costs, or cooldown durations; cooldown visuals remain unset until provided by gameplay.
+- Keep controls out of the central play area, respect safe-area insets, prevent touch scrolling/zoom gestures over the game, and preserve portrait layout compatibility.
+
+**Dependencies:** Stage 1 keyboard/input and movement foundation; Stage 2 camera, arena, and safe-area layout.
+
+**Testing / acceptance**
+
+- Build with the existing project command and load the actual Vite page in a browser.
+- Test joystick drag in all directions, diagonal normalization, release, pointer cancellation, lost focus, and dragging outside the joystick area.
+- Test keyboard movement alongside touch action input. Verify two independent pointer IDs can hold movement and an action simultaneously without clearing or overwriting each other.
+- Confirm each action button has press/release feedback and that the cooldown API only displays supplied progress; no gameplay action is simulated.
+- Inspect portrait and landscape layouts at narrow and wide aspect ratios; verify safe-area spacing and that controls do not cover the center play area or trigger page scroll/zoom.
+- Capture and review browser screenshots for desktop, narrow landscape, and portrait layouts. Record physical Android device/version and actual touch results only when tested on device.
+- Do not begin Stage 3 player/combat implementation as part of this task.
+
+**Implementation validation**
+
+- `npm run build` succeeds. Vite reports the existing production JavaScript bundle exceeds 500 kB; this is a build warning, not a failure.
+- In the live Vite browser, the canvas matched 1280x720, 960x432, and 390x844 viewport checks. Touch controls were visible at 720x450 and in portrait; at 960x432 the desktop browser reported a fine pointer, so that check did not exercise the coarse-pointer mobile rule. Physical Android landscape layout remains unverified.
+- At 720x450, keyboard W and joystick input were held together; movement continued, and releasing both immediately returned movement speed and joystick input to zero. Pressing attack while holding keyboard movement set only the attack intent; releasing it cleared the intent. All four skill buttons also passed press/release state checks.
+- Pointer-event simulation with independent IDs held joystick movement and attack together; cancelling the joystick cleared only movement, and releasing attack cleared only attack. A joystick drag beyond its control area was clamped to unit magnitude, and a simulated window blur cleared movement and all action inputs.
+- The pointer-ID checks used synthetic Pointer Events with pointer capture mocked, so they verify input-state independence but do not prove native Android multitouch delivery. Keyboard and mouse-driven pointer interactions were exercised in the integrated browser; physical Android touch, safe-area/cutout behavior, page-gesture suppression, and Android performance remain unverified.
+- Attack and four skill buttons expose input intent only. No combat/skill gameplay, damage, cooldown duration, resource cost, or effect was added; the cooldown display has no active gameplay source yet.
+
+## Stage 3 - Playable hero and combat foundation
 
 **Deliverables**
 
@@ -108,14 +140,13 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - Add one playable Berserker placeholder, facing/aim behavior, basic movement, dodge, health/resource, and exactly one active combat ability.
 - Add the hero's basic attack action and its timing/facing feedback; use a test harness rather than a live enemy until Stage 4.
 - Do not add Sorcerer or Shadow Ranger gameplay, class selection, or additional active abilities to the first slice.
-- Add a modular input-to-action layer shared by keyboard and touch.
-- Implement the left-side virtual joystick for movement and right-side touch hit areas for basic attack, dodge, and active skill. Wire combat actions only when their systems are introduced; keep placeholders inert or clearly marked before then.
-- Support simultaneous multitouch using independent pointer ownership/capture, cancellation handling, and separation between joystick and action controls.
+- Consume the Mobile Controls Foundation's movement and action-intent interfaces when implementing actual gameplay actions.
+- Implement only the first playable hero's movement, dodge, health/resource, and one active combat ability. Keep the four touch skill slots compatible; leave unimplemented slots visibly unavailable rather than fabricating effects.
 - Make the follow camera and HUD layout responsive across the agreed landscape aspect ratios; preserve the desktop keyboard path.
 - Use procedural poses or simple animation placeholders with clear anticipation, active frames, and recovery.
 - Add basic player debug state and a focused character showcase/test mode if useful.
 
-**Dependencies:** Stage 2 playable ground, collision, and camera.
+**Dependencies:** Stage 2 playable ground, collision, and camera; Mobile Controls Foundation's input contract.
 
 **Testing / acceptance**
 

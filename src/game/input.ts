@@ -26,6 +26,7 @@ export interface MovementInput {
 export class KeyboardInput {
   private readonly held = new Set<string>()
   private readonly canvas: HTMLCanvasElement
+  private readonly movement: MovementInput = { x: 0, forward: 0, sprint: false }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -37,11 +38,10 @@ export class KeyboardInput {
   }
 
   getMovement(): MovementInput {
-    return {
-      x: Number(this.held.has('KeyD')) - Number(this.held.has('KeyA')),
-      forward: Number(this.held.has('KeyW')) - Number(this.held.has('KeyS')),
-      sprint: this.held.has('ShiftLeft') || this.held.has('ShiftRight'),
-    }
+    this.movement.x = Number(this.held.has('KeyD')) - Number(this.held.has('KeyA'))
+    this.movement.forward = Number(this.held.has('KeyW')) - Number(this.held.has('KeyS'))
+    this.movement.sprint = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
+    return this.movement
   }
 
   getHeldCodes(): string[] {
