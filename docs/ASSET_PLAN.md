@@ -1,0 +1,167 @@
+# PROJECT ECLIPSE - Asset Plan
+
+## 1. Visual direction
+
+Create an original dark fantasy look based on atmosphere, silhouette, material contrast, and restrained color—not on copying a particular game's assets or layout. Compose the game for Android landscape first, while keeping the elevated camera and major combat silhouettes readable across 16:9 and wider/narrower aspect ratios.
+
+**Proposed visual vocabulary:** a remote sanctuary damaged by a celestial eclipse; weathered stone, dark iron, ash, sparse cold light, and small warm accents around threats or rewards. The world should feel ominous but keep the player, enemy wind-ups, hazards, and loot easy to read.
+
+During preproduction, agree on a small reference board for camera, lighting, material roughness, silhouette scale, mobile HUD, touch-control placement, safe areas, and interface tone. References are for broad qualities only. Do not reproduce recognizable characters, maps, costumes, icons, symbols, monster designs, UI arrangements, effects, names, music, or sound from existing games.
+
+Stage 0 must produce and obtain approval for this visual mood/reference board before implementation. Review it as a visual artifact and retain a screenshot or image of the approved board with the project notes.
+
+## 2. Asset principles and licensing
+
+- **First pass:** build original procedural placeholders with Three.js geometry, simple materials, CSS/SVG/canvas UI, and minimal Web Audio where necessary. These placeholders are sufficient to complete the first playable slice.
+- **Production pass:** replace a placeholder only when it blocks readability or the agreed visual target. Prefer original work or free assets with a license that permits the intended distribution and modification.
+- Record asset filename, creator/source, license name and version, attribution requirements, retrieval date, and any modifications. Keep the license/attribution with project documentation or asset metadata.
+- Do not assume that "free to download" means free to redistribute. Exclude assets with unclear terms, incompatible restrictions, or a required paid service.
+- Keep game logic independent of a particular model, texture, animation, or sound file so placeholders can be replaced without changing gameplay rules.
+- Optimize for low-end and mid-range Android GPUs and memory limits as well as the Windows 10 / 8 GB RAM development machine. Prefer low-poly geometry, reusable materials, modest texture dimensions, limited transparency, and instancing where it reduces measured cost.
+- Do not make paid assets, paid services, paid APIs, paid AI tools, or production-quality art a requirement. Keep the project viable with a zero-paid-tool and zero-paid-asset budget.
+- Treat Android as the actual performance target. A desktop screenshot or emulated viewport does not verify mobile performance; record real-device frame pacing, memory behavior, and thermal effects before accepting asset budgets.
+
+### Controlled desktop performance reference
+
+These are controlled desktop-browser results, not Android benchmarks. Test environment: Windows 10, VS Code embedded Chromium 150, Intel HD Graphics 4000, WebGL 2, 1280x720 viewport, DPR 1, and 1088x612 internal render resolution. Each visible, focused sample lasted 10.014 seconds:
+
+| Location | Average FPS | Draw calls | Triangles |
+|---|---:|---:|---:|
+| Spawn | 48.43 | 28 | 7,018 |
+| Near shrine | 49.73 | 29 | 7,054 |
+
+The previous 24.9 / 22.5 FPS readings were not reproducible under controlled conditions. The Android minimum target remains 30 FPS on agreed supported hardware; actual Android performance is **not yet verified**.
+
+## 3. Environment
+
+### Procedural placeholders - first slice
+
+- A bounded ground plane and simple arena path.
+- Low-poly stone walls, broken pillars, rubble, a central encounter landmark, and a few blocking props built from reused primitives.
+- Dark base palette with a small set of controlled lights; optional fog only if it preserves visibility and performance.
+- Simple collision shapes for walls and props, separate from their render meshes.
+- Decorative set dressing kept sparse around combat areas.
+- Keep the first playable environment to one small arena.
+- Preserve clear sightlines and uncluttered floor space where left-side joystick and right-side action controls overlay the landscape screen.
+- Reuse and instance repeated props; avoid large texture sets, expensive transparency, excessive dynamic lights, and real-time shadow requirements.
+
+### Future production assets
+
+- A cohesive modular kit for ground, masonry, ruins, gates, and distinctive landmarks.
+- Readable material variation for stone, metal, cloth, and ash using licensed or original textures.
+- Optional ground detail, vegetation, particles, and weather after profiling.
+- Environment variations should extend the original setting rather than recreate known maps or landmarks.
+
+## 4. Characters and animation
+
+### Player classes
+
+**Procedural placeholders:** one low-poly playable hero silhouette, a simple weapon, distinct palette accents, and readable attack/dodge poses. Begin with the Berserker if approved for the slice. Sorcerer and Shadow Ranger remain future classes and are not first-slice asset requirements.
+
+**Future production assets:** one original hero model per class, with consistent scale, rig conventions, and replaceable equipment. Character collision radius and combat reach must live in game data, not be inferred from model dimensions.
+
+Minimum animation needs for the first hero:
+
+- Idle, move/run, basic attack, primary ability, dodge, hit reaction, defeat, and interaction/reward pickup.
+- Attacks need anticipation, a clearly timed active frame, follow-through, and recovery.
+- Keep a stable combat-ready pose between attacks. If suitable animation files are later sourced, verify orientation, root motion, scale, and foot placement before use.
+- Ensure the player silhouette and weapon remain distinguishable at typical Android landscape camera distance and are not hidden by touch controls.
+
+For Sorcerer and Shadow Ranger, later production work adds casting/projectile poses, ranged aiming/shooting, and class-specific movement. Do not create all animation sets before their gameplay is scheduled.
+
+## 5. Enemies and boss
+
+### Procedural placeholders - first slice
+
+- One basic enemy with an immediately distinguishable silhouette, simple weapon, approach/attack/recovery poses, hit flash, and defeat effect.
+- One boss with a larger but still low-cost silhouette and clearly differentiated attack preparation poses for only 2-3 attacks.
+- Use a small number of shared materials and geometry components to keep iteration fast.
+
+### Future production assets
+
+- Original enemy models with stronger silhouette and material identity.
+- Boss-specific model details and animation that reinforce its original fiction and telegraph each move.
+- Additional enemy types only after the first enemy and boss have been playtested for readability and performance.
+- Do not borrow recognizable monster shapes, names, armor, attack signatures, or visual motifs from another game.
+
+## 6. Visual effects
+
+### Procedural placeholders - first slice
+
+- Directional attack arc or short-range impact flash.
+- Small contact sparks/impact cue and brief hit flash.
+- Dodge trail or ground cue.
+- Clear boss attack warning shapes with a visible duration/progress cue.
+- Simple death and reward pickup cues.
+
+Use lightweight geometry, particles, and restrained material effects. Keep warning shapes visually distinct from harmless decoration and avoid large opaque flashes that conceal the player or boss. Limit particle count, transparent overdraw, and full-screen effects for mobile GPUs. Start without a post-processing stack; evaluate bloom, fog, and other effects only after the baseline scene is visible and performant on Android.
+
+Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 1280x720 and representative landscape aspect ratios. A screenshot is evidence for composition, but actual gameplay and physical Android testing are required to verify timing, readability, and performance.
+
+### Future production assets
+
+- More authored, class-specific trails, projectiles, elemental effects, and environmental effects.
+- Higher-quality effect meshes or shaders only where they materially improve readability or impact.
+- Profile draw calls, overdraw, and fill rate before increasing particle count or effect resolution.
+
+## 7. UI
+
+### Procedural placeholders - first slice
+
+- Code-drawn health and class-resource bars.
+- A left-side virtual joystick and right-side basic attack, dodge/dash, and active-skill buttons with clear pressed, cooldown, and unavailable states.
+- Keyboard labels and mouse hints only for the desktop development/test path; do not make mobile controls depend on keyboard glyphs.
+- Boss health/name display, interaction prompt, pause menu, victory/defeat screen, and reward notification.
+- Text and simple SVG/CSS symbols in a consistent original visual style.
+- Safe-area-aware responsive layouts for 16:9 and wider/narrower landscape screens. Keep controls away from cutouts and system gesture edges; use readable text and comfortably sized, well-spaced touch targets.
+
+### Future production assets
+
+- Original icons for abilities, equipment, and items.
+- Refined borders, typography, menus, and subtle transitions.
+- UI art must remain legible on small Android landscape screens and desktop, adapt to aspect ratio and safe areas, and must not make health/cooldown state dependent on color alone.
+- Use simple, low-cost control visuals with distinct shapes and states. Test simultaneous joystick and button touches on a physical Android device; desktop pointer emulation is not sufficient.
+- Do not use generated images as health bars, progress meters, or other controls whose state needs precise updates.
+
+## 8. Audio
+
+### Procedural placeholders - first slice
+
+- Optional low-volume procedural Web Audio ambience or tones for feedback while mechanics are being tested.
+- Distinct, short cues for attack, hit, enemy warning, reward, and UI interaction.
+- Audio must be optional and must not block gameplay when muted or unavailable.
+- A small set of procedural or locally authored placeholder sounds is enough for the slice; paid audio generation is not required.
+- Keep audio assets local and compact. On mobile browsers, start playback only after user interaction and provide a clear muted/unavailable fallback.
+
+### Future production assets
+
+- Original or clearly licensed ambient layers, class-specific attacks, enemy and boss sounds, and a small music set if needed.
+- Prefer short, varied combat sounds and consistent mixing; warning and successful defensive cues must remain audible.
+- Store audio locally for offline play and keep music, effects, and master controls separate.
+- Record source and license for every sound and music file. Do not use extracted or imitation recordings from commercial games.
+
+## 9. Asset delivery and review
+
+- Organize future assets by type and use stable descriptive names; maintain a manifest for external files and licenses.
+- Start with low-cost placeholders, then review screenshots and actual gameplay before commissioning or sourcing replacements.
+- Review each new character or environment asset in-browser at game camera distance and close-up.
+- Review animations while moving and attacking, not only in a still pose.
+- Review effects against the actual background and lighting; confirm attack warnings remain readable.
+- Capture visual evidence for the mood board, graybox, player, touch controls, combat, boss encounter, save/load UI, and final presentation. Review 1280x720 as a reference and additional landscape aspect ratios.
+- Record actual performance on low-end and mid-range physical Android devices, including device/browser, frame rate, memory, and sustained-play observations. Target at least 30 FPS without presenting it as guaranteed; Android performance is unverified until measured on-device.
+- Keep an explicit list of placeholder assets so a prototype is not mistaken for final production art.
+
+## 10. Scope for the first slice
+
+| Area | First-slice requirement | Later production direction |
+|---|---|---|
+| Environment | One small procedural arena and basic collisions | Cohesive original environment kit and richer material detail |
+| Player | One procedural playable hero, preferably Berserker | Three distinct original class models and equipment |
+| Basic enemy | One low-cost procedural enemy type and readable attack poses | Additional original enemy types, animation, and sound identity |
+| Boss | One low-cost placeholder with 2-3 telegraphed attacks | Bespoke model, animations, and authored effects |
+| VFX | Lightweight attack, hit, dodge, warning, death, and reward cues | More detailed class/encounter-specific effects |
+| UI | Code-drawn health/resource HUD, one ability indicator, boss bar, prompts | Original icons and refined menus |
+| Touch controls | Procedural joystick and attack/dodge/skill controls, safe-area-aware layout | Polished responsive control art and user-configurable placement only if approved |
+| Audio | Minimal optional local cues or temporary synthesis | Licensed/original ambience, effects, and music |
+| Reward | One simple reward pickup and clear feedback | Broader original reward and equipment set |
+
