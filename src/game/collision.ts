@@ -1,12 +1,21 @@
-import { Vector3 } from 'three'
 import type { ArenaObstacle, ArenaWorld } from './world'
 
 const RESOLUTION_PASSES = 4
 const COLLISION_EPSILON_SQUARED = 1e-8
 
+export interface MutablePlanarPosition {
+  x: number
+  z: number
+}
+
+export interface PlanarDirection {
+  x: number
+  z: number
+}
+
 export function movePlayerWithinArena(
-  position: Vector3,
-  direction: Vector3,
+  position: MutablePlanarPosition,
+  direction: Readonly<PlanarDirection>,
   distance: number,
   world: ArenaWorld,
 ): void {

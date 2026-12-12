@@ -2,7 +2,7 @@
 
 ## 1. Visual direction
 
-Create an original dark fantasy look based on atmosphere, silhouette, material contrast, and restrained color—not on copying a particular game's assets or layout. Compose the game for Android landscape first, while keeping the elevated camera and major combat silhouettes readable across 16:9 and wider/narrower aspect ratios.
+Create an original dark fantasy look based on atmosphere, silhouette, material contrast, and restrained color. Diablo Immortal is a broad reference for mobile ARPG readability, pace, and touch ergonomics only; do not copy its recognizable visual designs, UI, items, monsters, effects, names, or layouts. Compose for Android landscape first and keep heroes, enemies, telegraphs, and loot readable across 16:9 and wider/narrower aspect ratios.
 
 **Proposed visual vocabulary:** a remote sanctuary damaged by a celestial eclipse; weathered stone, dark iron, ash, sparse cold light, and small warm accents around threats or rewards. The world should feel ominous but keep the player, enemy wind-ups, hazards, and loot easy to read.
 
@@ -34,20 +34,21 @@ The previous 24.9 / 22.5 FPS readings were not reproducible under controlled con
 
 ## 3. Environment
 
-### Procedural placeholders - first slice
+### Procedural placeholders - first playable slice
 
 - A bounded ground plane and simple arena path.
 - Low-poly stone walls, broken pillars, rubble, a central encounter landmark, and a few blocking props built from reused primitives.
 - Dark base palette with a small set of controlled lights; optional fog only if it preserves visibility and performance.
 - Simple collision shapes for walls and props, separate from their render meshes.
 - Decorative set dressing kept sparse around combat areas.
-- Keep the first playable environment to one small arena.
+- Keep the first playable environment to one small arena/dungeon space.
 - Preserve clear sightlines and uncluttered floor space where left-side joystick and right-side action controls overlay the landscape screen.
 - Reuse and instance repeated props; avoid large texture sets, expensive transparency, excessive dynamic lights, and real-time shadow requirements.
 
 ### Future production assets
 
 - A cohesive modular kit for ground, masonry, ruins, gates, and distinctive landmarks.
+- Reusable room/corridor/encounter modules that support original dungeon layouts without requiring a large open world.
 - Readable material variation for stone, metal, cloth, and ash using licensed or original textures.
 - Optional ground detail, vegetation, particles, and weather after profiling.
 - Environment variations should extend the original setting rather than recreate known maps or landmarks.
@@ -56,22 +57,25 @@ The previous 24.9 / 22.5 FPS readings were not reproducible under controlled con
 
 ### Player classes
 
-**Procedural placeholders:** one low-poly playable hero silhouette, a simple weapon, distinct palette accents, and readable attack/dodge poses. Begin with the Berserker if approved for the slice. Sorcerer and Shadow Ranger remain future classes and are not first-slice asset requirements.
+**First-slice procedural placeholders:** one Barbarian silhouette, a simple weapon, original palette accents, and readable idle/move/attack/dodge/hit/defeat poses. Avoid high-detail assets before the combat camera and scale are approved.
 
-**Future production assets:** one original hero model per class, with consistent scale, rig conventions, and replaceable equipment. Character collision radius and combat reach must live in game data, not be inferred from model dimensions.
+**Offline milestone placeholders:** add original Wizard and Demon Hunter silhouettes after the shared combat/character rules are validated. Make weapon, armor, palette, and animation silhouettes distinct at mobile camera distance; class identity must not rely on small texture details.
 
-Minimum animation needs for the first hero:
+**Future production assets:** one original model and consistent rig convention per class, with replaceable weapons/armor. Character collision radius, attack reach, and gameplay properties belong in data, not model dimensions or animation files.
 
-- Idle, move/run, basic attack, primary ability, dodge, hit reaction, defeat, and interaction/reward pickup.
-- Attacks need anticipation, a clearly timed active frame, follow-through, and recovery.
-- Keep a stable combat-ready pose between attacks. If suitable animation files are later sourced, verify orientation, root motion, scale, and foot placement before use.
-- Ensure the player silhouette and weapon remain distinguishable at typical Android landscape camera distance and are not hidden by touch controls.
+Plan animation by gameplay needs and add only when a class enters implementation:
 
-For Sorcerer and Shadow Ranger, later production work adds casting/projectile poses, ranged aiming/shooting, and class-specific movement. Do not create all animation sets before their gameplay is scheduled.
+- Shared: idle, move/run, basic attack, dodge, hit reaction, defeat, and interaction/pickup.
+- Barbarian: melee anticipation, active frame, follow-through, recovery, and ability poses.
+- Wizard: cast, projectile release, area-skill telegraph, and recovery.
+- Demon Hunter: ranged aim, shot/reload cadence, agile reposition, and recovery.
+- Attacks need a clear anticipation, active window, follow-through, and recovery; hit timing lives in gameplay data, not in an animation event that directly applies damage.
+- Verify orientation, root motion, scale, foot placement, and touch-screen silhouette at actual gameplay camera distance.
+- Preserve a clean boundary between character state/rig-independent rules and the Three.js model/animation presentation.
 
 ## 5. Enemies and boss
 
-### Procedural placeholders - first slice
+### Procedural placeholders - first playable slice
 
 - One basic enemy with an immediately distinguishable silhouette, simple weapon, approach/attack/recovery poses, hit flash, and defeat effect.
 - One boss with a larger but still low-cost silhouette and clearly differentiated attack preparation poses for only 2-3 attacks.
@@ -81,12 +85,14 @@ For Sorcerer and Shadow Ranger, later production work adds casting/projectile po
 
 - Original enemy models with stronger silhouette and material identity.
 - Boss-specific model details and animation that reinforce its original fiction and telegraph each move.
-- Additional enemy types only after the first enemy and boss have been playtested for readability and performance.
+- Add original enemy archetypes and dungeon-specific bosses incrementally after the first enemy and boss have been playtested for readability and performance.
 - Do not borrow recognizable monster shapes, names, armor, attack signatures, or visual motifs from another game.
+
+Enemy visual state (telegraph, hit, stagger, defeat) must reflect the AI/combat state; animation and meshes must not own enemy health or decisions.
 
 ## 6. Visual effects
 
-### Procedural placeholders - first slice
+### Procedural placeholders - first playable slice
 
 - Directional attack arc or short-range impact flash.
 - Small contact sparks/impact cue and brief hit flash.
@@ -103,24 +109,27 @@ Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 128
 - More authored, class-specific trails, projectiles, elemental effects, and environmental effects.
 - Higher-quality effect meshes or shaders only where they materially improve readability or impact.
 - Profile draw calls, overdraw, and fill rate before increasing particle count or effect resolution.
+- Add equipment/item rarity and drop cues as concise world-space feedback; keep the loot result and rolled properties in game state, not in the effect.
 
 ## 7. UI
 
-### Procedural placeholders - first slice
+### Procedural placeholders - first playable slice
 
 - Code-drawn health and class-resource bars.
-- A left-side virtual joystick and right-side basic attack, dodge/dash, and active-skill buttons with clear pressed, cooldown, and unavailable states.
+- A left-side virtual joystick and right-side basic-attack, four distinct skill-slot buttons, and a separate Dodge button. Dodge has its own intent-only input and must not consume a skill slot. Clearly distinguish pressed, cooldown, resource, and unavailable states as gameplay systems are implemented.
 - Keyboard labels and mouse hints only for the desktop development/test path; do not make mobile controls depend on keyboard glyphs.
 - Boss health/name display, interaction prompt, pause menu, victory/defeat screen, and reward notification.
+- XP/level-up feedback, inventory/equipment screens, and item comparison once progression systems enter development.
 - Text and simple SVG/CSS symbols in a consistent original visual style.
 - Safe-area-aware responsive layouts for 16:9 and wider/narrower landscape screens. Keep controls away from cutouts and system gesture edges; use readable text and comfortably sized, well-spaced touch targets.
 
 ### Future production assets
 
-- Original icons for abilities, equipment, and items.
+- Original icons for the Barbarian, Wizard, and Demon Hunter abilities, equipment, and items. Keep icon/asset IDs separate from skill/item rules.
 - Refined borders, typography, menus, and subtle transitions.
+- Item rarity can use restrained frame/material variation, while name/stats/rarity must remain readable without relying on color alone.
 - UI art must remain legible on small Android landscape screens and desktop, adapt to aspect ratio and safe areas, and must not make health/cooldown state dependent on color alone.
-- Use simple, low-cost control visuals with distinct shapes and states. Test simultaneous joystick and button touches on a physical Android device; desktop pointer emulation is not sufficient.
+- Use simple, low-cost control visuals with distinct shapes and states for attack, Dodge, and skill inputs. Test simultaneous joystick and button touches on a physical Android device; desktop pointer emulation is not sufficient.
 - Do not use generated images as health bars, progress meters, or other controls whose state needs precise updates.
 
 ## 8. Audio
@@ -151,17 +160,18 @@ Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 128
 - Record actual performance on low-end and mid-range physical Android devices, including device/browser, frame rate, memory, and sustained-play observations. Target at least 30 FPS without presenting it as guaranteed; Android performance is unverified until measured on-device.
 - Keep an explicit list of placeholder assets so a prototype is not mistaken for final production art.
 
-## 10. Scope for the first slice
+## 10. Scope for the playable slice and offline milestone
 
-| Area | First-slice requirement | Later production direction |
+| Area | First playable slice | Offline single-player milestone |
 |---|---|---|
-| Environment | One small procedural arena and basic collisions | Cohesive original environment kit and richer material detail |
-| Player | One procedural playable hero, preferably Berserker | Three distinct original class models and equipment |
-| Basic enemy | One low-cost procedural enemy type and readable attack poses | Additional original enemy types, animation, and sound identity |
-| Boss | One low-cost placeholder with 2-3 telegraphed attacks | Bespoke model, animations, and authored effects |
-| VFX | Lightweight attack, hit, dodge, warning, death, and reward cues | More detailed class/encounter-specific effects |
-| UI | Code-drawn health/resource HUD, one ability indicator, boss bar, prompts | Original icons and refined menus |
-| Touch controls | Procedural joystick and attack/dodge/skill controls, safe-area-aware layout | Polished responsive control art and user-configurable placement only if approved |
-| Audio | Minimal optional local cues or temporary synthesis | Licensed/original ambience, effects, and music |
-| Reward | One simple reward pickup and clear feedback | Broader original reward and equipment set |
+| Environment | One compact procedural dungeon/arena and basic collisions | Reusable original room/encounter modules and approved additional dungeon content |
+| Player | One Barbarian placeholder and the core action set | Original playable Barbarian, Wizard, and Demon Hunter with class-distinct silhouettes, animation, equipment, and four usable skill slots each |
+| Basic enemy | One low-cost procedural enemy type with readable intent | Incrementally expanded original enemy roster with distinct AI/visual cues |
+| Boss | One low-cost placeholder with 2-3 telegraphed attacks | Original dungeon boss encounters with authored, readable attacks |
+| Combat VFX | Lightweight attack, hit, dodge, warning, death, and reward cues | More detailed class-specific projectiles/trails and encounter effects within the mobile budget |
+| UI | Code-drawn health/resource HUD, basic skill state, boss bar, prompts | Four skill slots, class resource/health, XP/level, inventory/equipment, loot, menus, and refined original icons |
+| Touch controls | Existing procedural joystick and attack/four skill-intent controls with safe-area-aware layout | Tuned responsive controls for each class and tested physical Android devices |
+| Progression/items | One reward pickup; no full itemization required | XP/levels, randomized item drops, inventory, equipment, and readable item comparison |
+| Audio | Minimal optional local cues or temporary synthesis | Original/licensed ambience, class/enemy/boss effects, and music |
+| Persistence | Minimal versioned local save/reload | Local save of class/character progression, inventory/equipment, dungeon state, and settings |
 

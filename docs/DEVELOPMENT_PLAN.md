@@ -2,21 +2,22 @@
 
 ## Delivery approach
 
-Build a compact, locally playable vertical slice before broadening the game. Android landscape is the primary target; desktop keyboard controls remain useful for development. The long-term direction is online multiplayer, but the current slice does not include networking or accounts. Each stage ends with a reviewable result and explicit acceptance checks. Visual features are not accepted solely because the TypeScript build passes: load them in a browser, inspect the result, and play the relevant interaction.
+Develop **Single-player First, Multiplayer Ready**. Complete and validate the offline game loop before spending effort on online architecture or infrastructure. Android landscape is the primary platform; desktop keyboard controls remain useful for development. Do not add a server, accounts, matchmaking, networking, or multiplayer synchronization during the single-player stages. Each stage ends with a reviewable result and explicit acceptance checks. Visual features are not accepted solely because the TypeScript build passes: load them in a browser, inspect the result, and play the relevant interaction.
 
-The proposed slice uses one original environment, one Berserker, one basic enemy, one boss, one reward, a minimal touch-friendly HUD, and a local save. It remains a single-player milestone within the larger multiplayer vision. Berserker is the recommended first class because it validates movement and melee combat with fewer systems than ranged or elemental play. Confirm or change that choice during Stage 0.
+The first playable vertical slice uses one original dungeon space, one Barbarian, one basic enemy type, one boss, a small action set, one reward, a minimal touch HUD, and local save/load. It is an intermediate proof of the core loop. The broader single-player milestone then adds the Wizard and Demon Hunter, enemy/HP/death rules, XP and levels, equipment and randomized drops, dungeon/boss content, and a robust offline save loop.
 
 Dependencies below are actual prerequisites, not just sequence numbers. Stages may overlap only when their inputs and validation targets are stable.
 
-**Current status:** Stage 1 and the Stage 2 arena implementation are complete. Alternate-ratio screenshot review remains open. The current approved task is the Mobile Controls Foundation below, before Stage 3. The user reports Android Chrome loads in portrait and landscape at approximately 90-120 FPS; this report is not an independently recorded benchmark, and the device model is not yet documented.
+**Current status:** Stage 1 is complete. Stage 2 environment, bounds/collision, and aspect-aware camera are implemented; alternate-ratio visual evidence review remains open. The Mobile Controls Foundation is implemented, browser-checked, committed, and deployed; native Android multitouch and safe-area behavior remain unverified. Stage 3 simulation and Barbarian foundation are implemented and browser-validated. The user previously reported Android Chrome at approximately 90-120 FPS; this is not an independently recorded benchmark, and the device model is not documented.
 
 ## Stage 0 - Preproduction and scope approval
 
 **Deliverables**
 
-- Confirm the first hero, encounter size, target session length, Android landscape target, and intended browser/runtime approach.
+- Confirm the first hero (recommended: Barbarian), encounter size, target session length, Android landscape target, and intended browser/runtime approach.
+- Confirm that the full offline milestone includes all three planned classes, HP/damage/death, enemy AI, progression/loot/equipment, and a complete dungeon/boss loop; set the initial playable slice apart from this broader milestone.
 - Confirm 16:9 reference and alternate aspect ratios, representative low-end and mid-range Android test devices, and safe-area expectations.
-- Agree on an original setting, mood references, responsive camera behavior, touch-control layout, and a small set of visual acceptance criteria.
+- Agree on an original setting, broad Diablo Immortal mobile ARPG reference qualities, mood references, responsive camera behavior, touch-control layout, and a small set of visual acceptance criteria. The reference must not be used as a source for copied content or art.
 - Create a visual mood/reference board for camera, lighting, palette, materials, silhouettes, mobile HUD, and touch controls; review and approve it before implementation.
 - Inventory available free asset tools and permitted asset sources; set a zero-cost rule and license-recording process.
 - Confirm Vite localhost as the development launch method. Defer the choice between mobile browser, installable PWA, native wrapper, and store release until requirements are known. Single-HTML packaging remains optional and is not the assumed Android delivery route.
@@ -51,7 +52,7 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - Record measured frame rate and test conditions on the actual development computer; target at least 30 FPS without claiming a guarantee.
 - Stage 1 completion preserves keyboard controls as a desktop development path; it does not count as Android or touch-input verification.
 
-## Stage 2 - Mobile-friendly environment and world building — current approved stage
+## Stage 2 - Mobile-friendly environment and world building — implemented; visual review open
 
 **Deliverables**
 
@@ -100,16 +101,17 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - Confirm the scene is original and does not recreate a recognizable map or landmark.
 - Capture and review Stage 2 screenshots from the intended gameplay camera at the reference and alternate landscape ratios.
 
-## Mobile Controls Foundation - current approved task, before Stage 3
+## Mobile Controls Foundation - implemented before Stage 3
 
 **Deliverables**
 
-- Add a safe-area-aware virtual joystick and right-side basic-attack plus four skill-intent buttons. Preserve keyboard movement and desktop development.
-- Use Pointer Events, pointer capture, pointer IDs, cancellation/lost-capture handling, and focus/visibility cleanup so joystick, attack, and skill inputs remain independent during multitouch.
-- Share normalized movement input with the existing camera-relative movement path. Releasing or cancelling the joystick must immediately clear its movement vector.
-- Expose a typed action-intent interface for attack and four skill slots, plus a cooldown-display API through the running-game interface for future gameplay systems to drive.
-- Keep actions visibly marked as input-only while no combat/skill system exists. Do not invent attack effects, damage, resource costs, or cooldown durations; cooldown visuals remain unset until provided by gameplay.
-- Keep controls out of the central play area, respect safe-area insets, prevent touch scrolling/zoom gestures over the game, and preserve portrait layout compatibility.
+- Implemented a safe-area-aware virtual joystick and right-side basic-attack plus four skill-intent buttons while preserving keyboard movement.
+- Implemented Pointer Events, pointer capture, pointer IDs, cancellation/lost-capture handling, and focus/visibility cleanup for independent movement/action state.
+- Integrated normalized joystick input with the existing camera-relative movement path; releasing or cancelling the joystick clears its movement vector.
+- Exposed a typed action-intent interface for attack/four skill slots and a cooldown-display API through the running-game interface for future gameplay systems.
+- Stage 3 extends the shared action contract with an independent Dodge intent from Space and a dedicated right-side touch button. Dodge remains input-only here; no movement effect, invulnerability, or cooldown is invented.
+- Keep actions visibly marked as input-only while no combat/skill system exists. Do not invent attack effects, damage, resource costs, or cooldown durations.
+- Added responsive/safe-area layout and touch gesture restrictions while retaining portrait layout compatibility. Physical-device safe-area behavior remains to be verified.
 
 **Dependencies:** Stage 1 keyboard/input and movement foundation; Stage 2 camera, arena, and safe-area layout.
 
@@ -132,150 +134,161 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - The pointer-ID checks used synthetic Pointer Events with pointer capture mocked, so they verify input-state independence but do not prove native Android multitouch delivery. Keyboard and mouse-driven pointer interactions were exercised in the integrated browser; physical Android touch, safe-area/cutout behavior, page-gesture suppression, and Android performance remain unverified.
 - Attack and four skill buttons expose input intent only. No combat/skill gameplay, damage, cooldown duration, resource cost, or effect was added; the cooldown display has no active gameplay source yet.
 
-## Stage 3 - Playable hero and combat foundation
+## Stage 3 - Gameplay simulation and Barbarian foundation — implemented and browser-validated
 
 **Deliverables**
 
-- Implement player state and ground-plane movement independently of the visible mesh where practical.
-- Add one playable Berserker placeholder, facing/aim behavior, basic movement, dodge, health/resource, and exactly one active combat ability.
-- Add the hero's basic attack action and its timing/facing feedback; use a test harness rather than a live enemy until Stage 4.
-- Do not add Sorcerer or Shadow Ranger gameplay, class selection, or additional active abilities to the first slice.
-- Consume the Mobile Controls Foundation's movement and action-intent interfaces when implementing actual gameplay actions.
-- Implement only the first playable hero's movement, dodge, health/resource, and one active combat ability. Keep the four touch skill slots compatible; leave unimplemented slots visibly unavailable rather than fabricating effects.
-- Make the follow camera and HUD layout responsive across the agreed landscape aspect ratios; preserve the desktop keyboard path.
-- Use procedural poses or simple animation placeholders with clear anticipation, active frames, and recovery.
-- Add basic player debug state and a focused character showcase/test mode if useful.
+- Added a small `GameState` with typed modes, numeric entity IDs, and a player entity; no general-purpose ECS or framework dependency was added.
+- Added independent Transform, Health, and Rage Resource data plus initial Barbarian class defaults. Numeric balance values are prototype defaults only.
+- Moved camera-relative movement, facing, diagonal normalization, and collision invocation into `simulation/playerMovement.ts`; it mutates simulation state and accepts the existing world/collision data without depending on Three.js meshes.
+- Kept the Three.js player proxy as presentation and synchronize its transform from the Barbarian entity each update.
+- Retained the existing keyboard/touch adapters and combined their action intents. Space and an independent touch Dodge button report Dodge; attack/four skill buttons remain intent-only and no action effect or cooldown is fabricated.
+- Added simulation/player/resource/action details to the development telemetry for verification.
+- Preserve existing camera, collision, arena, keyboard controls, and Mobile Controls Foundation.
 
-**Dependencies:** Stage 2 playable ground, collision, and camera; Mobile Controls Foundation's input contract.
+**Dependencies:** Stage 2 arena/collision/camera implementation and Mobile Controls Foundation. Alternate-ratio visual review should be resolved before expanding the HUD.
 
 **Testing / acceptance**
 
-- Test movement speed and diagonal normalization, turning, attack range/facing, ability resource cost, dodge direction, and recovery.
-- Verify keyboard release/focus behavior and touch pointer cancellation; test joystick movement while pressing each right-side action control and test simultaneous independent touches.
-- Check that controls remain separated, reachable, and within safe areas on 16:9 and alternate landscape sizes; verify targets are comfortably sized and text is readable.
-- At 1280x720, inspect character proportions and capture screenshots of idle, movement, attack, and dodge states. Also capture actual Android screenshots when devices are available; do not use desktop emulation as proof of device behavior.
-- Confirm that disabling/replacing presentation meshes does not corrupt core player state.
-- Record actual frame rate on desktop and on physical Android test devices; do not claim Android performance before device testing.
+- `npm run build` passes. Vite emits the existing >500 kB minified JavaScript chunk advisory; it is a warning, not a build failure.
+- At Vite localhost, the real browser rendered the arena and Barbarian at 1280x720 and 720x450; console/page errors were not observed. Browser screenshots were captured at both sizes. The player remained visible and the camera followed during movement.
+- Keyboard WASD movement and Space Dodge intent were checked. Space press set `dodge=true`; release cleared it. The mobile Dodge button also set/released the same intent while keyboard movement continued.
+- Synthetic touch Pointer Events with distinct IDs held joystick movement and Dodge together. Cancelling the joystick cleared only movement while Dodge remained held; releasing the Dodge pointer then cleared it. Pointer capture was mocked for synthetic events, so this is not native Android multitouch verification.
+- Thirty 1/60-second simulation steps with W+D moved approximately 1.60 units over 0.5 seconds, consistent with the 3.2-unit-per-second Barbarian movement speed and normalized diagonals. At the east boundary, movement stopped at player-center x=12.7. The existing collision path remains in use.
+- Source review confirms the simulation modules contain no Three.js or DOM imports. The game loop syncs the proxy from the player Transform; a separate proxy-replacement runtime test was not performed. Health/Rage defaults and typed GameMode are exposed in debug state.
+- **Controlled desktop-browser sample, not Android:** after one second of settling, 10.0135 seconds at 1280x720, DPR 1 and 1088x612 internal resolution measured 49.73 FPS average, 28 draw calls, and 7,018 triangles on WebGL 2 / Intel HD Graphics 4000. This is +1.30 FPS versus the accepted Stage 1 spawn sample (48.43 FPS) with the same draw-call and triangle counts. No min/max buckets were collected.
+- At 720x450, the live telemetry sample showed approximately 49.8 FPS with 29 draw calls and 7,054 triangles. The small-screen debug panel hides secondary speed/render/GPU rows to avoid overlap with touch controls. This brief sample is not a controlled benchmark.
+- Physical Android performance and native multitouch remain unverified; no Android 30 FPS claim is made. Stage 2 alternate-ratio visual review also remains open.
+- No enemies, full combat, inventory, online code, or Wizard/Demon Hunter implementation is required in this stage.
 
-## Stage 4 - Basic enemy and combat loop
+## Stage 4 - Combat, health, and skill foundation
 
 **Deliverables**
 
-- Add one original basic enemy with approach, telegraph, attack, recovery, hit/stagger, and defeat states.
-- Implement health/damage, simple collision/separation, readable hit feedback, and a small encounter group.
-- Add basic health/resource HUD sufficient to play the encounter.
-- Wire the right-side basic attack, dodge, and active skill touch buttons to the shared gameplay actions. Preserve keyboard/mouse mappings.
-- Keep the encounter to one basic enemy type and a small, bounded group; tune enemy count and attack cadence for readability.
+- Add a single combat resolution path for action eligibility, range/targeting, cooldown/resource cost, hit query, damage, health, status, and death.
+- Implement Barbarian basic attack, dodge, and one distinct active skill; use an isolated training target/harness before introducing live enemy AI.
+- Drive the four touch skill slots and desktop commands through the shared action interface. Unconfigured slots remain visibly unavailable.
+- Add simple class resource/health HUD state and clear attack/hit/death feedback.
+- Keep combat and skill rules in simulation modules; make Three.js animation and UI observe results rather than apply damage.
 
-**Dependencies:** Stage 3 player attack, dodge, and health; Stage 2 arena collision.
+**Dependencies:** Stage 3 game state, player command flow, and Barbarian data.
 
 **Testing / acceptance**
 
-- Play the encounter repeatedly using movement, attacks, ability, and dodge; verify damage and resource values match visible feedback.
-- Confirm enemy warnings precede damaging attacks and the player can respond.
-- Check that hits originate at plausible contact/range and that enemies do not attack simultaneously in an unreadable pile-up.
-- Test edge cases: defeat at the arena boundary, enemy defeat during an attack, and player defeat/reset.
-- Capture and review screenshots of enemy approach, attack telegraph, hit feedback, and defeat at 1280x720. Record measured performance with the encounter active.
-- Review touch HUD placement and combat readability at 16:9 and alternate landscape ratios; test simultaneous movement and combat input on a physical Android device when available.
+- Verify attack timing/range/facing, damage, HP bounds, resource costs, cooldown gating, dodge invulnerability/window, death, and input release using repeatable scenarios.
+- Confirm invalid/unavailable actions do not spend resources or create success-shaped effects.
+- Run the same combat checks with keyboard and touch action inputs; test joystick plus each configured action concurrently.
+- Inspect and capture idle, attack wind-up/hit/recovery, dodge, hit reaction, and defeat at the gameplay camera; review the mobile HUD at alternate landscape ratios.
+- Record browser and device conditions; Android performance remains unverified until physical-device testing.
 
-## Stage 5 - Boss encounter and reward
+## Stage 5 - Enemy AI, dungeon encounter, and boss
 
 **Deliverables**
 
-- Add one visually distinct, original boss with only 2-3 attacks and explicit telegraph/attack/recovery states.
-- Build an encounter start, victory/defeat flow, boss health display, and one basic reward.
-- Keep boss logic separate from visual effects and presentation.
+- Add one basic enemy with a small explicit state machine: approach, telegraph, attack, recovery, stagger, and defeated.
+- Build one compact, original dungeon route from the current arena foundation, with a bounded encounter and collision/navigation rules.
+- Add one original boss with 2-3 readable attacks, encounter start, victory/defeat transitions, and one temporary reward.
+- Make AI generate movement/combat intents that use the same collision and damage rules as the player; keep AI state separate from meshes and UI.
 
-**Dependencies:** Stage 4 damage, enemy state conventions, HUD, and stable arena.
+**Dependencies:** Stage 4 health, damage, player combat actions, and stable hit feedback; Stage 2 world collision.
 
 **Testing / acceptance**
 
-- Play the full encounter from start to victory and from start to defeat.
-- Verify each boss attack has a legible warning, a fair response window, and correct hit regions.
-- Confirm boss/player damage, health bars, encounter transitions, reward granting, and arena boundaries remain consistent.
-- Capture and review screenshots of each boss telegraph, attack, hit response, victory, and reward at 1280x720; play at normal speed and tune effects that hide telegraphs or the player.
-- Capture boss and reward views at 16:9 and an alternate landscape ratio; test the complete encounter on physical Android hardware when available.
-- Record actual performance during the encounter on each available target. Keep lights, shadows, post-processing, and active enemies limited to meet the 30 FPS target where possible, and report misses honestly.
+- Play the dungeon repeatedly from entry to boss victory and player defeat; verify restart/checkpoint behavior.
+- Confirm enemy warnings give a fair response window, attacks use correct hit regions, and the enemy does not attack through blocked terrain.
+- Test boundary/corner cases, enemy defeat during attack, player defeat, and boss transitions. Check that actors do not become stuck at obstacle corners.
+- Capture screenshots of exploration, enemy telegraph, attack/hit, boss warnings, victory, and reward; inspect readability at 16:9 and a narrow landscape ratio.
+- Measure draw calls, triangles, frame pacing, and resource counts with the encounter active. Record physical Android results only when tested on-device.
 
-## Stage 6 - Persistence and complete slice loop
+## Stage 6 - XP, randomized loot, inventory, equipment, and local saves
 
 **Deliverables**
 
-- Add versioned IndexedDB save/load behind a persistence service.
-- Persist only slice-appropriate state: completion/checkpoint, the single hero's reward/progression, and agreed settings.
-- Add safe save points, load/reset behavior, and clear save failure or invalid-data feedback.
-- Complete the entry, encounter, reward, save, reload, and return-to-play loop.
-- Keep the initial save local and independent of accounts or network access. Preserve the persistence boundary for possible future server synchronization, but do not add cloud saves in this slice.
+- Add XP/levels and a small, explicit progression curve for the first character.
+- Add item definitions and instances, randomized drop properties, an inventory, equipment slots, and one derived-stat calculation. Keep loot rules independent of pickup visuals/UI.
+- Add IndexedDB persistence behind a versioned repository for character state, XP/level, inventory/equipment, dungeon checkpoint/completion, and settings.
+- Integrate reward pickup/equip/unequip and save/reload into the offline loop. No accounts or network synchronization.
 
-**Dependencies:** Stage 5 completion/reward state and stable progression fields.
+**Dependencies:** Stage 5 reward and dungeon state; Stage 3 character state.
 
 **Testing / acceptance**
 
-- Complete the slice, reload the browser, and verify expected state is restored.
-- Test a new save, existing save, reset confirmation, missing IndexedDB/unavailable storage, and malformed or older-version data.
-- Verify saves are not written every frame and no network request is required.
-- Test IndexedDB save, reload, and reset through Vite localhost in Chrome or Edge; record which browser/version was used.
-- Test the mobile browser save flow on physical Android hardware as well as desktop; record browser/version and any storage restrictions.
-- Capture screenshots of the initial state, saved/completed state, restored state, reset confirmation, and any visible save error state.
-- Report persistence as browser-tested only for the browsers actually checked.
+- Verify reproducible loot test cases with a controlled random source, valid property ranges, unique item instances, equip/unequip stat changes, and inventory capacity rules.
+- Test XP thresholds, level-up, save/reload, new game/reset, missing storage, corrupt data, and schema migration.
+- Confirm no save writes happen per frame and no network request is required.
+- Inspect inventory, item comparison, pickup, and level-up UI at desktop and mobile landscape sizes; manually complete the offline loop after reload.
+- Test IndexedDB in Chrome/Edge localhost and on an Android browser when available; distinguish browser-only from physical-device verification.
 
-## Stage 7 - UI, audio, and first-slice polish
+## Stage 7 - Wizard and Demon Hunter
 
 **Deliverables**
 
-- Replace temporary bars and prompts with the agreed HUD/menu presentation; show health, resource, abilities, boss state, and reward feedback.
-- Finalize safe-area-aware Android landscape HUD placement, readable text, comfortably sized touch targets, and responsive layouts for 16:9 and alternate aspect ratios.
-- Add a restrained original audio set: basic ambience, attacks, impacts, enemy warnings, and reward cue.
-- Tune readability, pacing, color contrast, feedback, and low-quality rendering options.
-- Produce a short test checklist and list unresolved issues.
+- Add Wizard and Demon Hunter as playable classes using the proven character/command/combat contracts.
+- Give each class a distinct basic attack, resource behavior, dodge, and one initial class-specific skill. Keep aim/projectile targeting mobile-friendly.
+- Add class selection and persist the selected class/characters as approved for the offline milestone.
+- Preserve the Barbarian and avoid changing shared rules to accommodate speculative class features.
 
-**Dependencies:** Stages 4-6 stable gameplay states, saved settings model if audio settings are persisted.
+**Dependencies:** Stages 3-6 stable character, combat, reward, and persistence state.
 
 **Testing / acceptance**
 
-- Play the complete loop with sound on and muted; verify master/music/effects behavior as implemented.
-- Check that audio does not drown out combat warnings and that repeated sounds do not become fatiguing.
-- On mobile browsers, test audio start after user interaction, mute/unavailable behavior, and return from backgrounding.
-- Test HUD legibility at 1280x720 and on physical Android landscape screens; check notches/safe areas, touch targets, alternate aspect ratios, and that visual effects do not obscure combat.
-- Re-test the full slice after tuning; record visual/audio observations separately from build/type-check results.
-- Capture final desktop and Android presentation screenshots and review the complete game in-browser. Record measured performance on each tested device.
+- Run the same common movement/health/resource/save tests for all three classes and class-specific targeting/damage checks.
+- Verify Wizard projectiles/area warnings and Demon Hunter ranged aiming are readable and do not depend on tiny touch targets.
+- Capture class silhouettes and attack/skill states at gameplay camera distance on desktop and Android when available.
+- Compare performance with each class and representative enemy/effect combinations; report actual results without extrapolating from desktop.
 
-## Stage 8 - Mobile readiness and distribution
+## Stage 8 - Complete offline single-player loop and content polish
 
 **Deliverables**
 
-- Produce a normal Vite production build and document how to run it; Vite localhost remains the development launch method.
-- Validate the agreed Android browser/PWA/native-wrapper approach only after that delivery choice is approved. Do not assume a store release or add paid services.
-- Treat single-HTML distribution as optional later work, not the primary mobile delivery route. If pursued, adapt and validate packaging for the TypeScript/Vite entry and local assets without compromising IndexedDB save/load.
-- Keep the development source modular; generated distribution output must not become the source of truth.
+- Complete entry, dungeon exploration, combat, boss, randomized reward, progression/equipment, save/reload, and return-to-play flows without network access.
+- Populate all four skill slots for each class with approved class-specific skills incrementally; tune unavailable/cooldown/resource feedback and avoid adding untested abilities in bulk.
+- Add agreed additional dungeon/boss content only after the first route is stable. Keep the exact campaign length and content count as a scope decision rather than assuming an MMO-sized world.
+- Finalize responsive HUD, pause/menu, original audio cues, readability, accessibility basics, and asset/license records.
 
-**Dependencies:** Stages 1-7; final asset inventory and delivery target.
+**Dependencies:** Stages 4-7 working; approved offline content scope and stable save schema.
 
 **Testing / acceptance**
 
-- Test the production build in desktop and Android browsers, including all local assets and save behavior.
-- Capture landscape screenshots on actual Android devices at 16:9 and a different aspect ratio; replay the complete slice, including save/load.
-- Verify stable 30 FPS on the agreed low-end and mid-range devices over a sustained session; record device/browser, resolution/render scale, frame rate, memory, and thermal observations. If the target is missed, report it and keep performance acceptance open.
-- For an optional single-file build, verify it opens as intended, has no external runtime dependencies or network requests, and completes a full encounter after opening.
-- Compare packaged behavior with the Vite localhost build, especially animations, audio, and IndexedDB origin behavior. If save reliability is worse or ambiguous, do not treat single-file packaging as supported.
-- Do not add packaging dependencies or use a paid service without separate approval; check all asset licenses and final output size.
+- Complete the intended offline route for each class, including victory, defeat/retry, loot, equipment, level-up, save, reload, and reset.
+- Test all four touch skill slots, attack, dodge, joystick movement, simultaneous multitouch, keyboard fallback, and background/resume behavior.
+- Review actual browser gameplay, not just screenshots; capture class, dungeon, boss, inventory, and restored-save states at 1280x720 and representative mobile ratios.
+- Play with audio on/muted and check mobile browser audio startup and background/resume behavior.
+- Re-test the full build after polish and record remaining issues by verified/build-only/unverified status.
 
-## Stage 9 - Online architecture feasibility — future, separately approved
-
-This is a planning gate after the local slice and mobile validation, not authorization to start networking.
+## Stage 9 - Android readiness and distribution
 
 **Deliverables**
 
-- Define account/authentication boundaries, server-authoritative gameplay and progression, player synchronization, persistence/database needs, and anti-cheat validation.
-- Compare a minimal self-hosted development setup with operational requirements and realistic recurring costs. Keep the design vendor-neutral until budget and deployment needs are approved.
-- Document which local systems can be retained and which require authoritative server counterparts. Do not build accounts, networking, databases, or server deployment as part of this stage without a separate implementation approval.
+- Produce a normal Vite production build and document the approved browser/PWA delivery approach. No native wrapper or store release is assumed.
+- Validate local assets, orientation/responsive behavior, safe areas, input, persistence, memory, and sustained frame pacing on the agreed low-end and mid-range Android devices.
+- Keep single-HTML packaging optional and separate from the supported mobile delivery path.
 
-**Dependencies:** Stages 1-8 reviewed; a separate scope, security, and hosting-budget decision from the project owner.
+**Dependencies:** Stages 1-8 reviewed; approved Android browser/runtime and test devices.
 
 **Testing / acceptance**
 
-- Review architecture, data ownership, threat model, privacy, deployment, backup, and operating-cost decisions before any multiplayer implementation.
-- Do not claim online readiness or anti-cheat effectiveness from a design document alone.
+- Replay the offline game on actual Android devices in landscape, including a different aspect ratio and safe-area/cutout conditions.
+- Verify all class actions, multi-touch, browser/system gesture conflicts, audio, saves, and resume after backgrounding on-device.
+- Measure sustained frame pacing with device/browser, scene, viewport, render scale, memory, and thermal observations. The minimum target remains 30 FPS; report misses and keep acceptance open rather than claim success.
+- Confirm production assets load locally and save behavior matches the localhost build.
+
+## Stage 10 - Multiplayer feasibility — future planning gate only
+
+This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.
+
+**Deliverables**
+
+- Review domain commands/state, server authority boundaries, accounts, character/inventory persistence, synchronization needs, anti-cheat threat model, privacy, hosting, and operating costs.
+- Identify which local systems can be reused and which need server-side validation; keep the design vendor-neutral until budget and requirements are approved.
+- Produce a separate implementation proposal and obtain approval before adding any backend, database, network protocol, or online dependency.
+
+**Dependencies:** Stages 1-9 reviewed; separate scope, security, privacy, and budget approval.
+
+**Testing / acceptance**
+
+- Review data ownership, threat model, account lifecycle, recovery, deployment, backup, and recurring cost before implementation.
+- Do not claim online readiness or anti-cheat effectiveness from this architecture plan alone.
 
 ## Cross-stage engineering and release gates
 
@@ -285,14 +298,16 @@ This is a planning gate after the local slice and mobile validation, not authori
 - Use lightweight procedural geometry and limit active enemies, shadows, lights, and post-processing.
 - Every stage must preserve existing work and produce a browser-visible artifact with screenshot evidence where visual output is relevant.
 - Test landscape safe areas, alternate aspect ratios, and touch interaction at the stages where those systems are introduced.
-- No stage authorizes work on all three classes, a large world, online networking, paid backend services, or production-quality asset creation unless that scope is separately approved.
-- The first slice is one playable hero, one small arena, one basic enemy type, one boss with 2-3 attacks, basic movement/dodge/one active ability, basic health/resource HUD, one reward, local save/load, and approximately 5-10 minutes of gameplay. Procedural placeholders are sufficient to complete it.
+- The first playable slice is one Barbarian, one compact dungeon/arena, one basic enemy type, one boss with 2-3 attacks, basic movement/dodge/one active ability, a health/resource HUD, one reward, and local save/load. It is not the complete single-player milestone.
+- The planned offline milestone includes Barbarian, Wizard, and Demon Hunter with four skill slots each, progression/XP, item drops, inventory/equipment, a full dungeon/boss loop, and local persistence. Expand content incrementally and approve the campaign size separately.
+- Online servers, accounts, databases, matchmaking, networking, and synchronization remain out of scope until the post-single-player feasibility gate and separate implementation approval.
 
 ## Technical decisions still requiring confirmation
 
 - Android delivery target: mobile browser only, installable PWA, native wrapper, or a later store release. Keep Vite localhost for development in the meantime.
 - Minimum Android OS/browser and the exact low-end and mid-range physical devices used for acceptance testing.
 - Portrait handling: whether to show a landscape-rotation prompt or use an approved orientation lock in the eventual Android delivery target.
-- Whether future accounts and cross-device progression require online save synchronization; the current slice remains local-only.
-- For a separately approved multiplayer phase: transport/protocol, authentication provider, server/database design, hosting, security operations, and recurring budget. None is selected or implemented now.
+- Mobile dodge mapping: select an input that does not remove one of the four active-skill slots or add a sixth button without usability review.
+- Exact offline campaign length and number of dungeons/bosses in the first single-player milestone.
+- For a separately approved multiplayer phase: authentication, transport/protocol, server/database design, hosting, security operations, privacy, and recurring budget. None is selected or implemented now.
 

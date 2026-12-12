@@ -1,21 +1,16 @@
-export interface TouchMovement {
-  x: number
-  forward: number
-}
+import type {
+  GameActionInput,
+  GameActionSlot,
+  SkillActionSlot,
+  TouchMovementInput,
+} from './simulation/types'
 
-export interface GameActionInput {
-  attack: boolean
-  skill1: boolean
-  skill2: boolean
-  skill3: boolean
-  skill4: boolean
-}
-
-export type GameActionSlot = keyof GameActionInput
-export type SkillActionSlot = Exclude<GameActionSlot, 'attack'>
+export type TouchMovement = TouchMovementInput
+export type { GameActionInput, GameActionSlot, SkillActionSlot } from './simulation/types'
 
 const ACTION_SLOTS: readonly GameActionSlot[] = [
   'attack',
+  'dodge',
   'skill1',
   'skill2',
   'skill3',
@@ -37,6 +32,7 @@ export class TouchControls {
   private readonly movement: TouchMovement = { x: 0, forward: 0 }
   private readonly actionInput: GameActionInput = {
     attack: false,
+    dodge: false,
     skill1: false,
     skill2: false,
     skill3: false,
@@ -69,6 +65,9 @@ export class TouchControls {
         </button>
         <button class="touch-action-button touch-skill touch-skill-4" type="button" data-action="skill4" aria-label="Skill 4 input, gameplay not implemented" aria-pressed="false">
           <span class="touch-action-label">S4</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
+        </button>
+        <button class="touch-action-button touch-dodge" type="button" data-action="dodge" aria-label="Dodge input, gameplay not implemented" aria-pressed="false">
+          <span class="touch-action-label">DODGE</span>
         </button>
         <button class="touch-action-button touch-attack" type="button" data-action="attack" aria-label="Basic attack input, gameplay not implemented" aria-pressed="false">
           <span class="touch-action-label">ATK</span>

@@ -1,3 +1,5 @@
+import type { GameActionInput, PlayerMovementInput } from './simulation/types'
+
 const CONTROL_CODES = new Set([
   'KeyW',
   'KeyA',
@@ -5,6 +7,7 @@ const CONTROL_CODES = new Set([
   'KeyD',
   'ShiftLeft',
   'ShiftRight',
+  'Space',
   'Escape',
 ])
 
@@ -17,16 +20,18 @@ const OPPOSITES: Partial<Record<string, string>> = {
   KeyD: 'KeyA',
 }
 
-export interface MovementInput {
-  x: number
-  forward: number
-  sprint: boolean
-}
-
 export class KeyboardInput {
   private readonly held = new Set<string>()
   private readonly canvas: HTMLCanvasElement
-  private readonly movement: MovementInput = { x: 0, forward: 0, sprint: false }
+  private readonly movement: PlayerMovementInput = { x: 0, forward: 0, sprint: false }
+  private readonly actionInput: GameActionInput = {
+    attack: false,
+    dodge: false,
+    skill1: false,
+    skill2: false,
+    skill3: false,
+    skill4: false,
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -37,11 +42,16 @@ export class KeyboardInput {
     canvas.addEventListener('pointerdown', this.focusCanvas)
   }
 
-  getMovement(): MovementInput {
+  getMovement(): Readonly<PlayerMovementInput> {
     this.movement.x = Number(this.held.has('KeyD')) - Number(this.held.has('KeyA'))
     this.movement.forward = Number(this.held.has('KeyW')) - Number(this.held.has('KeyS'))
     this.movement.sprint = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
     return this.movement
+  }
+
+  getActionInput(): Readonly<GameActionInput> {
+    this.actionInput.dodge = this.held.has('Space')
+    return this.actionInput
   }
 
   getHeldCodes(): string[] {

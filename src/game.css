@@ -372,7 +372,7 @@ body {
   display: grid;
   grid-template-areas:
     "skill1 skill2 attack"
-    "skill3 skill4 attack";
+    "skill3 skill4 dodge";
   grid-template-columns: repeat(3, 52px);
   grid-template-rows: repeat(2, 52px);
   gap: 7px;
@@ -473,6 +473,18 @@ body {
   font-size: 12px;
 }
 
+.touch-dodge {
+  grid-area: dodge;
+  justify-self: center;
+  align-self: center;
+  border-color: rgba(136, 174, 193, 0.68);
+  background: radial-gradient(circle at 36% 28%, rgba(65, 91, 107, 0.9), rgba(15, 20, 27, 0.96) 74%);
+}
+
+.touch-dodge .touch-action-label {
+  font-size: 9px;
+}
+
 kbd {
   display: inline-grid;
   min-width: 17px;
@@ -497,6 +509,12 @@ kbd {
     right: calc(14px + env(safe-area-inset-right, 0px));
     width: 205px;
     padding: 11px;
+  }
+
+  .debug-panel .metric-speed,
+  .debug-panel .metric-render,
+  .debug-panel .metric-webgl {
+    display: none;
   }
 
   .controls-hint {
@@ -566,6 +584,11 @@ kbd {
     height: clamp(64px, 10vh, 76px);
   }
 
+  .touch-dodge {
+    width: clamp(52px, 8vh, 60px);
+    height: clamp(52px, 8vh, 60px);
+  }
+
   .touch-actions-note {
     font-size: 6px;
   }
@@ -598,5 +621,10 @@ kbd {
   .touch-attack {
     width: 64px;
     height: 64px;
+  }
+
+  .touch-dodge {
+    width: 52px;
+    height: 52px;
   }
 }

@@ -13,17 +13,25 @@ import {
 import { createEnvironment } from './createEnvironment'
 import { createPlayer } from './createPlayer'
 import { KeyboardInput } from './input'
-import { movePlayerWithinArena } from './collision'
 import { ARENA_WORLD } from './world'
-import {
-  TouchControls,
-  type GameActionInput,
-  type GameActionSlot,
-  type SkillActionSlot,
-} from './touchControls'
+import { TouchControls } from './touchControls'
+import { createGameState, getPlayerEntity } from './simulation/gameState'
+import { updatePlayerMovement } from './simulation/playerMovement'
+import type {
+  EntityId,
+  GameActionInput,
+  GameActionSlot,
+  GameMode,
+  SkillActionSlot,
+} from './simulation/types'
 
 interface DebugState {
   fps: number
+  gameMode: GameMode
+  playerId: EntityId
+  playerClass: 'barbarian'
+  health: { current: number; maximum: number }
+  resource: { kind: 'rage'; current: number; maximum: number }
   position: { x: number; y: number; z: number }
   cameraPosition: { x: number; y: number; z: number }
   playerScreen: { x: number; y: number }
@@ -33,6 +41,7 @@ interface DebugState {
   touchMovement: { x: number; forward: number }
   actionInput: {
     attack: boolean
+    dodge: boolean
     skill1: boolean
     skill2: boolean
     skill3: boolean
@@ -59,13 +68,19 @@ declare global {
   }
 }
 
-const BASE_SPEED = 3.2
-const SPRINT_MULTIPLIER = 1.45
 const MAX_DELTA = 0.05
 const RENDER_PIXEL_RATIO = 0.85
 const BASE_CAMERA_FOV = 44
 const BASE_CAMERA_ASPECT = 16 / 9
 const MAX_CAMERA_FOV = 58
+const GAME_ACTION_SLOTS: readonly GameActionSlot[] = [
+  'attack',
+  'dodge',
+  'skill1',
+  'skill2',
+  'skill3',
+  'skill4',
+]
 
 export interface RunningGame {
   dispose(): void
@@ -73,8 +88,18 @@ export interface RunningGame {
   setSkillCooldown(slot: SkillActionSlot, remainingFraction: number): void
 }
 
+function mergeActionInputs(
+  output: GameActionInput,
+  keyboard: Readonly<GameActionInput>,
+  touch: Readonly<GameActionInput>,
+): void {
+  for (const action of GAME_ACTION_SLOTS) {
+    output[action] = keyboard[action] || touch[action]
+  }
+}
+
 export function createGame(root: HTMLElement): RunningGame {
-  document.title = 'PROJECT ECLIPSE | Stage 02'
+  document.title = 'PROJECT ECLIPSE | Stage 03'
 
   const shell = document.createElement('main')
   shell.className = 'game-shell'
@@ -94,7 +119,7 @@ export function createGame(root: HTMLElement): RunningGame {
       <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
       <div class="brand-subtitle">A DARK FANTASY ACTION RPG</div>
     </div>
-    <div class="stage-label"><span class="stage-dot"></span> STAGE 02 / THE GLOAM SANCTUM</div>
+    <div class="stage-label"><span class="stage-dot"></span> STAGE 03 / BARBARIAN FOUNDATION</div>
   `
   shell.append(brand)
 
@@ -108,9 +133,11 @@ export function createGame(root: HTMLElement): RunningGame {
     </div>
     <div class="debug-metrics">
       <div class="metric metric-fps"><span>FRAME RATE</span><strong data-fps>--</strong></div>
-      <div class="metric"><span>PLAYER XYZ</span><strong data-position>0.0 / 0.0 / 0.0</strong></div>
-      <div class="metric"><span>MOVE SPEED</span><strong data-speed>0.00 m/s</strong></div>
-      <div class="metric"><span>DRAW / TRI</span><strong data-render>0 / 0</strong></div>
+      <div class="metric metric-position"><span>PLAYER XYZ</span><strong data-position>0.0 / 0.0 / 0.0</strong></div>
+      <div class="metric metric-entity"><span>ENTITY / CLASS</span><strong data-entity>1 / BARBARIAN</strong></div>
+      <div class="metric metric-status"><span>HP / RAGE</span><strong data-status>100 / 0</strong></div>
+      <div class="metric metric-speed"><span>MOVE SPEED</span><strong data-speed>0.00 m/s</strong></div>
+      <div class="metric metric-render"><span>DRAW / TRI</span><strong data-render>0 / 0</strong></div>
       <div class="metric metric-webgl"><span>RENDERER</span><strong data-webgl>WebGL</strong></div>
     </div>
     <div class="panel-footnote">WASD INPUT <span data-held>NONE</span></div>
@@ -134,6 +161,7 @@ export function createGame(root: HTMLElement): RunningGame {
   controls.innerHTML = `
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
     <span><kbd>SHIFT</kbd> SPRINT</span>
+    <span><kbd>SPACE</kbd> DODGE INPUT</span>
     <span>CLICK SCENE TO FOCUS</span>
   `
   shell.append(controls)
@@ -142,6 +170,8 @@ export function createGame(root: HTMLElement): RunningGame {
 
   const fpsValue = debugPanel.querySelector<HTMLElement>('[data-fps]')
   const positionValue = debugPanel.querySelector<HTMLElement>('[data-position]')
+  const entityValue = debugPanel.querySelector<HTMLElement>('[data-entity]')
+  const statusValue = debugPanel.querySelector<HTMLElement>('[data-status]')
   const speedValue = debugPanel.querySelector<HTMLElement>('[data-speed]')
   const renderValue = debugPanel.querySelector<HTMLElement>('[data-render]')
   const webglValue = debugPanel.querySelector<HTMLElement>('[data-webgl]')
@@ -151,6 +181,8 @@ export function createGame(root: HTMLElement): RunningGame {
   if (
     !fpsValue
     || !positionValue
+    || !entityValue
+    || !statusValue
     || !speedValue
     || !renderValue
     || !webglValue
@@ -175,8 +207,20 @@ export function createGame(root: HTMLElement): RunningGame {
   const scene = new Scene()
   createEnvironment(scene, ARENA_WORLD)
 
+  const gameState = createGameState()
+  const playerEntity = getPlayerEntity(gameState)
   const player = createPlayer()
   scene.add(player.root)
+  const syncPlayerPresentation = (): void => {
+    const transform = playerEntity.components.transform
+    player.root.position.set(
+      transform.position.x,
+      transform.position.y,
+      transform.position.z,
+    )
+    player.root.rotation.y = transform.rotationY
+  }
+  syncPlayerPresentation()
 
   const camera = new PerspectiveCamera(
     BASE_CAMERA_FOV,
@@ -203,7 +247,13 @@ export function createGame(root: HTMLElement): RunningGame {
   const desiredCameraPosition = new Vector3()
   const cameraForward = new Vector3()
   const cameraRight = new Vector3()
-  const movement = new Vector3()
+  const movementBasis = {
+    rightX: 0,
+    rightZ: 0,
+    forwardX: 0,
+    forwardZ: 0,
+  }
+  const movementDirection = { x: 0, z: 0 }
   camera.position.copy(player.root.position).add(cameraOffset)
   cameraTarget.copy(player.root.position).add(new Vector3(0, 0.9, 0))
   camera.lookAt(cameraTarget)
@@ -211,6 +261,14 @@ export function createGame(root: HTMLElement): RunningGame {
 
   const input = new KeyboardInput(canvas)
   const touchControls = new TouchControls(shell)
+  const combinedActions: GameActionInput = {
+    attack: false,
+    dodge: false,
+    skill1: false,
+    skill2: false,
+    skill3: false,
+    skill4: false,
+  }
   const webglContext = renderer.getContext()
   const rendererInfo = webglContext.getExtension('WEBGL_debug_renderer_info')
   const rendererName = rendererInfo
@@ -254,6 +312,7 @@ export function createGame(root: HTMLElement): RunningGame {
 
     const inputState = input.getMovement()
     const touchMovement = touchControls.getMovement()
+    mergeActionInputs(combinedActions, input.getActionInput(), touchControls.getActionInput())
     camera.getWorldDirection(cameraForward)
     cameraForward.y = 0
     cameraForward.normalize()
@@ -261,22 +320,22 @@ export function createGame(root: HTMLElement): RunningGame {
     cameraRight.y = 0
     cameraRight.normalize()
 
-    movement.set(0, 0, 0)
-    movement.addScaledVector(cameraRight, Math.max(-1, Math.min(1, inputState.x + touchMovement.x)))
-    movement.addScaledVector(
-      cameraForward,
-      Math.max(-1, Math.min(1, inputState.forward + touchMovement.forward)),
+    movementBasis.rightX = cameraRight.x
+    movementBasis.rightZ = cameraRight.z
+    movementBasis.forwardX = cameraForward.x
+    movementBasis.forwardZ = cameraForward.z
+    currentSpeed = updatePlayerMovement(
+      gameState.mode,
+      playerEntity,
+      inputState,
+      touchMovement,
+      movementBasis,
+      delta,
+      ARENA_WORLD,
+      movementDirection,
     )
-
-    const hasMovement = movement.lengthSq() > 0
-    if (hasMovement) movement.normalize()
-
-    currentSpeed = hasMovement ? BASE_SPEED * (inputState.sprint ? SPRINT_MULTIPLIER : 1) : 0
-    movePlayerWithinArena(player.root.position, movement, currentSpeed * delta, ARENA_WORLD)
-
-    if (hasMovement) {
-      player.root.rotation.y = Math.atan2(movement.x, movement.z)
-    }
+    const hasMovement = currentSpeed > 0
+    syncPlayerPresentation()
 
     player.body.position.y = hasMovement ? 0.025 + Math.sin(elapsedTime * 11) * 0.018 : 0
 
@@ -291,13 +350,16 @@ export function createGame(root: HTMLElement): RunningGame {
     if (now - lastPanelUpdate < 180) return
     lastPanelUpdate = now
 
-    const position = player.root.position
+    const position = playerEntity.components.transform.position
     fpsValue.textContent = currentFps > 0 ? `${currentFps.toFixed(0)} FPS` : 'WARMING'
     positionValue.textContent = `${position.x.toFixed(1)} / ${position.y.toFixed(1)} / ${position.z.toFixed(1)}`
+    entityValue.textContent = `${playerEntity.id} / ${playerEntity.classId.toUpperCase()}`
+    statusValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.resource.current}`
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`
     renderValue.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`
     heldValue.textContent = input.getHeldCodes().join(' ') || 'NONE'
-    actionValue.textContent = touchControls.getHeldActions()
+    actionValue.textContent = GAME_ACTION_SLOTS
+      .filter((action) => combinedActions[action])
       .map((action) => action === 'attack' ? 'ATK' : action.toUpperCase())
       .join(' ') || 'NONE'
   }
@@ -327,12 +389,18 @@ export function createGame(root: HTMLElement): RunningGame {
 
   const getDebugState = (): DebugState => {
     const playerScreenPosition = player.root.position.clone().add(new Vector3(0, 1, 0)).project(camera)
+    const transform = playerEntity.components.transform
     return {
       fps: currentFps,
+      gameMode: gameState.mode,
+      playerId: playerEntity.id,
+      playerClass: playerEntity.classId,
+      health: { ...playerEntity.components.health },
+      resource: { ...playerEntity.components.resource },
       position: {
-        x: player.root.position.x,
-        y: player.root.position.y,
-        z: player.root.position.z,
+        x: transform.position.x,
+        y: transform.position.y,
+        z: transform.position.z,
       },
       cameraPosition: {
         x: camera.position.x,
@@ -345,9 +413,9 @@ export function createGame(root: HTMLElement): RunningGame {
       },
       movementSpeed: currentSpeed,
       heldKeys: input.getHeldCodes(),
-      heldActions: touchControls.getHeldActions(),
+      heldActions: GAME_ACTION_SLOTS.filter((action) => combinedActions[action]),
       touchMovement: { ...touchControls.getMovement() },
-      actionInput: { ...touchControls.getActionInput() },
+      actionInput: { ...combinedActions },
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,
@@ -373,7 +441,11 @@ export function createGame(root: HTMLElement): RunningGame {
       for (const code of codes) input.setDebugKey(code, false)
     },
     teleport(x, z) {
-      player.root.position.set(x, 0.06, z)
+      const transform = playerEntity.components.transform
+      transform.position.x = x
+      transform.position.y = 0.06
+      transform.position.z = z
+      syncPlayerPresentation()
       camera.position.copy(player.root.position).add(cameraOffset)
       cameraTarget.copy(player.root.position).add(new Vector3(0, 0.92, 0))
       camera.lookAt(cameraTarget)
@@ -391,7 +463,7 @@ export function createGame(root: HTMLElement): RunningGame {
 
   return {
     getActionInput() {
-      return touchControls.getActionInput()
+      return combinedActions
     },
     setSkillCooldown(slot, remainingFraction) {
       touchControls.setSkillCooldown(slot, remainingFraction)

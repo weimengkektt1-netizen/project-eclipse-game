@@ -2,9 +2,11 @@
 
 ## 1. Vision
 
-PROJECT ECLIPSE is an original 3D dark fantasy action RPG. Its long-term direction is an online multiplayer action RPG, with Android landscape devices as the primary platform. It aims for a readable elevated camera and responsive action-combat feel while using original characters, setting, enemies, maps, names, UI, and effects.
+PROJECT ECLIPSE is an original 3D dark fantasy isometric action RPG, designed for Android landscape play. Diablo Immortal is the broad reference for mobile ARPG pacing, camera readability, and touch-control ergonomics only. The game must use its own setting, story, characters, enemies, dungeons, itemization, UI, names, animation, and visual effects.
 
-The initial playable slice remains a locally playable, single-player milestone; it does not add accounts, networking, or multiplayer limitations to the long-term vision. Develop the current prototype as a modular TypeScript/Three.js application with Vite and validate it in mobile browsers as well as desktop browsers. Keep the initial slice usable without paid services or a backend. Any future online service must have a separately approved cost and hosting plan.
+**Product direction: Single-player First, Multiplayer Ready.** Build and validate a complete offline single-player experience before considering online play. No server, accounts, matchmaking, networking, or multiplayer synchronization is part of the current development scope. Keep gameplay state and rules modular and independent of browser UI, Three.js presentation, and persistence so a future approved multiplayer project can add authoritative server counterparts without replacing the whole game. Do not build speculative network abstractions or claim multiplayer readiness beyond these boundaries.
+
+Develop the current prototype as a modular TypeScript/Three.js application with Vite. Keep it locally playable without paid services, a backend, or runtime network access. Any future online service requires a separate scope, security, hosting, and cost approval.
 
 ### Platform and release direction
 
@@ -15,43 +17,47 @@ The initial playable slice remains a locally playable, single-player milestone; 
 - **Budget:** zero paid tools, APIs, backend services, and assets. Prefer procedural placeholders and free assets with suitable licenses.
 - **Performance target:** at least 30 FPS on agreed low-end and mid-range Android reference devices. This is a target, not a verified result. Android performance remains untested. Use 1280x720 as a reference test resolution where applicable.
 
-### Current milestone status
+### Current project status
 
 - **Stage 1:** rendering and keyboard-input foundation completed.
-- **Stage 2:** environment and world building is the current approved stage.
-- Stage 2 now includes aspect-aware camera framing and safe-area-aware overlay layout. Browser viewport emulation was checked at 16:9, 16:10, and 20:9; physical Android display-cutout behavior remains unverified.
+- **Stage 2:** procedural arena, world bounds/collision, aspect-aware camera, and safe-area layout are implemented. Alternate-ratio visual evidence review remains open; physical Android cutout behavior is unverified.
+- **Mobile Controls Foundation:** joystick, attack/four skill-intent buttons, keyboard coexistence, and typed action/cooldown interfaces are implemented and browser-checked. Stage 3 adds a separate Dodge input button and keyboard command; these report intent only. Native Android multitouch and device-specific ergonomics remain unverified.
+- **Stage 3:** a typed single-player simulation foundation and Barbarian state are implemented. The player transform, health, Rage resource, entity ID, and game mode are independent of Three.js; movement updates simulation state and synchronizes the visual proxy. Dodge is input-only; no dodge effect or combat is implemented.
 - **Controlled desktop-browser benchmark (not an Android benchmark):** Windows 10, VS Code embedded Chromium 150, Intel HD Graphics 4000, WebGL 2, 1280x720 viewport, DPR 1, and 1088x612 internal render resolution. With the page visible and focused, direct requestAnimationFrame counts over 10.014 seconds measured:
   - Spawn: **48.43 FPS average**, 28 draw calls, 7,018 triangles; one-second buckets ranged from 39 to 50 FPS.
   - Near shrine: **49.73 FPS average**, 29 draw calls, 7,054 triangles; one-second buckets ranged from 49 to 50 FPS.
 - The previous 24.9 / 22.5 FPS readings were not reproducible under these controlled conditions. The Android target remains at least 30 FPS on agreed supported hardware; **actual Android performance is not yet verified**.
+- **Stage 3 desktop check (not an Android benchmark):** at 1280x720, DPR 1, and 1088x612 internal resolution, a visible Vite browser sample measured **49.73 FPS average over 10.0135 seconds** after a one-second settling period, with 28 draw calls and 7,018 triangles. Intel HD Graphics 4000 / WebGL 2 was detected. This is +1.30 FPS versus the accepted Stage 1 spawn sample, with unchanged draw calls and triangle count; it does not verify Android performance.
 
 ### Design pillars
 
 1. **Readable action:** clear enemy intentions, responsive movement, deliberate attacks, and visible hit feedback.
-2. **Distinct heroes:** Berserker, Sorcerer, and Shadow Ranger share core systems but have different ranges, resource loops, and combat decisions.
+2. **Distinct heroes:** Barbarian, Wizard, and Demon Hunter share a modest set of core systems but retain different ranges, resource loops, and combat decisions.
 3. **Compact, authored encounters:** small spaces with purposeful enemy placement and a memorable boss rather than large empty maps.
 4. **Original dark fantasy:** restrained, high-contrast silhouettes and atmospheric lighting without imitating another game's identifiable art or content.
-5. **Practical scope:** build and test a small complete local slice before expanding systems, content, or online infrastructure.
+5. **Single-player first:** validate the full local game loop and mobile controls before spending effort on online architecture or infrastructure.
 
-## 2. First playable slice
+## 2. Playable slice and single-player milestone
 
-The first slice is deliberately bounded to a short, complete play loop of approximately **5-10 minutes**:
+Separate the first **playable vertical slice** from the later **complete single-player milestone** so the scope can grow in tested steps.
+
+The first playable vertical slice is deliberately bounded to a short, complete local loop:
 
 1. Load into one compact dark-fantasy environment.
 2. Move and fight as one playable hero.
 3. Defeat a small group of one basic enemy type.
 4. Enter and complete one boss encounter with only **2-3 distinct attacks**, each with readable telegraphs.
 5. Use basic movement, dodge, and one active combat ability, supported by a basic health/resource HUD.
-6. Receive one reward.
-7. Save progress locally and restore it after reloading.
+6. Receive a basic reward.
+7. Save and restore the minimum useful local progress.
 
-The first slice contains **one small arena, one playable hero, one basic enemy type, one boss, one active combat ability, one reward, and basic local save/load**. It does not include class selection, a full inventory, multiple arenas, additional enemy types, or all class abilities.
+The first vertical slice contains **one compact dungeon/arena, one playable class, one basic enemy type, one boss, a small number of actions, one reward, and basic local save/load**. It is a testable milestone, not the definition of the full single-player game.
 
-**Proposed low-risk first hero:** Berserker. A melee hero exercises movement, facing, attack timing, hit detection, enemy responses, dodge, and boss telegraphs without requiring projectile, targeting, or complex spell systems first. This is a planning recommendation, not a locked decision.
+The first complete offline single-player milestone should include all three planned classes, four usable skill slots per class, HP/damage/death, enemy AI, a playable dungeon-and-boss loop, XP/levels, equipment and randomized drops, and versioned local persistence. Start content validation with one dungeon and a bounded encounter set; add further dungeons and bosses as separate content increments. This avoids requiring the full class/content roster before the combat foundation is proven.
 
 **Proposed original setting for the prototype:** a ruined frontier sanctuary under an unnatural eclipse. Names, story, silhouettes, symbols, and visual motifs remain subject to review during preproduction.
 
-The Berserker, Sorcerer, and Shadow Ranger remain the long-term class vision. Only one class is implemented for the first playable slice; the other two are future expansion work.
+Implement the **Barbarian** first to validate movement, close-range combat, hit detection, enemy responses, and boss telegraphs with the smallest initial targeting burden. Add the Wizard and Demon Hunter after shared combat, skill, and progression contracts are exercised by the first class.
 
 ## 3. Player experience and camera
 
@@ -71,51 +77,53 @@ Touchscreen controls are the primary design. Keep all control regions inside the
 |---|---|---|
 | Left side | Floating or fixed virtual joystick | Move |
 | Right side | Basic attack button | Basic attack |
-| Right side | Dodge / dash button | Dodge |
-| Right side | Active skill button(s) | Use equipped active skill(s) |
+| Right side | Four skill buttons | Use the corresponding available/equipped skill slot |
+| Right side | Independent Dodge button | Emit Dodge intent; gameplay behavior is implemented in a later stage |
 
-The joystick and action buttons must accept simultaneous multitouch. Track each active pointer independently, capture it to its owning control, and handle pointer cancellation/focus loss without leaving an action stuck. Keep joystick movement isolated from right-side actions. Prevent page scrolling/gestures only while the gameplay surface is actively receiving game input.
+The joystick and six right-side action buttons must accept simultaneous multitouch. Track each active pointer independently, capture it to its owning control, and handle pointer cancellation/focus loss without leaving an action stuck. Keep joystick movement isolated from right-side actions. The current controls expose input intent only; gameplay effects and cooldowns must be supplied by game systems. Dodge has its own button and does not consume one of the four skill slots. Prevent page scrolling/gestures over active game controls without disabling normal browser navigation outside the game.
+
+The four skill buttons represent four distinct active-skill slots. Dodge has a separately approved right-side mobile button and does not consume one of the four skill slots. Its current control reports intent only; movement, invulnerability, and cooldown behavior are deferred to combat implementation.
 
 Keep keyboard and mouse controls available for desktop development and testing:
 
 | Input | Action |
 |---|---|
 | W / A / S / D | Move |
-| Mouse | Aim or set the facing direction |
+| Mouse | Aim or set the facing direction where the class/action needs it |
 | Left mouse button | Basic attack |
-| Right mouse button | The single active class ability in the first slice |
 | Space | Dodge / evade |
+| 1-4 | Use skill slots 1-4 |
 | E | Interact or collect nearby reward |
 | Escape | Pause or close the current overlay |
 
-Q (secondary ability) and 1 (consumable) are reserved for later expansion and are not first-slice requirements. Controls should be configurable in a later usability pass. Both touch and desktop input should map to shared gameplay actions rather than implement movement/combat separately. Input handling must recover cleanly from pointer cancellation, lost key-up events, window focus changes, and mouse-button release. Avoid input heuristics that cause held controls to be dropped during normal play.
+Controls should be configurable in a later usability pass. Touch and desktop adapters should map to the same small set of gameplay commands rather than implement movement/combat separately. Input handling must recover cleanly from pointer cancellation, lost key-up events, window focus changes, and mouse-button release. Avoid input heuristics that cause held controls to be dropped during normal play.
 
 ## 5. Classes
 
-All three long-term classes should be able to share common character, ability, damage, resource, and progression interfaces. Keep the first slice focused on one class; do not build a generalized framework solely to support unimplemented classes. Add class-specific behavior as the classes are actually developed.
+The initial class roster is Barbarian, Wizard, and Demon Hunter. They may share small, proven character, ability, damage, resource, and progression contracts. Do not build a generalized class framework solely for hypothetical future classes; add shared structure when a second class demonstrates the need.
 
-### Berserker - melee warrior
+### Barbarian - melee warrior
 
 - **Role:** close-range damage and forceful interruption.
 - **Proposed resource:** Rage, gained through dealing and receiving combat damage and spent on powerful abilities.
 - **Combat identity:** heavy strikes, short-range cleave, and deliberate commitment with a dodge to escape danger.
-- **Slice candidate:** basic melee attack, one primary ability, dodge, and a simple Rage display.
+- **First implementation:** basic melee attack, one primary ability, dodge, and a simple Rage display.
 
-### Sorcerer - elemental magic
+### Wizard - elemental magic
 
 - **Role:** ranged area damage and control.
 - **Proposed resource:** Mana, spent on elemental abilities and recovered gradually or through class-specific play.
 - **Combat identity:** projectiles and targeted areas with a choice between damage and space control.
 - **Expansion requirement:** projectiles and area warnings must be visible, performant, and avoidable.
 
-### Shadow Ranger - ranged combat and agility
+### Demon Hunter - ranged combat and agility
 
 - **Role:** accurate ranged pressure and repositioning.
 - **Proposed resource:** Focus or Energy, used for precision attacks and agile abilities.
 - **Combat identity:** maintain distance, line up shots, and reposition rather than trade blows.
 - **Expansion requirement:** aiming must remain reliable with the elevated camera; do not make precision depend on tiny targets.
 
-Resource names and exact rules are proposals to validate in playtests. Avoid implementing all class abilities before the first slice is enjoyable.
+Resource names and exact rules are proposals to validate in playtests. Start with one tested skill per class and add the other three slots after combat readability and mobile reachability are validated, before the complete offline milestone. Whether skills are initially available or unlocked through progression remains a gameplay decision. Do not clone skills, names, icons, or ability behavior from the reference game.
 
 ## 6. Core gameplay systems
 
@@ -136,6 +144,8 @@ Resource names and exact rules are proposals to validate in playtests. Avoid imp
 - Keep hit pause local to the attacker and victim rather than freezing the entire encounter.
 - Buffer a small set of player inputs during short attack recovery only if playtesting shows it improves responsiveness.
 - Use a small enemy count and avoid simultaneous overlapping melee attacks in the first slice.
+- Resolve attacks through one gameplay combat path: action intent -> eligibility/cost/cooldown checks -> target/hit query -> damage application -> health/status/death transition. Presentation reacts to resulting state/events; UI buttons must not apply damage directly.
+- Keep damage and combat rules independent of meshes and DOM. Begin with straightforward functions and state transitions; do not add a generic event bus or combat framework without a demonstrated need.
 
 ### Enemies and boss
 
@@ -143,13 +153,14 @@ Resource names and exact rules are proposals to validate in playtests. Avoid imp
 - The boss should be a distinct original silhouette with a small, learnable move set. Each damaging move needs a readable warning and a fair response window.
 - Keep encounter logic separate from rendering and represent enemy states explicitly (for example: idle, approach, telegraph, attack, recover, stagger, defeated).
 - Avoid adding elaborate phases until the basic encounter works and is understandable.
+- AI should produce movement/action intents against the same combat and movement rules used by the player. Keep decisions and timers in simulation state, not in animation callbacks or UI handlers.
 
 ### Progression and reward
 
-- The first slice needs only a clear completion state and one meaningful reward, such as a small stat upgrade or healing item. It does not need an inventory system.
-- Keep character level, experience, equipment, and inventory systems minimal until the combat loop is validated.
-- Represent the single reward separately from its visual presentation so later reward types can be added without rewriting combat.
-- Do not add monetization, accounts, leaderboards, or network-dependent progression to the first slice. These remain possible future online-game concerns and require separate scope approval.
+- The vertical slice begins with one clear completion state and a reward; expand to XP, levels, equipment, and randomized item drops after combat is stable.
+- Store item and equipment definitions/data separately from icons, meshes, and inventory UI. Calculate derived character stats from base class/progression stats plus equipped items through one shared rule.
+- Use a local seeded/random-source boundary where it helps reproduce drop outcomes in tests. Do not turn random loot into a server or online requirement.
+- Do not add monetization, accounts, leaderboards, or network-dependent progression to the single-player milestone.
 
 ## 7. User interface and accessibility
 
@@ -158,7 +169,7 @@ Design the HUD and touch layout for Android landscape first, then adapt it for d
 The first-slice HUD should include:
 
 - Player health and class resource.
-- The single active ability indicator and its cooldown/resource availability.
+- Four skill slots with clear available, unavailable, cooldown, and resource states as those gameplay systems are implemented.
 - A boss health bar and encounter name during the boss fight.
 - Contextual interaction/reward prompt.
 - A minimal pause overlay and a clear victory/defeat state.
@@ -168,7 +179,7 @@ Draw bars and cooldown masks with code/CSS/SVG rather than using generated image
 ## 8. Local save system
 
 - Use IndexedDB for structured, versioned game data when persistence is implemented.
-- Save only local single-player progress needed by the slice: checkpoint or completed-slice state, the single reward, and relevant settings. There is no class selection or inventory in the first slice.
+- For the first playable slice, save only its checkpoint/completion, reward, and relevant settings; class selection and full inventory can wait until progression is validated. The complete offline milestone persists selected character/class state, XP/level, inventory/equipment, dungeon/checkpoint progress, and settings locally.
 - Use a small repository/service boundary so gameplay code does not call IndexedDB directly. Keep that boundary replaceable if a separately approved online version later adds server-backed saves or synchronization.
 - Include a schema version and explicit migration path. Validate loaded data and handle unavailable, corrupt, or older data visibly rather than silently treating it as a successful save.
 - Save at safe checkpoints and after meaningful completion/reward changes; avoid writing every frame.
@@ -183,41 +194,61 @@ Draw bars and cooldown masks with code/CSS/SVG rather than using generated image
 - TypeScript, Three.js, and Vite using the dependencies already present in the project.
 - Use Vite localhost as the initial launch method. Keep development modular; treat single-HTML packaging as optional later work, not the primary Android delivery plan or a reason to collapse source code into one file.
 - Use a responsive browser viewport and orientation-aware layout. Do not add a native wrapper, install prompt, or platform-specific package until the Android delivery approach is confirmed.
-- Avoid new runtime dependencies for the first slice. Any later dependency proposal must account for licensing, offline delivery, Windows 10, 8 GB RAM, and the zero-budget constraint.
+- Avoid new runtime dependencies for the single-player milestone. Any later dependency proposal must account for licensing, offline delivery, Windows 10, 8 GB RAM, and the zero-budget constraint.
 - Keep assets local; do not require external fonts, CDNs, APIs, or runtime downloads.
 
-### Suggested module boundaries
+### Current implementation
 
 ```text
 src/
-  app/          bootstrap, lifecycle, configuration
-  core/         clock, game loop, shared types
-  rendering/    renderer, scene setup, lighting, camera
-  input/       keyboard, pointer/touch, action mapping
-  world/        level, collision, interactables
-  actors/       player, enemies, shared actor state
-  combat/       damage, hit detection, status and feedback
-  abilities/    class ability definitions and execution
-  progression/  rewards, inventory and player progression
-  persistence/  IndexedDB adapter, schema and migrations
-  ui/           HUD, menus and encounter feedback
-  audio/        audio lifecycle, buses and playback
-  assets/       asset manifests and loading helpers
+  main.ts
+  game/
+    createGame.ts
+    createPlayer.ts
+    createEnvironment.ts
+    world.ts
+    collision.ts
+    input.ts
+    touchControls.ts
+    simulation/
+      types.ts
+      gameState.ts
+      barbarian.ts
+      playerMovement.ts
+  game.css
 ```
 
-This is a target organization, not a requirement to create every folder at project start. Introduce modules as their responsibilities become real. Keep simulation/state transitions independent from Three.js meshes where practical; presentation objects should reflect game state rather than own it. Prefer direct calls and simple state updates for the first slice; add shared event infrastructure only if real coupling requires it.
+`createGame.ts` remains the orchestrator for the loop, world, camera, input adapters, and debug UI. A small simulation module now owns the player entity ID, game mode, transform, health, Rage resource, Barbarian defaults, and camera-relative movement/collision call. `createPlayer.ts` is presentation only; its Three.js proxy is synchronized from simulation state. Keyboard and touch adapters produce separate action intent, including Dodge, and do not implement combat effects.
 
-### Long-term online architecture (future direction only)
+### Recommended incremental game model
 
-The first playable slice must remain locally playable and must not require accounts, a server, or network access. Preserve small boundaries that could support an online implementation later, but do not build infrastructure now:
+- **Avoid a heavyweight/general-purpose ECS for this project's current scale.** Use stable entity IDs and explicit typed state records. Add small components (transform, collider, health, resource, team, ability state, inventory) only when multiple actors or systems need them. Keep composition and update order visible and statically typed; avoid dynamic component registries, reflection, and a framework dependency.
+- **Simulation state is authoritative within the local game.** Player/enemy positions, health, resources, action state, AI timers, drops, and game mode belong in TypeScript data, not in Three.js objects or DOM nodes. For the first conversion, introduce a `GameState`/world state and a few typed actor records; migrate incrementally from the current `Group.position` without rewriting Stage 1/2.
+- **Current Stage 3 boundary:** `GameState` uses numeric entity IDs and typed player state with Transform, Health, and Resource components. The Barbarian's initial movement/health/Rage defaults are prototype values for later tuning. The simulation movement module receives keyboard/touch input and a camera basis, resolves against the existing arena collision data, and then the presentation proxy is synchronized. `GameMode` is an explicit typed union; this does not yet add pause/combat transitions.
+- **Presentation is an adapter.** Map entity IDs to Three.js meshes/animation and render state from simulation. The HUD reads state and emits player intent; it must not change HP, inventory, drops, cooldown completion, or enemy state directly. Keep DOM/UI references confined to input and presentation modules.
+- **Simulation flow:** input adapters produce commands/intents -> movement and collision -> enemy decisions -> skill/combat validation and resolution -> health/status/death -> progression/reward state -> Three.js/UI/audio presentation. Use direct calls and a small explicit event/result list only where presentation needs effects; avoid a global event bus until real coupling justifies it.
 
-- Keep client input as player intent. In a future online game, a server must validate movement and be authoritative for combat results, health/resources, cooldowns, rewards, inventory, and persistent progression.
-- Keep account/authentication behind a replaceable service boundary. No identity provider or account flow is selected.
-- Separate client presentation from multiplayer state synchronization. A future client may predict local movement and interpolate remote players, but must reconcile authoritative server state.
-- Keep persistence access behind a repository boundary so local IndexedDB can later be replaced or synchronized with server-backed character data.
-- Plan for a server-side domain/service layer and a database for accounts, characters, progression, and inventory only after an approved multiplayer scope. Do not select a database, transport protocol, cloud provider, or hosting plan in this milestone.
-- Treat all client state as untrusted. Future anti-cheat protections must validate actions and progression on the server; obfuscation or client-side checks are not security boundaries.
-- Do not add multiplayer networking, paid backend services, or unnecessary infrastructure to the current slice. A zero-cost development setup does not imply zero-cost production hosting or operations.
+### System boundaries
+
+- **Entity / Component:** Use entities as identity plus typed gameplay state. A player and enemy may share transform, collider, health, team, and status data while retaining class/AI-specific state. Do not force every UI, camera, or decorative prop into the gameplay entity model.
+- **Character:** Keep class definitions, base stats, resource rules, level/experience, equipment-derived stats, and character state in plain TypeScript data. Keep visual rig/model references outside the domain state.
+- **Combat:** One system validates actor state, range/targeting, cooldown/resource cost, and action timing; resolves hit queries; applies damage/status; and transitions defeated actors. Damage results should be inspectable without rendering. Effects and hit reactions observe the result.
+- **Skill:** Store skill identity and tunable data (slot, cost, cooldown, range/targeting, timings) separately from execution logic. Use small behavior handlers for the actual skills; do not build a visual scripting system. Start with Barbarian basic attack, dodge, and one ability, then add a second class to prove the shared boundary.
+- **Enemy AI:** Begin with an explicit finite-state machine (approach, telegraph, attack, recovery, stagger, defeated) that outputs intents consumed by movement/combat systems. Keep navigation simple for the bounded arena; add pathfinding only when level layouts demand it.
+- **Inventory / Equipment:** Use item definition IDs plus per-instance rolled properties/unique IDs; keep inventory slots and equipment slots in character/game state. Generate drops through a small, testable loot-table function. Do not couple loot rules to icons, DOM, or Three.js pickups.
+- **Game State:** Represent high-level mode explicitly (loading, playing, paused, victory, defeat, dungeon transition). Keep state transitions and pause behavior in the game layer, not inferred from which UI element happens to be visible.
+- **Input:** Keyboard and `TouchControls` remain device adapters. Both expose the shared typed action intent; Space and a separate mobile Dodge button report Dodge without applying an effect. Basic attack and four skill slots remain input-only until their gameplay systems are implemented. UI controls do not own the resulting game rules.
+- **Persistence:** Keep IndexedDB behind a local repository boundary. Persist validated character, inventory/equipment, progression, dungeon/checkpoint, and settings data at meaningful transitions; do not write each frame.
+
+Introduce only the modules needed by the next stage (for example `simulation`, `combat`, `skills`, `actors`, `progression`, and `persistence`) under the existing `src/game` boundary. Do not create empty target folders or relocate all current code in advance.
+
+### Multiplayer-ready boundaries (not multiplayer implementation)
+
+- Preserve a serializable player-intent/command boundary and a simulation state that does not depend on the DOM or Three.js, so an approved server can later validate the same kinds of gameplay actions.
+- Keep random loot input, time progression, entity identity, state changes, and persistence calls explicit enough to audit. This does not require deterministic lockstep, rollback, client prediction, or network serialization now.
+- In a future online scope, the server—not the client—must become authoritative for combat, health/resources, cooldowns, drops, inventory, and progression. The current browser client is not trusted and cannot provide anti-cheat enforcement.
+- Add account/authentication, transport, synchronization, server/database code, remote repositories, prediction/interpolation, and production security only after a separately approved multiplayer design, threat model, budget, and hosting plan.
+- Keep local single-player fully functional when offline. “Multiplayer ready” describes clean boundaries and low coupling, not tested online capability or a guarantee that no future work will be needed.
 
 ### Performance and reliability
 
@@ -228,7 +259,7 @@ The first playable slice must remain locally playable and must not require accou
 - Reuse geometry/materials and instance repeated scenery where it reduces draw calls. Keep texture dimensions, transparent overdraw, particle counts, and dynamic lights modest.
 - Cap render pixel ratio and expose a lower-quality path if profiling justifies it; verify that reduced resolution improves real-device frame pacing before accepting the visual trade-off.
 - Monitor draw calls, triangles, renderer resource counts, frame-time stability, and device memory where available. Test for memory growth and thermal slowdown during sustained play; do not rely on desktop emulation as an Android performance result.
-- Use a capped frame delta or fixed-step simulation with a bounded catch-up count; do not allow a stalled tab to produce a huge simulation step.
+- Use a fixed-step simulation with a bounded catch-up count when combat timing needs it; until then keep the current capped delta and do not allow a stalled tab to produce a huge simulation step.
 - Dispose of scene resources when levels or previews are replaced.
 - Add practical debug visibility for touch/keyboard action state, player/enemy state, and performance before combat debugging becomes difficult.
 
@@ -238,12 +269,12 @@ The first playable slice must remain locally playable and must not require accou
 - Load the game in a real browser and inspect the console; a successful build alone does not establish that rendering, controls, combat, or persistence work.
 - Use browser-visible review and screenshot evidence at 1280x720 for the rendering foundation, graybox, player, touch controls, basic combat, boss encounter, save/load UI, and final presentation. Review 16:9 and wider/narrower landscape layouts.
 - Test touch controls on physical Android devices, including joystick movement while pressing attack/dodge/skill buttons simultaneously, pointer cancellation, safe areas, orientation changes, and browser/system gesture conflicts. Keep keyboard tests for desktop development.
-- Exercise movement, release/focus recovery, attacks, dodge, enemy telegraphs, boss completion, reward pickup, save, reload, and reset manually.
+- Exercise movement, release/focus recovery, attacks, dodge, enemy telegraphs, boss completion, reward pickup, item equip/unequip, XP/level progression, save, reload, and reset manually as those systems arrive.
 - Test low-end and mid-range Android devices for stable 30 FPS, readability, memory growth, and thermal behavior. Record measured results; Android claims require actual device tests.
 - Test IndexedDB on Vite localhost in Chrome or Edge. If optional single-HTML packaging is attempted, separately verify that it does not compromise persistence.
 - Use automated tests only where supported by existing tooling or where an approved dependency change is justified. Never report visual or audio behavior as verified without actually viewing or hearing it.
 
 ## 10. Originality and licensing
 
-Diablo IV is a broad genre and camera reference only. Do not reproduce its characters, names, maps, story, icons, UI layouts, distinctive monsters, music, sound effects, or extracted assets. Create original placeholders and replace them only with original work or assets whose license explicitly allows the intended use. Keep attribution and license records for every third-party asset.
+Diablo Immortal is a broad mobile ARPG experience reference only. Do not reproduce its characters, names, maps, story, icons, UI layouts, distinctive monsters, skill identities, music, sound effects, or extracted assets. Create original placeholders and replace them only with original work or assets whose license explicitly allows the intended use. Keep attribution and license records for every third-party asset.
 

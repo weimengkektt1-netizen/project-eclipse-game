@@ -18,7 +18,6 @@ export interface PlayerProxy {
 export function createPlayer(): PlayerProxy {
   const root = new Group()
   root.name = 'player-proxy'
-  root.position.set(0, 0.06, 3)
 
   const body = new Group()
   body.name = 'player-body'
