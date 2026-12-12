@@ -2,8 +2,8 @@ import { applyDamage } from './damageSystem'
 import type { CombatEvent } from './types'
 import type {
   BasicAttackState,
-  EnemyEntityState,
   GameState,
+  HostileEntityState,
   PlayerEntityState,
 } from '../simulation/types'
 
@@ -125,7 +125,7 @@ function advanceAttack(
               type: 'entityDefeated',
               attackerId: player.id,
               targetId: target.id,
-              audioCue: 'enemy-death',
+              audioCue: target.kind === 'boss' ? 'boss-death' : 'enemy-death',
             })
           }
         }
@@ -161,15 +161,18 @@ function findMeleeTarget(
   state: GameState,
   player: PlayerEntityState,
   tuning: AttackTuning,
-): EnemyEntityState | null {
+): HostileEntityState | null {
   const transform = player.components.transform
   const facingX = Math.sin(transform.rotationY)
   const facingZ = Math.cos(transform.rotationY)
-  let nearest: EnemyEntityState | null = null
+  let nearest: HostileEntityState | null = null
   let nearestDistanceSquared = Number.POSITIVE_INFINITY
 
   for (const entity of state.entities.values()) {
-    if (entity.kind !== 'enemy' || entity.components.health.isDead) continue
+    if (
+      (entity.kind !== 'enemy' && entity.kind !== 'boss')
+      || entity.components.health.isDead
+    ) continue
 
     const dx = entity.components.transform.position.x - transform.position.x
     const dz = entity.components.transform.position.z - transform.position.z

@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   Color,
   CylinderGeometry,
+  ConeGeometry,
   DoubleSide,
   DodecahedronGeometry,
   Group,
@@ -12,7 +13,9 @@ import {
   Object3D,
   RingGeometry,
 } from 'three'
-import type { EnemyEntityState } from '../simulation/types'
+import { BARBARIAN_CLASS_DATA } from '../simulation/barbarian'
+import { ENEMY_DEFINITIONS } from '../simulation/enemies'
+import type { EnemyEntityState, EnemyType } from '../simulation/types'
 
 export interface EnemyPresentation {
   root: Group
@@ -22,18 +25,20 @@ export interface EnemyPresentation {
   lastHealth: number
   telegraph: Mesh
   bodyMaterial: MeshStandardMaterial
+  elite: boolean
 }
 
-export function createEnemyPresentation(): EnemyPresentation {
+export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): EnemyPresentation {
+  const elite = enemyType === 'ashenReaverElite'
   const root = new Group()
-  root.name = 'ashen-reaver'
+  root.name = enemyType
 
   const bodyMaterial = new MeshStandardMaterial({
-    color: 0x554340,
+    color: elite ? 0x75463a : 0x554340,
     roughness: 0.88,
     metalness: 0.12,
-    emissive: 0x6f221c,
-    emissiveIntensity: 0.05,
+    emissive: elite ? 0xb54a26 : 0x6f221c,
+    emissiveIntensity: elite ? 0.2 : 0.05,
   })
   const limbMaterial = new MeshStandardMaterial({
     color: 0xffffff,
@@ -48,6 +53,8 @@ export function createEnemyPresentation(): EnemyPresentation {
     color: 0xffffff,
     roughness: 0.9,
   })
+  const definition = ENEMY_DEFINITIONS[enemyType]
+  const telegraphRange = definition.attackRange + BARBARIAN_CLASS_DATA.colliderRadius
   const telegraphArc = Math.acos(0.45) * 2
   const telegraphStart = Math.PI / 2 - telegraphArc / 2
   const telegraphMaterial = new MeshBasicMaterial({
@@ -63,11 +70,34 @@ export function createEnemyPresentation(): EnemyPresentation {
   root.add(torso)
 
   const shoulders = new Mesh(
-    new BoxGeometry(0.9, 0.23, 0.34),
+    new BoxGeometry(elite ? 1.08 : 0.9, elite ? 0.28 : 0.23, 0.34),
     new MeshStandardMaterial({ color: 0x292d32, roughness: 0.82, metalness: 0.24 }),
   )
   shoulders.position.set(0, 1.2, 0)
   root.add(shoulders)
+
+  if (elite) {
+    const crest = new InstancedMesh(
+      new ConeGeometry(0.15, 0.48, 5),
+      new MeshStandardMaterial({
+        color: 0xd18a52,
+        emissive: 0x642b16,
+        emissiveIntensity: 0.55,
+        roughness: 0.7,
+        metalness: 0.18,
+      }),
+      2,
+    )
+    const crestTransform = new Object3D()
+    for (let index = 0; index < 2; index += 1) {
+      crestTransform.position.set(index === 0 ? -0.18 : 0.18, 1.62, 0.02)
+      crestTransform.rotation.z = index === 0 ? 0.32 : -0.32
+      crestTransform.updateMatrix()
+      crest.setMatrixAt(index, crestTransform.matrix)
+    }
+    crest.instanceMatrix.needsUpdate = true
+    root.add(crest)
+  }
 
   const head = new Mesh(new DodecahedronGeometry(0.25, 0), boneMaterial)
   head.position.set(0, 1.48, 0.06)
@@ -97,7 +127,7 @@ export function createEnemyPresentation(): EnemyPresentation {
   root.add(limbs)
 
   const cleaver = new Mesh(
-    new BoxGeometry(0.16, 0.56, 0.06),
+    new BoxGeometry(elite ? 0.2 : 0.16, elite ? 0.78 : 0.56, 0.06),
     new MeshStandardMaterial({ color: 0x292d32, roughness: 0.82, metalness: 0.24 }),
   )
   cleaver.position.set(0.54, 0.83, 0.2)
@@ -122,7 +152,14 @@ export function createEnemyPresentation(): EnemyPresentation {
   root.add(healthBar)
 
   const telegraph = new Mesh(
-    new RingGeometry(1.84, 1.96, 32, 1, telegraphStart, telegraphArc),
+    new RingGeometry(
+      telegraphRange - 0.12,
+      telegraphRange,
+      32,
+      1,
+      telegraphStart,
+      telegraphArc,
+    ),
     telegraphMaterial,
   )
   telegraph.name = 'enemy-attack-telegraph'
@@ -139,6 +176,7 @@ export function createEnemyPresentation(): EnemyPresentation {
     lastHealth: -1,
     telegraph,
     bodyMaterial,
+    elite,
   }
 }
 
@@ -176,9 +214,12 @@ export function updateEnemyPresentation(
   }
   presentation.healthBar.visible = alive
   presentation.bodyMaterial.emissiveIntensity = 0.05
+    + (presentation.elite ? 0.16 : 0)
     + Math.min(1, combat.hitFlashRemaining / 0.16) * 1.55
 
-  presentation.telegraph.visible = alive && combat.behavior === 'telegraph'
+  presentation.telegraph.visible = alive
+    && combat.state === 'attack'
+    && combat.attackPhase === 'windup'
   if (presentation.telegraph.visible) {
     const pulse = 0.94 + Math.sin(combat.timer * 18) * 0.08
     presentation.telegraph.scale.set(pulse, pulse, pulse)
@@ -186,7 +227,8 @@ export function updateEnemyPresentation(
 
   if (alive) {
     presentation.root.visible = true
-    presentation.root.scale.set(1, 1, 1)
+    const scale = presentation.elite ? 1.22 : 1
+    presentation.root.scale.set(scale, scale, scale)
   } else {
     const deathProgress = Math.min(1, combat.deathElapsed / 0.62)
     presentation.root.visible = deathProgress < 1

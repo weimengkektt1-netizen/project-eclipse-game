@@ -70,28 +70,65 @@ export interface PlayerEntityState {
   combat: PlayerCombatState
 }
 
-export type EnemyBehavior = 'approach' | 'telegraph' | 'recover' | 'dead'
+export type EnemyType = 'ashenReaver' | 'ashenReaverElite'
+export type EnemyAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'return' | 'dead'
+export type EnemyAttackPhase = 'none' | 'windup' | 'recovery'
+export type BossAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'recovery' | 'enraged' | 'dead'
+export type BossAttackType = 'heavyStrike' | 'groundSlam'
+export type BossAttackPhase = 'none' | 'windup' | 'recovery'
 
 export interface EnemyEntityState {
   id: EntityId
   kind: 'enemy'
-  enemyType: 'ashenReaver'
+  enemyType: EnemyType
+  home: { x: number; z: number }
+  leashRadius: number
   components: {
     transform: TransformComponent
     health: HealthComponent
     collider: ColliderComponent
   }
   combat: {
-    behavior: EnemyBehavior
+    state: EnemyAIState
     timer: number
     attackCooldownRemaining: number
+    attackPhase: EnemyAttackPhase
+    attackDirection: PlanarDirection
     strikeResolved: boolean
     hitFlashRemaining: number
     deathElapsed: number
   }
 }
 
-export type GameEntityState = PlayerEntityState | EnemyEntityState
+export interface BossEntityState {
+  id: EntityId
+  kind: 'boss'
+  bossType: 'ashenWarden'
+  home: { x: number; z: number }
+  leashRadius: number
+  components: {
+    transform: TransformComponent
+    health: HealthComponent
+    collider: ColliderComponent
+  }
+  combat: {
+    state: BossAIState
+    enraged: boolean
+    returningHome: boolean
+    timer: number
+    attackCooldownRemaining: number
+    attackType: BossAttackType | null
+    attackPhase: BossAttackPhase
+    attackDirection: PlanarDirection
+    nextAttack: BossAttackType
+    strikeResolved: boolean
+    hitFlashRemaining: number
+    deathElapsed: number
+  }
+}
+
+export type HostileEntityState = EnemyEntityState | BossEntityState
+export type GameEntityState = PlayerEntityState | HostileEntityState
 
 export interface GameState {
   mode: GameMode

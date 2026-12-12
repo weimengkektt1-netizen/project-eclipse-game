@@ -18,10 +18,16 @@ export function applyDamage(
   if (applied > 0) target.combat.hitFlashRemaining = 0.16
 
   if (applied > 0 && target.components.health.isDead) {
-    if (target.kind === 'enemy') {
-      target.combat.behavior = 'dead'
+    if (target.kind === 'enemy' || target.kind === 'boss') {
+      target.combat.state = 'dead'
       target.combat.timer = 0
       target.combat.deathElapsed = 0
+      if (target.kind === 'enemy') {
+        target.combat.attackPhase = 'none'
+      } else {
+        target.combat.attackType = null
+        target.combat.attackPhase = 'none'
+      }
     } else {
       target.combat.basicAttack.phase = 'ready'
       target.combat.basicAttack.queuedInput = false

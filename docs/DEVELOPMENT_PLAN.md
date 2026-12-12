@@ -8,7 +8,7 @@ The first playable vertical slice uses one original dungeon space, one Barbarian
 
 Dependencies below are actual prerequisites, not just sequence numbers. Stages may overlap only when their inputs and validation targets are stable.
 
-**Current status:** Stage 1 is complete. Stage 2 environment, bounds/collision, and aspect-aware camera are implemented; alternate-ratio visual evidence review remains open. The Mobile Controls Foundation is implemented, browser-checked, committed, and deployed; native Android multitouch and safe-area behavior remain unverified. Stage 3 simulation and Barbarian foundation are implemented. Stage 4 combat, basic enemy, and Dodge are implemented and browser-validated; active skills remain out of scope. No Stage 4 Android performance or physical multitouch result is claimed. The user-reported Android Chrome 90-120 FPS is not an independently recorded benchmark and the device model is undocumented.
+**Current status:** Stages 1-4 and the Mobile Controls Foundation are implemented. Stage 5 systems are integrated and build successfully; browser-driven simulation checks cover the dungeon route, enemy/Elite/Boss state transitions, Dodge protection, enrage, and completion. Visual review has covered desktop browser viewports, but a full manual playthrough and controlled encounter-active frame-pacing sample remain open. No Android performance or native multitouch result is claimed. Stage 6 has not started.
 
 ## Stage 0 - Preproduction and scope approval
 
@@ -187,24 +187,37 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `damagePlayer(12)` through the development test hook was rejected during the real Dodge invulnerability state and accepted after the 0.30-second window. Four skill buttons remain inputs only.
 - Current browser render telemetry ranged from 37-44 draw calls and 7,326-7,702 triangles depending on telegraph/damage-number activity; one paused 720x450 view with the enemy telegraph active reported 40 draw calls and 7,490 triangles. A 10.24-second frame sample ran while `document.visibilityState` was hidden (108 frames); its ~10.55 FPS is invalid due to browser throttling and is not a controlled desktop or Android benchmark. Physical Android performance and native multitouch remain unverified.
 
-## Stage 5 - Enemy AI, dungeon encounter, and boss
+## Stage 5 - Enemy AI, dungeon encounter, and boss — implemented; final verification open
 
 **Deliverables**
 
-- Expand the Stage 4 Ashen Reaver into the approved encounter AI state machine, adding tracking/navigation and stagger behavior only where the dungeon layout requires it.
-- Build one compact, original dungeon route from the current arena foundation, with a bounded encounter and collision/navigation rules.
-- Add one original boss with 2-3 readable attacks, encounter start, victory/defeat transitions, and one temporary reward.
-- Make AI generate movement/combat intents that use the same collision and damage rules as the player; keep AI state separate from meshes and UI.
+- Expand the Stage 4 Ashen Reaver to an explicit Idle, Detect, Chase, Attack, Return, and Dead state machine. Track home/leash state, facing-locked attack wind-up, recovery, and a shared one-melee-attacker limit.
+- Add the Ashen Reaver Elite using the same AI and combat modules, with distinct HP, damage, movement, collider, and procedural silhouette values.
+- Add an independent Gloam Sanctum dungeon flow: entrance, three-enemy Ashen Court wave, Elite encounter, Ashen Warden arena, and exit. Clearing each encounter opens its collision gate; dungeon state is kept separate from Three.js presentation.
+- Add the original Ashen Warden Boss state machine with Heavy Strike and Ground Slam telegraphs, shared damage/health/death rules, and a 40%-health Enraged threshold. Boss navigation also uses the existing arena collision resolver.
+- Add a safe-area-aware dungeon HUD with room/objective progress, enemy-clear count, Boss HP, Enraged status, and a completion/exit message. Skill effects, loot, and player progression remain out of scope.
+- Keep newly spawned actor visuals synchronized from typed simulation state; use development-only state hooks for repeatable browser checks.
 
 **Dependencies:** Stage 4 health, damage, player combat actions, and stable hit feedback; Stage 2 world collision.
 
-**Testing / acceptance**
+**Verification completed**
 
-- Play the dungeon repeatedly from entry to boss victory and player defeat; verify restart/checkpoint behavior.
-- Confirm enemy warnings give a fair response window, attacks use correct hit regions, and the enemy does not attack through blocked terrain.
-- Test boundary/corner cases, enemy defeat during attack, player defeat, and boss transitions. Check that actors do not become stuck at obstacle corners.
-- Capture screenshots of exploration, enemy telegraph, attack/hit, boss warnings, victory, and reward; inspect readability at 16:9 and a narrow landscape ratio.
-- Measure draw calls, triangles, frame pacing, and resource counts with the encounter active. Record physical Android results only when tested on-device.
+- `npm run build` passes after integration. The existing Vite advisory remains: the minified JS chunk is about 612 kB, above the 500 kB warning threshold. No dependency was added and no standalone test runner is configured.
+- The Vite localhost game was rendered in the VS Code Chromium preview using WebGL 2 / Intel HD Graphics 4000. The visible 1280x720 viewport used DPR 1 and a 1088x612 canvas backing size. The canvas and player remained visible at 960x432, 800x600, and 720x450; HUD bounds were checked for overlap. Browser screenshots were captured and inspected at 960x432, 800x600, and 720x450; the VS Code preview also showed the 1280x720 scene.
+- Development-hook simulation checks confirmed: the normal wave spawns three Ashen Reavers; enemies progress through chase/attack and enter Return when the player is moved outside their leash; defeating the wave opens its gate; the Elite shares the enemy system and its defeat opens the next gate; Boss encounter creation, Heavy Strike and Ground Slam wind-up states, Enraged activation after crossing 40% HP, Boss defeat, exit-gate opening, and exit completion all work.
+- A Dodge simulation check confirmed directional movement, active/cooldown state, and that debug damage is rejected during the real invulnerability window. This does not substitute for a physical touchscreen playthrough.
+- The Boss attack warning was inspected in a rendered browser frame. Warning-ring outer radii now use the same player collider margin as the corresponding hit checks. The HUD hides the Enraged label outside the Enraged state and hides the Boss bar after the Boss phase ends.
+- Render telemetry observed about 39 draw calls / 8,082 triangles at the entrance and 45 draw calls / 8,094 triangles with the Boss telegraph active. The visible desktop preview’s live HUD showed roughly 48-49 FPS at 1280x720; this was not a controlled 10-second benchmark.
+- A separate 10.027-second automation frame sample reported 20.64 FPS, but the page reported `document.visibilityState === "hidden"`; discard that result as background-throttled. Encounter-active frame pacing and sustained resource/memory behavior are therefore still unverified. These are desktop-browser observations, not Android benchmarks.
+- No Android device was tested. The 30 FPS Android target, native multitouch, cutout/safe-area behavior, sustained memory use, and thermal behavior remain unverified.
+
+**Remaining acceptance / review**
+
+- Complete a manual entry-to-exit playthrough and a player-defeat run; confirm a practical restart path (a page reload currently starts a fresh local run).
+- Observe real melee attack damage, Dodge avoidance of a Boss strike, and both Boss attacks at live gameplay speed; validate that actors do not become stuck at obstacles/corners or appear to attack through blocked terrain.
+- Repeat a visible, focused 10-second encounter-active frame-pacing sample and record draw calls, triangles, and renderer resource counts. Do not treat the hidden-tab sample as a benchmark.
+- Inspect captured exploration, enemy telegraph, Boss warnings, and completion views at 16:9 and narrow landscape; physical Android checks remain a separate gate.
+- Keep Stage 6 unstarted until this Stage 5 review is accepted.
 
 ## Stage 6 - XP, randomized loot, inventory, equipment, and local saves
 

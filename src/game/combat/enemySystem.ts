@@ -1,4 +1,5 @@
 import { movePlayerWithinArena } from '../collision'
+import { ENEMY_DEFINITIONS } from '../simulation/enemies'
 import type { ArenaWorld } from '../world'
 import { applyDamage } from './damageSystem'
 import type { CombatEvent } from './types'
@@ -8,14 +9,9 @@ import type {
   PlayerEntityState,
 } from '../simulation/types'
 
-export const ENEMY_TELEGRAPH_SECONDS = 0.62
-export const ENEMY_ATTACK_RANGE = 1.55
-export const ENEMY_ATTACK_DAMAGE = 12
-
-const ENEMY_MOVE_SPEED = 0.85
-const ENEMY_RECOVERY_SECONDS = 0.68
-const ENEMY_ATTACK_COOLDOWN_SECONDS = 1.1
+const DETECT_REACTION_SECONDS = 0.18
 const ENEMY_FACING_DOT = 0.45
+const RETURN_ARRIVAL_DISTANCE = 0.28
 
 export function updateEnemy(
   enemy: EnemyEntityState,
@@ -23,120 +19,193 @@ export function updateEnemy(
   deltaSeconds: number,
   world: ArenaWorld,
   moveDirection: PlanarDirection,
+  canStartAttack: boolean,
   emit: (event: CombatEvent) => void,
 ): void {
   const combat = enemy.combat
   const delta = Math.max(0, deltaSeconds)
-  combat.hitFlashRemaining = Math.max(0, combat.hitFlashRemaining - delta)
-  combat.attackCooldownRemaining = Math.max(0, combat.attackCooldownRemaining - delta)
+  const definition = ENEMY_DEFINITIONS[enemy.enemyType]
 
-  if (combat.behavior === 'dead' || enemy.components.health.isDead) {
-    combat.behavior = 'dead'
-    combat.deathElapsed += delta
+  combat.hitFlashRemaining = Math.max(0, combat.hitFlashRemaining - delta)
+  if (enemy.components.health.isDead || combat.state === 'dead') {
+    combat.state = 'dead'
+    combat.deathElapsed = Math.min(0.62, combat.deathElapsed + delta)
     return
   }
+
+  combat.attackCooldownRemaining = Math.max(0, combat.attackCooldownRemaining - delta)
   if (player.components.health.isDead) {
-    if (combat.behavior === 'telegraph') {
-      combat.behavior = 'recover'
-      combat.timer = 0
-    }
+    cancelAttack(combat)
+    combat.state = 'idle'
     return
   }
 
   const enemyPosition = enemy.components.transform.position
   const playerPosition = player.components.transform.position
+  const homeDx = playerPosition.x - enemy.home.x
+  const homeDz = playerPosition.z - enemy.home.z
+  const enemyHomeDx = enemyPosition.x - enemy.home.x
+  const enemyHomeDz = enemyPosition.z - enemy.home.z
+  const leashSquared = enemy.leashRadius * enemy.leashRadius
+  if (
+    combat.state !== 'idle'
+    && (homeDx * homeDx + homeDz * homeDz > leashSquared
+      || enemyHomeDx * enemyHomeDx + enemyHomeDz * enemyHomeDz > leashSquared)
+  ) {
+    cancelAttack(combat)
+    combat.state = 'return'
+    combat.timer = 0
+  }
+
   const dx = playerPosition.x - enemyPosition.x
   const dz = playerPosition.z - enemyPosition.z
   const distanceSquared = dx * dx + dz * dz
   const distance = Math.sqrt(distanceSquared)
-  const facingX = distance > 1e-6 ? dx / distance : 0
-  const facingZ = distance > 1e-6 ? dz / distance : 1
-  if (combat.behavior !== 'telegraph') {
-    enemy.components.transform.rotationY = Math.atan2(facingX, facingZ)
-  }
 
-  if (combat.behavior === 'approach') {
-    const stopDistance = ENEMY_ATTACK_RANGE + player.components.collider.radius * 0.6
-    if (distance > stopDistance) {
-      moveDirection.x = facingX
-      moveDirection.z = facingZ
+  switch (combat.state) {
+    case 'idle':
+      if (distanceSquared <= definition.detectionRange * definition.detectionRange) {
+        combat.state = 'detect'
+        combat.timer = 0
+      }
+      return
+
+    case 'detect':
+      if (distanceSquared > definition.detectionRange * definition.detectionRange) {
+        combat.state = 'idle'
+        combat.timer = 0
+        return
+      }
+      combat.timer += delta
+      if (combat.timer >= DETECT_REACTION_SECONDS) {
+        combat.state = 'chase'
+        combat.timer = 0
+      }
+      return
+
+    case 'chase': {
+      const attackDistance = definition.attackRange + player.components.collider.radius
+      if (distance > attackDistance) {
+        moveDirection.x = distance > 1e-6 ? dx / distance : 0
+        moveDirection.z = distance > 1e-6 ? dz / distance : 0
+        enemy.components.transform.rotationY = Math.atan2(moveDirection.x, moveDirection.z)
+        world.playerRadius = enemy.components.collider.radius
+        movePlayerWithinArena(
+          enemyPosition,
+          moveDirection,
+          definition.movementSpeed * delta,
+          world,
+        )
+        return
+      }
+
+      if (combat.attackCooldownRemaining === 0 && canStartAttack) {
+        combat.state = 'attack'
+        combat.attackPhase = 'windup'
+        combat.timer = 0
+        combat.attackDirection.x = distance > 1e-6 ? dx / distance : 0
+        combat.attackDirection.z = distance > 1e-6 ? dz / distance : 1
+        combat.strikeResolved = false
+        enemy.components.transform.rotationY = Math.atan2(
+          combat.attackDirection.x,
+          combat.attackDirection.z,
+        )
+        emit({
+          type: 'enemyTelegraph',
+          enemyId: enemy.id,
+          audioCue: 'enemy-telegraph',
+        })
+      }
+      return
+    }
+
+    case 'attack':
+      combat.timer += delta
+      if (combat.attackPhase === 'windup' && combat.timer >= definition.attackWindup) {
+        if (!combat.strikeResolved) {
+          combat.strikeResolved = true
+          if (canHitPlayer(enemy, player, definition.attackRange)) {
+            const damage = applyDamage(enemy, player, definition.damage)
+            if (damage > 0) {
+              emit({
+                type: 'playerDamaged',
+                attackerId: enemy.id,
+                targetId: player.id,
+                amount: damage,
+                audioCue: 'player-hit',
+              })
+              if (player.components.health.isDead) {
+                emit({
+                  type: 'entityDefeated',
+                  attackerId: enemy.id,
+                  targetId: player.id,
+                  audioCue: 'player-death',
+                })
+              }
+            }
+          }
+        }
+        combat.attackPhase = 'recovery'
+        combat.timer = 0
+        combat.attackCooldownRemaining = definition.attackCooldown
+        return
+      }
+      if (combat.attackPhase === 'recovery' && combat.timer >= definition.attackRecovery) {
+        combat.state = 'chase'
+        combat.attackPhase = 'none'
+        combat.timer = 0
+      }
+      return
+
+    case 'return': {
+      const dxHome = enemy.home.x - enemyPosition.x
+      const dzHome = enemy.home.z - enemyPosition.z
+      const distanceHome = Math.hypot(dxHome, dzHome)
+      if (distanceHome <= RETURN_ARRIVAL_DISTANCE) {
+        enemyPosition.x = enemy.home.x
+        enemyPosition.z = enemy.home.z
+        combat.state = 'idle'
+        combat.timer = 0
+        return
+      }
+
+      moveDirection.x = dxHome / distanceHome
+      moveDirection.z = dzHome / distanceHome
+      enemy.components.transform.rotationY = Math.atan2(moveDirection.x, moveDirection.z)
+      world.playerRadius = enemy.components.collider.radius
       movePlayerWithinArena(
         enemyPosition,
         moveDirection,
-        ENEMY_MOVE_SPEED * delta,
+        definition.movementSpeed * delta,
         world,
       )
       return
     }
 
-    if (combat.attackCooldownRemaining === 0) {
-      combat.behavior = 'telegraph'
-      combat.timer = 0
-      combat.strikeResolved = false
-      emit({
-        type: 'enemyTelegraph',
-        enemyId: enemy.id,
-        audioCue: 'enemy-telegraph',
-      })
-    } else {
-      combat.behavior = 'recover'
-      combat.timer = combat.attackCooldownRemaining
-    }
-    return
-  }
-
-  combat.timer += delta
-  if (combat.behavior === 'telegraph') {
-    if (!combat.strikeResolved && combat.timer >= ENEMY_TELEGRAPH_SECONDS) {
-      combat.strikeResolved = true
-      if (canHitPlayer(enemy, player)) {
-        const damage = applyDamage(enemy, player, ENEMY_ATTACK_DAMAGE)
-        if (damage > 0) {
-          emit({
-            type: 'playerDamaged',
-            attackerId: enemy.id,
-            targetId: player.id,
-            amount: damage,
-            audioCue: 'player-hit',
-          })
-          if (player.components.health.isDead) {
-            emit({
-              type: 'entityDefeated',
-              attackerId: enemy.id,
-              targetId: player.id,
-              audioCue: 'player-death',
-            })
-          }
-        }
-      }
-    }
-
-    if (combat.timer >= ENEMY_TELEGRAPH_SECONDS + 0.16) {
-      combat.behavior = 'recover'
-      combat.timer = 0
-      combat.attackCooldownRemaining = ENEMY_ATTACK_COOLDOWN_SECONDS
-    }
-    return
-  }
-
-  if (combat.timer >= ENEMY_RECOVERY_SECONDS) {
-    combat.behavior = 'approach'
-    combat.timer = 0
   }
 }
 
-function canHitPlayer(enemy: EnemyEntityState, player: PlayerEntityState): boolean {
+function canHitPlayer(
+  enemy: EnemyEntityState,
+  player: PlayerEntityState,
+  attackRange: number,
+): boolean {
   if (player.components.health.isDead) return false
   const enemyTransform = enemy.components.transform
   const playerTransform = player.components.transform
   const dx = playerTransform.position.x - enemyTransform.position.x
   const dz = playerTransform.position.z - enemyTransform.position.z
-  const range = ENEMY_ATTACK_RANGE + player.components.collider.radius
+  const range = attackRange + player.components.collider.radius
   const distanceSquared = dx * dx + dz * dz
   if (distanceSquared > range * range) return false
 
   const distance = Math.sqrt(distanceSquared)
-  const facingX = Math.sin(enemyTransform.rotationY)
-  const facingZ = Math.cos(enemyTransform.rotationY)
-  return distance <= 1e-6 || (dx * facingX + dz * facingZ) / distance >= ENEMY_FACING_DOT
+  return distance <= 1e-6
+    || (dx * enemy.combat.attackDirection.x + dz * enemy.combat.attackDirection.z) / distance >= ENEMY_FACING_DOT
+}
+
+function cancelAttack(enemy: EnemyEntityState['combat']): void {
+  enemy.attackPhase = 'none'
+  enemy.timer = 0
+  enemy.strikeResolved = true
 }

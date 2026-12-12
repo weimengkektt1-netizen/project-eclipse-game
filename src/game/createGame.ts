@@ -27,11 +27,21 @@ import {
   updateEnemyPresentation,
 } from './combat/createEnemyPresentation'
 import type { EnemyPresentation } from './combat/createEnemyPresentation'
+import { createBossPresentation, updateBossPresentation } from './combat/createBossPresentation'
+import type { BossPresentation } from './combat/createBossPresentation'
 import type { CombatEvent } from './combat/types'
+import { createDungeonState } from './dungeon/dungeonState'
+import { updateDungeonFlow } from './dungeon/dungeonFlow'
+import { createDungeonWorld } from './dungeon/dungeonWorld'
+import { createDungeonPresentation, updateDungeonPresentation } from './dungeon/createDungeonPresentation'
+import type { DungeonPresentation } from './dungeon/createDungeonPresentation'
+import { createDungeonHud } from './dungeon/createDungeonHud'
+import type { DungeonHud } from './dungeon/createDungeonHud'
 import type {
   EntityId,
   GameActionInput,
   GameActionSlot,
+  EnemyType,
   GameMode,
   SkillActionSlot,
 } from './simulation/types'
@@ -71,9 +81,38 @@ interface DebugState {
   }
   enemy: null | {
     id: EntityId
+    type: EnemyType
     health: { current: number; maximum: number; isDead: boolean }
     position: { x: number; y: number; z: number }
     behavior: string
+  }
+  enemies: Array<{
+    id: EntityId
+    type: EnemyType
+    health: { current: number; maximum: number; isDead: boolean }
+    position: { x: number; y: number; z: number }
+    state: string
+    attackPhase: string
+    attackCooldown: number
+  }>
+  boss: null | {
+    id: EntityId
+    health: { current: number; maximum: number; isDead: boolean }
+    position: { x: number; y: number; z: number }
+    state: string
+    enraged: boolean
+    attackType: string | null
+    attackPhase: string
+    returningHome: boolean
+  }
+  dungeon: {
+    phase: string
+    normalEnemiesDefeated: number
+    normalEnemyTotal: number
+    eliteDefeated: boolean
+    bossDefeated: boolean
+    openedGates: Record<string, boolean>
+    exitReached: boolean
   }
   drawCalls: number
   triangles: number
@@ -89,6 +128,7 @@ interface EclipseDebugApi {
   release(...codes: string[]): void
   pressAction(slot: GameActionSlot): void
   damagePlayer(amount: number): number
+  damageEntity(id: EntityId, amount: number): number
   teleport(x: number, z: number): void
   state(): DebugState
 }
@@ -130,7 +170,7 @@ function mergeActionInputs(
 }
 
 export function createGame(root: HTMLElement): RunningGame {
-  document.title = 'PROJECT ECLIPSE | Stage 04'
+  document.title = 'PROJECT ECLIPSE | Stage 05'
 
   const shell = document.createElement('main')
   shell.className = 'game-shell'
@@ -150,7 +190,7 @@ export function createGame(root: HTMLElement): RunningGame {
       <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
       <div class="brand-subtitle">A DARK FANTASY ACTION RPG</div>
     </div>
-    <div class="stage-label"><span class="stage-dot"></span> STAGE 04 / BARBARIAN COMBAT</div>
+    <div class="stage-label"><span class="stage-dot"></span> STAGE 05 / DUNGEON</div>
   `
   shell.append(brand)
 
@@ -164,6 +204,7 @@ export function createGame(root: HTMLElement): RunningGame {
     <div class="combat-resource-track"><span data-resource-fill></span></div>
   `
   shell.append(combatHud)
+  const dungeonHud: DungeonHud = createDungeonHud(shell)
 
   const debugPanel = document.createElement('section')
   debugPanel.className = 'debug-panel'
@@ -193,7 +234,7 @@ export function createGame(root: HTMLElement): RunningGame {
     <span class="location-rule"></span>
     <div>
       <strong>THE GLOAM SANCTUM</strong>
-      <span>RUINED ARENA / PLAYABLE WORLD</span>
+      <span>ASHEN WARDEN DUNGEON</span>
     </div>
   `
   shell.append(location)
@@ -260,6 +301,9 @@ export function createGame(root: HTMLElement): RunningGame {
 
   const gameState = createGameState()
   const playerEntity = getPlayerEntity(gameState)
+  const dungeonState = createDungeonState()
+  const dungeonWorld = createDungeonWorld(ARENA_WORLD)
+  const dungeonPresentation: DungeonPresentation = createDungeonPresentation(scene)
   const player = createPlayer()
   scene.add(player.root)
   const syncPlayerPresentation = (): void => {
@@ -274,14 +318,9 @@ export function createGame(root: HTMLElement): RunningGame {
   syncPlayerPresentation()
 
   const enemyPresentations = new Map<EntityId, EnemyPresentation>()
-  for (const entity of gameState.entities.values()) {
-    if (entity.kind !== 'enemy') continue
-    const presentation = createEnemyPresentation()
-    enemyPresentations.set(entity.id, presentation)
-    scene.add(presentation.root)
-  }
+  let bossPresentation: BossPresentation | null = null
   const damageNumbers = new DamageNumberPool(scene)
-  const combatSystem = new CombatSystem(ARENA_WORLD)
+  const combatSystem = new CombatSystem(dungeonWorld.collisionWorld)
 
   const handleCombatEvent = (event: CombatEvent): void => {
     if (event.type !== 'attackHit' && event.type !== 'playerDamaged') return
@@ -431,10 +470,23 @@ export function createGame(root: HTMLElement): RunningGame {
     player.body.scale.setScalar(1 + Math.min(0.035, combat.hitFlashRemaining * 0.18))
 
     for (const entity of gameState.entities.values()) {
-      if (entity.kind !== 'enemy') continue
-      const presentation = enemyPresentations.get(entity.id)
-      if (presentation) updateEnemyPresentation(presentation, entity)
+      if (entity.kind === 'enemy') {
+        let presentation = enemyPresentations.get(entity.id)
+        if (!presentation) {
+          presentation = createEnemyPresentation(entity.enemyType)
+          enemyPresentations.set(entity.id, presentation)
+          scene.add(presentation.root)
+        }
+        updateEnemyPresentation(presentation, entity)
+      } else if (entity.kind === 'boss') {
+        if (!bossPresentation) {
+          bossPresentation = createBossPresentation()
+          scene.add(bossPresentation.root)
+        }
+        updateBossPresentation(bossPresentation, entity)
+      }
     }
+    updateDungeonPresentation(dungeonPresentation, dungeonState, deltaSeconds)
     damageNumbers.update(deltaSeconds)
   }
 
@@ -476,6 +528,7 @@ export function createGame(root: HTMLElement): RunningGame {
       delta,
       handleCombatEvent,
     )
+    updateDungeonFlow(gameState, dungeonState, dungeonWorld)
     input.clearPendingActionPresses()
     touchControls.clearPendingActionPresses()
     for (const slot of GAME_ACTION_SLOTS) debugActionPresses[slot] = false
@@ -505,6 +558,7 @@ export function createGame(root: HTMLElement): RunningGame {
     touchControls.setDodgeCooldown(
       playerEntity.combat.dodge.cooldownRemaining / DODGE_COOLDOWN_SECONDS,
     )
+    dungeonHud.update(gameState, dungeonState)
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`
     renderValue.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`
     heldValue.textContent = input.getHeldCodes().join(' ') || 'NONE'
@@ -541,20 +595,47 @@ export function createGame(root: HTMLElement): RunningGame {
     const playerScreenPosition = player.root.position.clone().add(new Vector3(0, 1, 0)).project(camera)
     const transform = playerEntity.components.transform
     let enemyState: DebugState['enemy'] = null
+    const enemies: DebugState['enemies'] = []
+    let bossState: DebugState['boss'] = null
     for (const entity of gameState.entities.values()) {
-      if (entity.kind !== 'enemy') continue
       const enemyPosition = entity.components.transform.position
-      enemyState = {
-        id: entity.id,
-        health: { ...entity.components.health },
-        position: {
-          x: enemyPosition.x,
-          y: enemyPosition.y,
-          z: enemyPosition.z,
-        },
-        behavior: entity.combat.behavior,
+      const position = {
+        x: enemyPosition.x,
+        y: enemyPosition.y,
+        z: enemyPosition.z,
       }
-      break
+      if (entity.kind === 'enemy') {
+        const debugEnemy = {
+          id: entity.id,
+          type: entity.enemyType,
+          health: { ...entity.components.health },
+          position,
+          state: entity.combat.state,
+          attackPhase: entity.combat.attackPhase,
+          attackCooldown: entity.combat.attackCooldownRemaining,
+        }
+        enemies.push(debugEnemy)
+        if (!enemyState) {
+          enemyState = {
+            id: entity.id,
+            type: entity.enemyType,
+            health: { ...entity.components.health },
+            position,
+            behavior: entity.combat.state,
+          }
+        }
+      } else if (entity.kind === 'boss') {
+        bossState = {
+          id: entity.id,
+          health: { ...entity.components.health },
+          position,
+          state: entity.combat.state,
+          enraged: entity.combat.enraged,
+          attackType: entity.combat.attackType,
+          attackPhase: entity.combat.attackPhase,
+          returningHome: entity.combat.returningHome,
+        }
+      }
     }
 
     return {
@@ -598,6 +679,19 @@ export function createGame(root: HTMLElement): RunningGame {
         },
       },
       enemy: enemyState,
+      enemies,
+      boss: bossState,
+      dungeon: {
+        phase: dungeonState.phase,
+        normalEnemiesDefeated: dungeonState.normalEnemiesDefeated,
+        normalEnemyTotal: dungeonState.normalEnemyTotal,
+        eliteDefeated: dungeonState.eliteEnemyId !== null
+          && gameState.entities.get(dungeonState.eliteEnemyId)?.components.health.isDead === true,
+        bossDefeated: dungeonState.bossEntityId !== null
+          && gameState.entities.get(dungeonState.bossEntityId)?.components.health.isDead === true,
+        openedGates: { ...dungeonState.openedGates },
+        exitReached: dungeonState.exitReached,
+      },
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,
@@ -631,9 +725,18 @@ export function createGame(root: HTMLElement): RunningGame {
     },
     damagePlayer(amount) {
       for (const entity of gameState.entities.values()) {
-        if (entity.kind === 'enemy') return applyDamage(entity, playerEntity, amount)
+        if (entity.kind !== 'player' && !entity.components.health.isDead) {
+          return applyDamage(entity, playerEntity, amount)
+        }
       }
-      throw new Error('Cannot apply debug damage because the test enemy is missing.')
+      throw new Error('Cannot apply debug damage because no living hostile entity exists.')
+    },
+    damageEntity(id, amount) {
+      const target = gameState.entities.get(id)
+      if (!target || target.kind === 'player') {
+        throw new Error(`Cannot apply debug damage to missing hostile entity "${id}".`)
+      }
+      return applyDamage(playerEntity, target, amount)
     },
     teleport(x, z) {
       const transform = playerEntity.components.transform

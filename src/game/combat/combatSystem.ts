@@ -2,6 +2,7 @@ import { getPlayerEntity } from '../simulation/gameState'
 import { updatePlayerMovement } from '../simulation/playerMovement'
 import type {
   CameraMovementBasis,
+  EntityId,
   GameState,
   PlayerMovementInput,
   TouchMovementInput,
@@ -10,9 +11,11 @@ import type { ArenaWorld } from '../world'
 import { updateBasicAttack } from './attackSystem'
 import { updateDodge, startDodge } from './dodgeSystem'
 import { updateEnemy } from './enemySystem'
+import { updateBoss } from './bossSystem'
 import type { CombatEvent } from './types'
 
 const MAX_SIMULATION_DELTA = 0.05
+type EnemyId = EntityId
 
 export interface CombatInputFrame {
   attackPressed: boolean
@@ -26,14 +29,21 @@ export interface CombatInputFrame {
 export class CombatSystem {
   private readonly playerWorld: ArenaWorld
   private readonly enemyWorld: ArenaWorld
+  private readonly bossWorld: ArenaWorld
   private readonly playerMovementDirection = { x: 0, z: 0 }
   private readonly enemyMovementDirection = { x: 0, z: 0 }
+  private activeMeleeAttackerId: EnemyId | null = null
 
   constructor(world: ArenaWorld) {
     this.playerWorld = world
     this.enemyWorld = {
       bounds: world.bounds,
       playerRadius: 0.42,
+      obstacles: world.obstacles,
+    }
+    this.bossWorld = {
+      bounds: world.bounds,
+      playerRadius: 0.82,
       obstacles: world.obstacles,
     }
   }
@@ -49,6 +59,17 @@ export class CombatSystem {
     const delta = Math.min(Math.max(deltaSeconds, 0), MAX_SIMULATION_DELTA)
     const player = getPlayerEntity(state)
     const dodgeWasActive = player.combat.dodge.active
+
+    if (this.activeMeleeAttackerId !== null) {
+      const activeAttacker = state.entities.get(this.activeMeleeAttackerId)
+      if (
+        !activeAttacker
+        || activeAttacker.kind !== 'enemy'
+        || activeAttacker.combat.state !== 'attack'
+      ) {
+        this.activeMeleeAttackerId = null
+      }
+    }
 
     if (input.dodgePressed) {
       startDodge(
@@ -82,15 +103,32 @@ export class CombatSystem {
     updateBasicAttack(state, player, input.attackPressed, delta, emit)
 
     for (const entity of state.entities.values()) {
-      if (entity.kind !== 'enemy') continue
-      updateEnemy(
-        entity,
-        player,
-        delta,
-        this.enemyWorld,
-        this.enemyMovementDirection,
-        emit,
-      )
+      if (entity.kind === 'enemy') {
+        updateEnemy(
+          entity,
+          player,
+          delta,
+          this.enemyWorld,
+          this.enemyMovementDirection,
+          this.activeMeleeAttackerId === null
+            || this.activeMeleeAttackerId === entity.id,
+          emit,
+        )
+        if (entity.combat.state === 'attack') {
+          this.activeMeleeAttackerId = entity.id
+        } else if (this.activeMeleeAttackerId === entity.id) {
+          this.activeMeleeAttackerId = null
+        }
+      } else if (entity.kind === 'boss') {
+        updateBoss(
+          entity,
+          player,
+          delta,
+          this.bossWorld,
+          this.enemyMovementDirection,
+          emit,
+        )
+      }
     }
 
     return player.components.health.isDead ? 0 : movementSpeed

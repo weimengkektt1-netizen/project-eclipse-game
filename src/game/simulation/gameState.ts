@@ -1,5 +1,4 @@
 import { createBarbarianEntity } from './barbarian'
-import { createAshenReaverEntity } from './ashenReaver'
 import type { EntityId, GameState, PlayerEntityState } from './types'
 
 export function createGameState(): GameState {
@@ -13,8 +12,6 @@ export function createGameState(): GameState {
   const playerId = allocateEntityId(state)
   state.playerId = playerId
   state.entities.set(playerId, createBarbarianEntity(playerId))
-  const enemyId = allocateEntityId(state)
-  state.entities.set(enemyId, createAshenReaverEntity(enemyId))
 
   return state
 }

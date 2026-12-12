@@ -5,8 +5,10 @@ export type CombatAudioCue =
   | 'attack-swing-heavy'
   | 'attack-hit'
   | 'enemy-telegraph'
+  | 'boss-telegraph'
   | 'enemy-hit'
   | 'enemy-death'
+  | 'boss-death'
   | 'player-hit'
   | 'player-death'
   | 'dodge'
@@ -42,7 +44,7 @@ export type CombatEvent =
     type: 'entityDefeated'
     attackerId: EntityId
     targetId: EntityId
-    audioCue: 'enemy-death' | 'player-death'
+    audioCue: 'enemy-death' | 'boss-death' | 'player-death'
   }
   | {
     type: 'dodgeStarted'
@@ -54,4 +56,10 @@ export type CombatEvent =
     type: 'enemyTelegraph'
     enemyId: EntityId
     audioCue: 'enemy-telegraph'
+  }
+  | {
+    type: 'bossTelegraph'
+    bossId: EntityId
+    attackType: 'heavyStrike' | 'groundSlam'
+    audioCue: 'boss-telegraph'
   }

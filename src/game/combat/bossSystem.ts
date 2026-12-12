@@ -1,0 +1,257 @@
+import { movePlayerWithinArena } from '../collision'
+import { ASHEN_WARDEN_DEFINITION } from '../simulation/ashenWarden'
+import type { ArenaWorld } from '../world'
+import { applyDamage } from './damageSystem'
+import type { CombatEvent } from './types'
+import type { BossEntityState, PlanarDirection, PlayerEntityState } from '../simulation/types'
+
+const DETECT_REACTION_SECONDS = 0.3
+const RETURN_ARRIVAL_DISTANCE = 0.36
+
+export function updateBoss(
+  boss: BossEntityState,
+  player: PlayerEntityState,
+  deltaSeconds: number,
+  world: ArenaWorld,
+  moveDirection: PlanarDirection,
+  emit: (event: CombatEvent) => void,
+): void {
+  const combat = boss.combat
+  const delta = Math.max(0, deltaSeconds)
+  const definition = ASHEN_WARDEN_DEFINITION
+  combat.hitFlashRemaining = Math.max(0, combat.hitFlashRemaining - delta)
+
+  if (boss.components.health.isDead || combat.state === 'dead') {
+    combat.state = 'dead'
+    combat.deathElapsed = Math.min(1, combat.deathElapsed + delta)
+    return
+  }
+
+  combat.attackCooldownRemaining = Math.max(0, combat.attackCooldownRemaining - delta)
+  if (
+    !combat.enraged
+    && boss.components.health.current / boss.components.health.maximum
+      <= definition.enrageHealthFraction
+  ) {
+    combat.enraged = true
+    if (combat.state === 'idle' || combat.state === 'detect' || combat.state === 'chase') {
+      combat.state = 'enraged'
+      combat.timer = 0
+    }
+  }
+
+  if (player.components.health.isDead) {
+    cancelBossAttack(combat)
+    combat.state = combat.enraged ? 'enraged' : 'idle'
+    return
+  }
+
+  const bossPosition = boss.components.transform.position
+  const playerPosition = player.components.transform.position
+  const homeDx = playerPosition.x - boss.home.x
+  const homeDz = playerPosition.z - boss.home.z
+  const bossHomeDx = bossPosition.x - boss.home.x
+  const bossHomeDz = bossPosition.z - boss.home.z
+  const leashSquared = boss.leashRadius * boss.leashRadius
+  if (
+    combat.state !== 'idle'
+    && (homeDx * homeDx + homeDz * homeDz > leashSquared
+      || bossHomeDx * bossHomeDx + bossHomeDz * bossHomeDz > leashSquared)
+  ) {
+    cancelBossAttack(combat)
+    combat.returningHome = true
+    combat.state = combat.enraged ? 'enraged' : 'chase'
+    combat.timer = 0
+  }
+
+  if (combat.returningHome) {
+    const dxHome = boss.home.x - bossPosition.x
+    const dzHome = boss.home.z - bossPosition.z
+    const distanceHome = Math.hypot(dxHome, dzHome)
+    if (distanceHome <= RETURN_ARRIVAL_DISTANCE) {
+      bossPosition.x = boss.home.x
+      bossPosition.z = boss.home.z
+      combat.returningHome = false
+      combat.state = 'idle'
+      combat.timer = 0
+      return
+    }
+
+    moveDirection.x = dxHome / distanceHome
+    moveDirection.z = dzHome / distanceHome
+    boss.components.transform.rotationY = Math.atan2(moveDirection.x, moveDirection.z)
+    world.playerRadius = boss.components.collider.radius
+    movePlayerWithinArena(
+      bossPosition,
+      moveDirection,
+      (combat.enraged ? definition.enragedMovementSpeed : definition.movementSpeed) * delta,
+      world,
+    )
+    return
+  }
+
+  const dx = playerPosition.x - bossPosition.x
+  const dz = playerPosition.z - bossPosition.z
+  const distanceSquared = dx * dx + dz * dz
+  const distance = Math.sqrt(distanceSquared)
+
+  if (combat.state === 'idle') {
+    if (distanceSquared <= definition.detectionRange * definition.detectionRange) {
+      combat.state = 'detect'
+      combat.timer = 0
+    }
+    return
+  }
+
+  if (combat.state === 'detect') {
+    if (distanceSquared > definition.detectionRange * definition.detectionRange) {
+      combat.state = 'idle'
+      combat.timer = 0
+      return
+    }
+    combat.timer += delta
+    if (combat.timer >= DETECT_REACTION_SECONDS) {
+      combat.state = combat.enraged ? 'enraged' : 'chase'
+      combat.timer = 0
+    }
+    return
+  }
+
+  if (combat.state === 'attack') {
+    combat.timer += delta
+    const attack = combat.attackType
+    if (!attack) {
+      combat.state = combat.enraged ? 'enraged' : 'chase'
+      combat.attackPhase = 'none'
+      combat.timer = 0
+      return
+    }
+
+    if (combat.attackPhase === 'windup' && combat.timer >= definition[attack].windup) {
+      if (!combat.strikeResolved) {
+        combat.strikeResolved = true
+        if (canBossHitPlayer(boss, player, attack)) {
+          const amount = applyDamage(boss, player, definition[attack].damage)
+          if (amount > 0) {
+            emit({
+              type: 'playerDamaged',
+              attackerId: boss.id,
+              targetId: player.id,
+              amount,
+              audioCue: 'player-hit',
+            })
+            if (player.components.health.isDead) {
+              emit({
+                type: 'entityDefeated',
+                attackerId: boss.id,
+                targetId: player.id,
+                audioCue: 'player-death',
+              })
+            }
+          }
+        }
+      }
+
+      combat.attackPhase = 'recovery'
+      combat.state = 'recovery'
+      combat.timer = 0
+      combat.attackCooldownRemaining = definition[attack].cooldown
+        * (combat.enraged ? 0.68 : 1)
+      return
+    }
+    return
+  }
+
+  if (combat.state === 'recovery') {
+    combat.timer += delta
+    const recovery = combat.attackType
+      ? definition[combat.attackType].recovery
+      : 0
+    if (combat.timer >= recovery) {
+      combat.state = combat.enraged ? 'enraged' : 'chase'
+      combat.attackPhase = 'none'
+      combat.attackType = null
+      combat.timer = 0
+    }
+    return
+  }
+
+  const attackDefinition = definition[combat.nextAttack]
+  const attackDistance = attackDefinition.range + player.components.collider.radius
+  if (distance <= attackDistance && combat.attackCooldownRemaining === 0) {
+    startBossAttack(boss, player, distance, emit)
+    return
+  }
+
+  if (distance > attackDistance) {
+    moveDirection.x = distance > 1e-6 ? dx / distance : 0
+    moveDirection.z = distance > 1e-6 ? dz / distance : 0
+    boss.components.transform.rotationY = Math.atan2(moveDirection.x, moveDirection.z)
+    world.playerRadius = boss.components.collider.radius
+    movePlayerWithinArena(
+      bossPosition,
+      moveDirection,
+      (combat.enraged ? definition.enragedMovementSpeed : definition.movementSpeed) * delta,
+      world,
+    )
+  }
+}
+
+function startBossAttack(
+  boss: BossEntityState,
+  player: PlayerEntityState,
+  distance: number,
+  emit: (event: CombatEvent) => void,
+): void {
+  const combat = boss.combat
+  const attackType = combat.nextAttack
+  combat.state = 'attack'
+  combat.attackType = attackType
+  combat.attackPhase = 'windup'
+  combat.timer = 0
+  combat.strikeResolved = false
+  combat.attackDirection.x = distance > 1e-6
+    ? (player.components.transform.position.x - boss.components.transform.position.x) / distance
+    : 0
+  combat.attackDirection.z = distance > 1e-6
+    ? (player.components.transform.position.z - boss.components.transform.position.z) / distance
+    : 1
+  boss.components.transform.rotationY = Math.atan2(
+    combat.attackDirection.x,
+    combat.attackDirection.z,
+  )
+  combat.nextAttack = attackType === 'heavyStrike' ? 'groundSlam' : 'heavyStrike'
+  emit({
+    type: 'bossTelegraph',
+    bossId: boss.id,
+    attackType,
+    audioCue: 'boss-telegraph',
+  })
+}
+
+function canBossHitPlayer(
+  boss: BossEntityState,
+  player: PlayerEntityState,
+  attackType: 'heavyStrike' | 'groundSlam',
+): boolean {
+  if (player.components.health.isDead) return false
+  const dx = player.components.transform.position.x - boss.components.transform.position.x
+  const dz = player.components.transform.position.z - boss.components.transform.position.z
+  const distanceSquared = dx * dx + dz * dz
+  const attack = ASHEN_WARDEN_DEFINITION[attackType]
+  const range = attack.range + player.components.collider.radius
+  if (distanceSquared > range * range) return false
+  if (attackType === 'groundSlam') return true
+
+  const distance = Math.sqrt(distanceSquared)
+  return distance <= 1e-6
+    || (dx * boss.combat.attackDirection.x + dz * boss.combat.attackDirection.z) / distance
+      >= ASHEN_WARDEN_DEFINITION.heavyStrike.facingDot
+}
+
+function cancelBossAttack(boss: BossEntityState['combat']): void {
+  boss.attackType = null
+  boss.attackPhase = 'none'
+  boss.strikeResolved = true
+  boss.timer = 0
+}

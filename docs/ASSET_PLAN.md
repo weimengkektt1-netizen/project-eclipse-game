@@ -32,6 +32,11 @@ These are controlled desktop-browser results, not Android benchmarks. Test envir
 
 The previous 24.9 / 22.5 FPS readings were not reproducible under controlled conditions. The Android minimum target remains 30 FPS on agreed supported hardware; actual Android performance is **not yet verified**.
 
+### Stage 5 desktop observations (not Android benchmarks)
+
+- The visible VS Code Chromium preview at 1280x720, DPR 1, and 1088x612 render resolution reported 39 draw calls / 8,082 triangles at the dungeon entrance and 45 / 8,094 with a Boss telegraph active. Its live telemetry showed approximately 48-49 FPS at the entrance; this was not a controlled 10-second benchmark.
+- A separate 10.027-second automation frame sample reported 20.64 FPS while the page was hidden. Discard it as background-throttled. Encounter-active frame pacing and sustained resource/memory behavior remain unverified. These observations do not verify Android performance.
+
 ## 3. Environment
 
 ### Procedural placeholders - first playable slice
@@ -77,8 +82,9 @@ Plan animation by gameplay needs and add only when a class enters implementation
 
 ### Procedural placeholders - first playable slice
 
-- One basic enemy with an immediately distinguishable silhouette, simple weapon, approach/attack/recovery poses, hit flash, and defeat effect. The current Stage 4 Ashen Reaver uses reused primitive geometry, an instanced low-poly silhouette, a simple HP bar, a directional orange attack telegraph arc, and a short collapse at defeat.
-- One boss with a larger but still low-cost silhouette and clearly differentiated attack preparation poses for only 2-3 attacks.
+- One basic enemy with an immediately distinguishable silhouette, simple weapon, approach/attack/recovery poses, hit flash, and defeat effect. The Stage 5 Ashen Reaver uses reused primitive geometry, an instanced low-poly silhouette, a simple HP bar, a directional orange attack telegraph arc, and a short collapse at defeat.
+- One Elite Ashen Reaver using the same AI and combat system with larger geometry, a crest, warm material/emissive accents, and higher HP/damage.
+- One original Ashen Warden with a low-cost enlarged silhouette, hammer, visible HP bar, Heavy Strike sector warning, Ground Slam radial warning, and a distinct Enraged glow. The attack cues are procedural and simulation-driven; they are not final animation.
 - Use a small number of shared materials and geometry components to keep iteration fast.
 
 ### Future production assets
@@ -102,7 +108,7 @@ Enemy visual state (telegraph, hit, stagger, defeat) must reflect the AI/combat 
 
 Use lightweight geometry, particles, and restrained material effects. Keep warning shapes visually distinct from harmless decoration and avoid large opaque flashes that conceal the player or boss. Limit particle count, transparent overdraw, and full-screen effects for mobile GPUs. Start without a post-processing stack; evaluate bloom, fog, and other effects only after the baseline scene is visible and performant on Android.
 
-Stage 4 currently provides procedural weapon-swing poses, a short Dodge body/position cue, a facing-locked directional enemy telegraph arc, hit flashes, defeat collapse, and pooled world-space seven-segment damage digits. There is no particle trail, hit-stop, or full-screen effect yet; do not describe the Dodge cue as a finished VFX.
+Stages 4-5 currently provide procedural weapon-swing poses, a short Dodge body/position cue, facing-locked enemy attack arcs, hit flashes, defeat collapse, and pooled world-space seven-segment damage digits. The Ashen Warden uses separate Heavy Strike and Ground Slam warning shapes plus an Enraged emissive change; the Elite shares the Reaver presentation with a larger frame, crest, and warm accents. There is no particle trail, hit-stop, full-screen effect, or audible cue playback yet; do not describe the Dodge cue as a finished VFX.
 
 Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 1280x720 and representative landscape aspect ratios. A screenshot is evidence for composition, but actual gameplay and physical Android testing are required to verify timing, readability, and performance.
 
@@ -131,7 +137,7 @@ Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 128
 - Refined borders, typography, menus, and subtle transitions.
 - Item rarity can use restrained frame/material variation, while name/stats/rarity must remain readable without relying on color alone.
 - UI art must remain legible on small Android landscape screens and desktop, adapt to aspect ratio and safe areas, and must not make health/cooldown state dependent on color alone.
-- Use simple, low-cost control visuals with distinct shapes and states for attack, Dodge, and skill inputs. Stage 4 adds Dodge cooldown shading; skill cooldowns have no gameplay source yet. Test simultaneous joystick and button touches on a physical Android device; desktop pointer emulation is not sufficient.
+- Use simple, low-cost control visuals with distinct shapes and states for attack, Dodge, and skill inputs. Stage 4 adds Dodge cooldown shading and Stage 5 adds dungeon room/objective progress, enemy-clear count, Boss HP, Enraged status, and completion text. Skill cooldowns have no gameplay source yet. Test simultaneous joystick and button touches on a physical Android device; desktop pointer emulation is not sufficient.
 - Do not use generated images as health bars, progress meters, or other controls whose state needs precise updates.
 
 ## 8. Audio
@@ -151,9 +157,9 @@ Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 128
 - Store audio locally for offline play and keep music, effects, and master controls separate.
 - Record source and license for every sound and music file. Do not use extracted or imitation recordings from commercial games.
 
-### Stage 4 placeholder status
+### Stage 4-5 placeholder status
 
-- Combat events carry typed attack, hit, enemy-warning, defeat, player-hit, and Dodge audio cues for a future local audio adapter.
+- Combat events carry typed attack, hit, enemy-warning, Boss-warning, enemy/Boss/player-defeat, player-hit, and Dodge audio cues for a future local audio adapter.
 - No audio files, synthesized playback, music, or downloaded assets were added. The cue interface is not audible feedback and should not be presented as implemented sound.
 
 ## 9. Asset delivery and review

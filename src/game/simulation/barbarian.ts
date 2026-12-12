@@ -4,6 +4,7 @@ export const BARBARIAN_CLASS_DATA = {
   id: 'barbarian',
   movementSpeed: 3.2,
   sprintMultiplier: 1.45,
+  colliderRadius: 0.38,
   health: {
     maximum: 100,
   },
@@ -21,7 +22,7 @@ export function createBarbarianEntity(id: EntityId): PlayerEntityState {
     classId: BARBARIAN_CLASS_DATA.id,
     components: {
       transform: {
-        position: { x: 0, y: 0.06, z: 3 },
+        position: { x: 0, y: 0.06, z: 9.2 },
         rotationY: 0,
       },
       health: {
@@ -35,7 +36,7 @@ export function createBarbarianEntity(id: EntityId): PlayerEntityState {
         maximum: BARBARIAN_CLASS_DATA.resource.maximum,
       },
       collider: {
-        radius: 0.38,
+        radius: BARBARIAN_CLASS_DATA.colliderRadius,
       },
     },
     combat: {
