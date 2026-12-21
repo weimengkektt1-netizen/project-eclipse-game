@@ -24,9 +24,11 @@ import {
 import type { ArenaObstacle, ArenaWorld } from './world'
 import { BLOOD_MOON_MODIFIER, getDungeonRoute } from './dungeon/dungeonRoutes'
 import type { DungeonId } from './dungeon/types'
+import { createGothicStoneTextures } from './visuals/proceduralTextures'
 
 export interface EnvironmentController {
   setAtmosphere(dungeonId: DungeonId, bloodMoon?: boolean): void
+  update(elapsedSeconds: number): void
 }
 
 const FLOOR_TOP = 0
@@ -75,12 +77,20 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
 
   const random = createRandom(0x1ec11)
   const blockGeometry = new BoxGeometry(1, 1, 1)
+  const stoneTex = createGothicStoneTextures()
 
   const tiles = createTileInstances(world, random)
   addInstances(
     scene,
     blockGeometry,
-    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.97, metalness: 0.015 }),
+    new MeshStandardMaterial({
+      color: 0xffffff,
+      map: stoneTex?.floorMap ?? null,
+      bumpMap: stoneTex?.floorBump ?? null,
+      bumpScale: 0.08,
+      roughness: 0.84,
+      metalness: 0.06,
+    }),
     tiles,
     'broken-stone-floor',
   )
@@ -92,7 +102,14 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
   addInstances(
     scene,
     blockGeometry,
-    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0.04 }),
+    new MeshStandardMaterial({
+      color: 0xffffff,
+      map: stoneTex?.wallMap ?? null,
+      bumpMap: stoneTex?.wallBump ?? null,
+      bumpScale: 0.11,
+      roughness: 0.82,
+      metalness: 0.08,
+    }),
     wallBlocks,
     'ruined-masonry',
   )
@@ -109,7 +126,14 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
   addInstances(
     scene,
     new CylinderGeometry(0.72, 0.95, 1, 7),
-    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.025 }),
+    new MeshStandardMaterial({
+      color: 0xffffff,
+      map: stoneTex?.wallMap ?? null,
+      bumpMap: stoneTex?.wallBump ?? null,
+      bumpScale: 0.09,
+      roughness: 0.84,
+      metalness: 0.07,
+    }),
     pillarInstances,
     'broken-pillars',
   )
@@ -155,6 +179,9 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
       hemiLight.groundColor.setHex(atmosphere.hemiGround)
       moonlight.color.setHex(atmosphere.keyLight)
       shrineGlow.color.setHex(atmosphere.shrineGlow)
+    },
+    update(elapsedSeconds: number) {
+      shrineGlow.intensity = 22 + Math.sin(elapsedSeconds * 5.2) * 3.2 + Math.sin(elapsedSeconds * 11.7) * 1.4
     },
   }
 }

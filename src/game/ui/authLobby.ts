@@ -4,7 +4,7 @@ import { EQUIPMENT_SLOTS } from '../loot/items'
 import { MAX_ACCOUNT_CHARACTERS } from '../cloud/supabaseClient'
 import type { CloudCharacterRecord, LeaderboardEntry, SupabaseCloudClient } from '../cloud/supabaseClient'
 import { isFullscreenActive, subscribeFullscreenChange, toggleFullscreen } from './fullscreen'
-import { getHeroPortrait, getUiIcon } from './icons'
+import { getHeroPortrait, getSanctumBackdropUrl, getUiIcon } from './icons'
 
 export interface AuthLobbyCallbacks {
   onEnterCloudCharacter(character: CloudCharacterRecord): void
@@ -26,7 +26,7 @@ export function mountAuthLobby(
   client: SupabaseCloudClient,
   callbacks: AuthLobbyCallbacks,
 ): AuthLobby {
-  document.title = 'PROJECT ECLIPSE | Account & Heroes'
+  document.title = '暗蚀纪元 · 英雄圣所'
 
   const shell = document.createElement('main')
   shell.className = 'lobby-shell'
@@ -56,28 +56,34 @@ export function mountAuthLobby(
     return `<button type="button" class="lobby-fullscreen-btn" data-lobby-fullscreen data-active="${active}" aria-label="${active ? '退出全屏' : '开启全屏'}">${getUiIcon(active ? 'exitFullscreen' : 'fullscreen', 14)}<span>${active ? '退出全屏' : '全屏'}</span></button>`
   }
 
+  const renderBackdrop = (): string => `
+    <div class="lobby-backdrop" style="background-image:url('${getSanctumBackdropUrl()}')" aria-hidden="true"></div>
+    <div class="lobby-vignette" aria-hidden="true"></div>
+    <div class="lobby-embers" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  `
+
   const renderAuthScreen = (): void => {
     const configured = client.isConfigured()
     shell.innerHTML = `
-      <div class="lobby-backdrop" aria-hidden="true"></div>
+      ${renderBackdrop()}
       ${renderFullscreenBtn()}
-      <section class="auth-card" aria-label="Account sign in and registration">
+      <section class="auth-card diablo-ornate" aria-label="账号登录与注册">
         <div class="lobby-brand">
           <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
           <div>
-            <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
-            <div class="brand-subtitle">A DARK FANTASY ACTION RPG · CLOUD ACCOUNT</div>
+            <div class="brand-title">暗蚀纪元 <strong>ECLIPSE</strong></div>
+            <div class="brand-subtitle">暗黑奇幻动作角色扮演 · 永恒圣所</div>
           </div>
         </div>
 
         <div class="auth-tabs" role="tablist">
-          <button type="button" class="auth-tab ${authMode === 'login' ? 'is-active' : ''}" data-auth-tab="login" role="tab" aria-selected="${authMode === 'login'}">登录 · SIGN IN</button>
-          <button type="button" class="auth-tab ${authMode === 'register' ? 'is-active' : ''}" data-auth-tab="register" role="tab" aria-selected="${authMode === 'register'}">注册 · REGISTER</button>
+          <button type="button" class="auth-tab ${authMode === 'login' ? 'is-active' : ''}" data-auth-tab="login" role="tab" aria-selected="${authMode === 'login'}">账号登录</button>
+          <button type="button" class="auth-tab ${authMode === 'register' ? 'is-active' : ''}" data-auth-tab="register" role="tab" aria-selected="${authMode === 'register'}">注册账号</button>
         </div>
 
         ${!configured ? `
           <div class="lobby-alert lobby-alert-info">
-            云端服务已指向 <code>${escapeHtml(client.url)}</code>，待配置 <code>VITE_SUPABASE_ANON_KEY</code> 后即可启用在线注册与云端角色；当前可直接点击下方进入离线模式。
+            云端服务已指向 <code>${escapeHtml(client.url)}</code>，待配置 <code>VITE_SUPABASE_ANON_KEY</code> 后即可启用在线注册与云端角色；当前可直接点击下方进入离线试玩。
           </div>
         ` : ''}
 
@@ -85,22 +91,22 @@ export function mountAuthLobby(
 
         <form class="auth-form" data-auth-form>
           <label class="lobby-field">
-            <span>邮箱 · EMAIL</span>
+            <span>电子邮箱</span>
             <input type="email" name="email" autocomplete="email" required placeholder="hero@eclipse.dark" value="${escapeAttr(savedEmail)}" ${busy ? 'disabled' : ''} />
           </label>
           <label class="lobby-field">
-            <span>密码 · PASSWORD (至少 6 位)</span>
+            <span>账户密码（至少 6 位）</span>
             <input type="password" name="password" autocomplete="${authMode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required placeholder="••••••••" ${busy ? 'disabled' : ''} />
           </label>
-          <button class="run-result-button auth-submit" type="submit" ${busy || !configured ? 'disabled' : ''}>
-            ${busy ? '连接中…' : authMode === 'login' ? '登录进入角色大厅 · SIGN IN' : '注册新账号 · CREATE ACCOUNT'}
+          <button class="diablo-gold-btn auth-submit" type="submit" ${busy || !configured ? 'disabled' : ''}>
+            ${busy ? '正在进入圣所…' : authMode === 'login' ? '踏入英雄殿堂' : '缔结灵魂契约'}
           </button>
         </form>
 
-        <div class="auth-divider"><span>OR</span></div>
+        <div class="auth-divider"><span>或</span></div>
 
         <button class="inventory-button inventory-button-quiet auth-offline" type="button" data-offline-play ${busy ? 'disabled' : ''}>
-          离线本地模式（IndexedDB 游客试玩）
+          快速开始 · 离线试玩模式
         </button>
       </section>
     `
@@ -109,28 +115,28 @@ export function mountAuthLobby(
   const renderCharacterLobby = (email: string): void => {
     const canCreateMore = characters.length < MAX_ACCOUNT_CHARACTERS
     shell.innerHTML = `
-      <div class="lobby-backdrop" aria-hidden="true"></div>
-      <section class="character-lobby" aria-label="Character selection and creation">
+      ${renderBackdrop()}
+      <section class="character-lobby diablo-ornate" aria-label="英雄选择与创建">
         <header class="lobby-header">
           <div class="lobby-brand">
             <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
             <div>
-              <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
-              <div class="brand-subtitle">ACCOUNT · ${escapeHtml(email)}</div>
+              <div class="brand-title">暗蚀纪元 <strong>英雄殿堂</strong></div>
+              <div class="brand-subtitle">云端账号 · ${escapeHtml(email)}</div>
             </div>
           </div>
           <div class="lobby-header-actions">
             ${lobbyView !== 'list' ? `
               <button class="inventory-button inventory-button-quiet" type="button" data-back-list ${busy ? 'disabled' : ''}>
-                ← 我的角色 (${characters.length})
+                ← 我的英雄 (${characters.length})
               </button>
             ` : `
-              <button class="inventory-button" type="button" data-open-create ${!canCreateMore || busy ? 'disabled' : ''}>
-                + 创建新角色 (${characters.length}/${MAX_ACCOUNT_CHARACTERS})
+              <button class="diablo-gold-btn lobby-create-btn" type="button" data-open-create ${!canCreateMore || busy ? 'disabled' : ''}>
+                + 创建新英雄 (${characters.length}/${MAX_ACCOUNT_CHARACTERS})
               </button>
             `}
             <button class="inventory-button inventory-button-quiet ${lobbyView === 'leaderboard' ? 'is-tab-active' : ''}" type="button" data-open-leaderboard ${busy ? 'disabled' : ''}>
-              排行榜 · HALL OF FAME
+              荣耀排行榜
             </button>
             <button class="inventory-button inventory-button-quiet" type="button" data-sign-out ${busy ? 'disabled' : ''}>
               退出登录
@@ -167,30 +173,29 @@ export function mountAuthLobby(
     return `
       <div class="character-grid">
         ${characters.map((char) => {
-          const def = CLASS_DEFINITIONS[char.classId]
           const equippedCount = EQUIPMENT_SLOTS.filter((slot) => char.profile.inventory.equipment[slot] !== null).length
           const isDeleteArmed = pendingDeleteId === char.id
           return `
             <article class="character-card" data-class-id="${char.classId}">
               <div class="class-card-hero-head">
-                <div class="class-card-portrait">${getHeroPortrait(char.classId, 52)}</div>
+                <div class="class-card-portrait">${getHeroPortrait(char.classId, 58)}</div>
                 <div class="class-card-head-meta">
                   <div class="class-card-top">
-                    <span class="class-card-role">${CLASS_CN[char.classId]} · ${def.name.toUpperCase()}</span>
-                    <span class="class-card-level">LVL ${char.level}</span>
+                    <span class="class-card-role">${CLASS_CN[char.classId]}</span>
+                    <span class="class-card-level">Lv.${char.level}</span>
                   </div>
                   <h3>${escapeHtml(char.name)}</h3>
                 </div>
               </div>
               <dl class="class-card-metrics">
-                <div><dt>EXPERIENCE</dt><dd>${char.xp} XP</dd></div>
-                <div><dt>GOLD</dt><dd>${char.profile.gold} G</dd></div>
-                <div><dt>CLEARS</dt><dd>${char.profile.dungeon.clears}</dd></div>
-                <div><dt>EQUIPPED</dt><dd>${equippedCount} / 3</dd></div>
+                <div><dt>经验</dt><dd>${char.xp}</dd></div>
+                <div><dt>金币</dt><dd>${char.profile.gold}</dd></div>
+                <div><dt>通关</dt><dd>${char.profile.dungeon.clears} 次</dd></div>
+                <div><dt>装备</dt><dd>${equippedCount} / 3</dd></div>
               </dl>
               <div class="character-card-actions">
-                <button class="inventory-button" type="button" data-enter-char="${escapeAttr(char.id)}" ${busy ? 'disabled' : ''}>
-                  进入地牢 · PLAY
+                <button class="diablo-gold-btn" type="button" data-enter-char="${escapeAttr(char.id)}" ${busy ? 'disabled' : ''}>
+                  踏入地牢
                 </button>
                 <button class="inventory-button inventory-button-quiet" type="button" data-delete-char="${escapeAttr(char.id)}" ${busy ? 'disabled' : ''}>
                   ${isDeleteArmed ? '确认删除' : '删除'}

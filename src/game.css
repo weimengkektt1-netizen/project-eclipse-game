@@ -4004,3 +4004,515 @@ kbd {
     align-items: stretch;
   }
 }
+
+/* ============================================================================
+   COMMERCIAL DARK-FANTASY AAA VISUAL & UI OVERHAUL (DIABLO IMMORTAL GRADE)
+   ============================================================================ */
+:root {
+  --font-display: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  --font-ui: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  --gold-bright: #ffe299;
+  --gold-mid: #d8a24a;
+  --gold-deep: #7a4b16;
+  --obsidian-top: rgba(18, 16, 22, 0.96);
+  --obsidian-bot: rgba(9, 10, 15, 0.98);
+}
+
+body {
+  font-family: var(--font-ui);
+}
+
+.brand-title,
+.inventory-header h2,
+.class-card h3,
+.character-card h3,
+.gem-reveal-heading,
+.gem-reveal-name,
+.run-result-card h2 {
+  font-family: var(--font-display);
+}
+
+/* Full-bleed painted Sanctum key art backdrop + subtle Ken Burns & rising embers */
+.lobby-backdrop {
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+  animation: sanctum-breathe 26s ease-in-out infinite alternate;
+  filter: saturate(1.08) contrast(1.06);
+}
+
+@keyframes sanctum-breathe {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+
+.lobby-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(16, 10, 8, 0.24) 0%, rgba(7, 8, 13, 0.78) 72%, rgba(4, 5, 8, 0.94) 100%),
+    linear-gradient(180deg, rgba(6, 7, 11, 0.45) 0%, rgba(6, 7, 11, 0.15) 45%, rgba(6, 7, 11, 0.75) 100%);
+}
+
+.lobby-embers {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.lobby-embers span {
+  position: absolute;
+  bottom: -14px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3c4 0%, #ff9b3d 55%, transparent 100%);
+  box-shadow: 0 0 10px 2px rgba(255, 146, 48, 0.75);
+  animation: ember-rise 9s linear infinite;
+  opacity: 0;
+}
+
+.lobby-embers span:nth-child(1) { left: 12%; animation-duration: 8.5s; animation-delay: 0s; }
+.lobby-embers span:nth-child(2) { left: 26%; animation-duration: 11s; animation-delay: 2.1s; width: 3px; height: 3px; }
+.lobby-embers span:nth-child(3) { left: 48%; animation-duration: 9.5s; animation-delay: 1.2s; }
+.lobby-embers span:nth-child(4) { left: 68%; animation-duration: 10.5s; animation-delay: 3.4s; width: 5px; height: 5px; }
+.lobby-embers span:nth-child(5) { left: 82%; animation-duration: 7.8s; animation-delay: 0.7s; }
+.lobby-embers span:nth-child(6) { left: 91%; animation-duration: 12s; animation-delay: 4.5s; width: 3px; height: 3px; }
+
+@keyframes ember-rise {
+  0% { transform: translateY(0) translateX(0) scale(0.7); opacity: 0; }
+  15% { opacity: 0.9; }
+  80% { opacity: 0.65; }
+  100% { transform: translateY(-96vh) translateX(36px) scale(0.2); opacity: 0; }
+}
+
+/* Ornate antique-gold & obsidian luxury container */
+.diablo-ornate {
+  position: relative;
+  border: 1px solid rgba(222, 174, 96, 0.52) !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(180, 108, 36, 0.16) 0%, transparent 52%),
+    linear-gradient(180deg, var(--obsidian-top) 0%, var(--obsidian-bot) 100%) !important;
+  box-shadow:
+    0 26px 70px rgba(0, 0, 0, 0.82),
+    0 0 0 1px rgba(20, 14, 10, 0.95),
+    inset 0 0 0 2px rgba(216, 162, 74, 0.14),
+    inset 0 1px 0 rgba(255, 224, 153, 0.42) !important;
+}
+
+.diablo-ornate::before,
+.diablo-ornate::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(246, 206, 126, 0.72);
+  background: rgba(24, 18, 12, 0.95);
+  transform: rotate(45deg);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.diablo-ornate::before {
+  top: -5px;
+  left: -5px;
+}
+
+.diablo-ornate::after {
+  bottom: -5px;
+  right: -5px;
+}
+
+.auth-card.diablo-ornate,
+.character-lobby.diablo-ornate {
+  backdrop-filter: blur(10px);
+}
+
+/* Forged metallic gold CTA button */
+.diablo-gold-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border: 1px solid #f6d486;
+  background: linear-gradient(180deg, #d89b3c 0%, #9c5819 52%, #6e340e 100%);
+  color: #fff5dc;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 196, 0.65),
+    inset 0 -2px 4px rgba(42, 16, 4, 0.65),
+    0 4px 16px rgba(186, 98, 22, 0.36);
+  cursor: pointer;
+  transition: transform 110ms ease, filter 120ms ease, box-shadow 120ms ease;
+}
+
+.diablo-gold-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 244, 204, 0.32) 50%, transparent 80%);
+  transform: translateX(-110%);
+  transition: transform 420ms ease;
+  pointer-events: none;
+}
+
+.diablo-gold-btn:hover:not(:disabled)::after {
+  transform: translateX(110%);
+}
+
+.diablo-gold-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 210, 0.8),
+    0 6px 22px rgba(232, 134, 34, 0.55);
+}
+
+.diablo-gold-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.diablo-gold-btn:disabled {
+  opacity: 0.42;
+  filter: grayscale(0.45);
+  cursor: not-allowed;
+}
+
+.talent-learn-btn {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+/* Painted Hero Portraits & Legendary Gems */
+.hero-portrait-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(238, 194, 114, 0.72);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 232, 174, 0.35);
+}
+
+.combat-portrait-wrap {
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #f3cd7a, #7d4c18, #e6b65e);
+  box-shadow: 0 0 14px rgba(226, 152, 54, 0.35);
+}
+
+.inventory-class-crest {
+  width: 46px !important;
+  height: 46px !important;
+  padding: 2px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #f3cd7a, #7d4c18, #e6b65e) !important;
+  overflow: hidden;
+}
+
+.class-card-portrait {
+  width: 58px;
+  height: 58px;
+  padding: 2px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #f3cd7a, #7d4c18, #e6b65e);
+  flex-shrink: 0;
+}
+
+.painted-gem-art {
+  display: block;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid rgba(246, 204, 116, 0.78);
+  box-shadow: 0 0 14px rgba(240, 174, 72, 0.36), inset 0 0 6px rgba(255, 255, 255, 0.2);
+}
+
+/* Combat HUD elevated dark-gold framing */
+.combat-hud,
+.dungeon-hud {
+  border-color: rgba(216, 170, 96, 0.42) !important;
+  background: linear-gradient(180deg, rgba(16, 16, 22, 0.92), rgba(9, 10, 15, 0.94)) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 224, 156, 0.22);
+}
+
+.desktop-skill-tile {
+  border-color: rgba(216, 172, 98, 0.38);
+  background: linear-gradient(180deg, rgba(22, 20, 28, 0.92), rgba(10, 11, 16, 0.96));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 224, 160, 0.16);
+}
+
+/* Hero Sheet 3D Turntable Showcase */
+.inventory-panel {
+  width: min(960px, 100%) !important;
+  max-height: min(610px, calc(100vh - 28px)) !important;
+}
+
+.inventory-body {
+  grid-template-columns: 248px minmax(230px, 1fr) 256px !important;
+}
+
+.hero-showcase-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 6px 6px 8px;
+  border: 1px solid rgba(226, 178, 98, 0.42);
+  background:
+    radial-gradient(circle at 50% 42%, rgba(196, 112, 34, 0.24) 0%, rgba(14, 14, 22, 0.95) 72%);
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.65);
+}
+
+.hero-showcase-stage {
+  position: relative;
+  width: 220px;
+  height: 196px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.hero-showcase-stage:active {
+  cursor: grabbing;
+}
+
+.hero-showcase-canvas {
+  width: 196px !important;
+  height: 196px !important;
+  display: block;
+}
+
+.hud-action-row button {
+  white-space: nowrap;
+  gap: 4px;
+  padding-inline: 6px;
+}
+
+.hero-showcase-hint {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  color: rgba(232, 212, 174, 0.56);
+  font-size: 9px;
+  pointer-events: none;
+}
+
+.hero-resonance-badge {
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 1px solid rgba(206, 176, 126, 0.26);
+  background: rgba(16, 14, 20, 0.85);
+  color: rgba(220, 204, 178, 0.72);
+  font-size: 10px;
+  text-align: center;
+  letter-spacing: 0.06em;
+}
+
+.hero-resonance-badge.is-awakened {
+  border-color: rgba(255, 204, 86, 0.72);
+  background: linear-gradient(90deg, rgba(120, 66, 16, 0.55), rgba(186, 116, 26, 0.45), rgba(120, 66, 16, 0.55));
+  color: #ffe396;
+  text-shadow: 0 0 8px rgba(255, 186, 56, 0.7);
+}
+
+/* Dramatic Diablo Immortal Legendary Gem Reveal Ceremony Overlay */
+.gem-reveal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 45%, rgba(44, 26, 10, 0.88) 0%, rgba(5, 6, 10, 0.94) 70%);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.gem-reveal-overlay[hidden] {
+  display: none !important;
+}
+
+.gem-reveal-overlay.is-open {
+  opacity: 1;
+}
+
+.gem-reveal-rays {
+  position: absolute;
+  width: 680px;
+  height: 680px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 208, 102, 0.16) 0deg 10deg,
+    transparent 10deg 24deg
+  );
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 12%, transparent 66%);
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 12%, transparent 66%);
+  animation: reveal-rays-spin 22s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes reveal-rays-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.gem-reveal-card {
+  position: relative;
+  z-index: 2;
+  width: min(360px, 100%);
+  padding: 26px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  border: 1px solid var(--gem-accent, #f0b84c);
+  background:
+    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--gem-accent, #f0b84c) 24%, transparent), transparent 62%),
+    linear-gradient(180deg, rgba(22, 18, 24, 0.98), rgba(9, 10, 14, 0.99));
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.88),
+    0 0 42px color-mix(in srgb, var(--gem-accent, #f0b84c) 38%, transparent),
+    inset 0 0 0 2px rgba(255, 224, 153, 0.16);
+  transform: scale(0.86) translateY(16px);
+  transition: transform 320ms cubic-bezier(0.2, 0.9, 0.25, 1.08);
+}
+
+.gem-reveal-overlay.is-open .gem-reveal-card {
+  transform: scale(1) translateY(0);
+}
+
+.gem-reveal-eyebrow {
+  color: rgba(240, 210, 152, 0.78);
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  margin-bottom: 4px;
+}
+
+.gem-reveal-heading {
+  margin: 0 0 16px;
+  font-size: 22px;
+  letter-spacing: 0.18em;
+  color: #ffe39b;
+  text-shadow: 0 0 18px rgba(255, 188, 66, 0.65);
+}
+
+.gem-reveal-art-frame {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  padding: 4px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--gem-bright, #ffe7a8), #704212, var(--gem-accent, #f0b84c));
+  box-shadow:
+    0 0 36px color-mix(in srgb, var(--gem-accent, #f0b84c) 68%, transparent),
+    0 12px 28px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.gem-reveal-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 11px;
+  display: block;
+}
+
+.gem-reveal-sheen {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(120deg, transparent 36%, rgba(255, 255, 255, 0.45) 50%, transparent 64%);
+  animation: gem-sheen 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes gem-sheen {
+  0%, 100% { transform: translateX(-65%); }
+  50% { transform: translateX(65%); }
+}
+
+.gem-reveal-stars {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+
+.reveal-star {
+  color: rgba(255, 255, 255, 0.18);
+}
+
+.reveal-star.is-lit {
+  color: #ffd866;
+  text-shadow: 0 0 10px rgba(255, 198, 66, 0.9);
+}
+
+.gem-reveal-name {
+  font-size: 20px;
+  color: var(--gem-bright, #fff0c4);
+  letter-spacing: 0.1em;
+}
+
+.gem-reveal-rank {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--gem-accent, #f0b84c);
+  letter-spacing: 0.12em;
+}
+
+.gem-reveal-stat {
+  margin: 12px 0 4px;
+  padding: 5px 12px;
+  border: 1px solid rgba(246, 206, 126, 0.35);
+  background: rgba(34, 24, 14, 0.72);
+  color: #ffe299;
+  font-size: 12px;
+}
+
+.gem-reveal-desc {
+  margin: 4px 0 18px;
+  color: rgba(226, 218, 206, 0.8);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.gem-reveal-confirm {
+  width: 100%;
+  padding: 11px 18px;
+  font-size: 14px;
+}
+
+@media (max-width: 820px) {
+  .inventory-body {
+    grid-template-columns: 1fr !important;
+  }
+
+  .hero-showcase-stage {
+    height: 152px;
+  }
+
+  .hero-showcase-canvas {
+    width: 152px !important;
+    height: 152px !important;
+  }
+}

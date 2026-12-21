@@ -36,8 +36,8 @@ export const LEGENDARY_GEMS: Readonly<Record<LegendaryGemId, LegendaryGemDefinit
     zhName: '染血翡翠',
     colorHex: '#3fd488',
     accentHex: '#a3ffce',
-    summaryPerRank: '+6% DMG · +5% Move Speed',
-    effectSummary: 'Boosts all damage and swiftness in battle.',
+    summaryPerRank: '伤害 +6% · 移速 +5%',
+    effectSummary: '全面提升所有伤害与战场机动速度。',
     damagePercentPerRank: 6,
     moveSpeedPercentPerRank: 5,
   },
@@ -47,8 +47,8 @@ export const LEGENDARY_GEMS: Readonly<Record<LegendaryGemId, LegendaryGemDefinit
     zhName: '闪电核心',
     colorHex: '#5cb8ff',
     accentHex: '#d4f1ff',
-    summaryPerRank: '+5% Crit Chance',
-    effectSummary: 'Every 4th hit unleashes Chain Lightning (26 × Rank AoE DMG).',
+    summaryPerRank: '暴击率 +5%',
+    effectSummary: '每第 4 次命中释放连锁闪电，造成 26 × 阶数 范围雷击伤害。',
     critChancePerRank: 5,
   },
   seepingFang: {
@@ -57,8 +57,8 @@ export const LEGENDARY_GEMS: Readonly<Record<LegendaryGemId, LegendaryGemDefinit
     zhName: '蚀骨毒牙',
     colorHex: '#a6e048',
     accentHex: '#e3ff9c',
-    summaryPerRank: '+5 ATK · +4% DMG',
-    effectSummary: 'Infuses every strike with corrosive venom bonus damage.',
+    summaryPerRank: '攻击 +5 · 伤害 +4%',
+    effectSummary: '为每次攻击附着腐蚀剧毒，额外造成 8% × 阶数 伤害。',
     attackPowerPerRank: 5,
     damagePercentPerRank: 4,
   },
@@ -68,8 +68,8 @@ export const LEGENDARY_GEMS: Readonly<Record<LegendaryGemId, LegendaryGemDefinit
     zhName: '凤凰灰烬',
     colorHex: '#ff8a3d',
     accentHex: '#ffd699',
-    summaryPerRank: '+24 Max Vitality · +5 Life on Kill',
-    effectSummary: 'Fortifies vitality and restores health on every takedown.',
+    summaryPerRank: '最大生命 +24 · 击杀回血 +5',
+    effectSummary: '强化生命上限，并在每次击杀敌人时汲取生命恢复。',
     maxHealthPerRank: 24,
     lifeOnKillPerRank: 5,
   },
@@ -185,6 +185,16 @@ export interface GemStatBonuses {
   moveSpeedPercent: number
   lightningCoreRank: number
   seepingFangRank: number
+}
+
+export function getTotalGemRank(loadout?: Readonly<GemLoadoutState>): number {
+  if (!loadout) return 0
+  let sum = 0
+  for (const slot of ['weapon', 'armor', 'amulet'] as const) {
+    const gem = loadout.socketed[slot]
+    if (gem) sum += Math.max(1, Math.min(MAX_GEM_RANK, Math.floor(gem.rank)))
+  }
+  return sum
 }
 
 export function computeGemBonuses(loadout?: Readonly<GemLoadoutState>): GemStatBonuses {

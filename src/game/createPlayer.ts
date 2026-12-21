@@ -1,9 +1,11 @@
 import {
+  AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
   ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
+  DoubleSide,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -29,6 +31,11 @@ export interface PlayerRig {
   weaponHalo?: Mesh
   ultimateAura?: Mesh
   heroLight?: PointLight
+  resonanceWings?: Group
+  leftWing?: Group
+  rightWing?: Group
+  wingMaterial?: MeshBasicMaterial
+  resonanceRank?: number
   weaponGlowMaterial: MeshStandardMaterial
   defaultWeaponColor: number
   defaultWeaponEmissive: number
@@ -59,6 +66,40 @@ export function applyWeaponVisualTier(proxy: PlayerProxy, equippedWeapon: Readon
   mat.emissiveIntensity = tier.intensity + forgeBonus
 }
 
+export function applyGemResonanceVisual(proxy: PlayerProxy, totalGemRank: number): void {
+  const rank = Math.max(0, Math.floor(totalGemRank))
+  proxy.rig.resonanceRank = rank
+  const wings = proxy.rig.resonanceWings
+  const wingMat = proxy.rig.wingMaterial
+  if (!wings || !wingMat) return
+
+  if (rank <= 0) {
+    wings.visible = false
+    wings.scale.setScalar(1)
+    wingMat.color.setHex(0xffc95e)
+    wingMat.opacity = 0.72
+    return
+  }
+
+  wings.visible = true
+  if (rank >= 9) {
+    // Tier 3 Mythic Seraphic Crimson-Gold Wings
+    wings.scale.setScalar(1.36)
+    wingMat.color.setHex(0xff7d33)
+    wingMat.opacity = 0.9
+  } else if (rank >= 4) {
+    // Tier 2 Solar-Gold Archangel Wings
+    wings.scale.setScalar(1.16)
+    wingMat.color.setHex(0xffd76a)
+    wingMat.opacity = 0.84
+  } else {
+    // Tier 1 Awakened Amber Spectral Wings
+    wings.scale.setScalar(0.95)
+    wingMat.color.setHex(0xffbd59)
+    wingMat.opacity = 0.76
+  }
+}
+
 export interface PlayerProxy {
   classId: PlayerClassId
   root: Group
@@ -77,9 +118,13 @@ export interface PlayerAnimFrame {
 }
 
 export function createPlayer(classId: PlayerClassId = 'barbarian'): PlayerProxy {
-  if (classId === 'wizard') return createWizardProxy()
-  if (classId === 'demonHunter') return createDemonHunterProxy()
-  return createBarbarianProxy()
+  const proxy = classId === 'wizard'
+    ? createWizardProxy()
+    : classId === 'demonHunter'
+      ? createDemonHunterProxy()
+      : createBarbarianProxy()
+  attachResonanceWings(proxy)
+  return proxy
 }
 
 export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): void {
@@ -125,7 +170,24 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
     }
   }
   if (rig.heroLight) {
-    rig.heroLight.intensity = ultActive ? 9.5 + Math.sin(elapsedTime * 9) * 2.0 : 4.8
+    const resBoost = (rig.resonanceRank ?? 0) >= 4 ? 1.8 : (rig.resonanceRank ?? 0) >= 1 ? 0.8 : 0
+    rig.heroLight.intensity = ultActive ? 9.5 + Math.sin(elapsedTime * 9) * 2.0 : 5.2 + resBoost
+  }
+  if (rig.resonanceWings && rig.leftWing && rig.rightWing) {
+    const hasWings = ultActive || (rig.resonanceRank ?? 0) >= 1
+    rig.resonanceWings.visible = hasWings
+    if (hasWings) {
+      const flapSpeed = ultActive ? 6.5 : 2.9
+      const flapAmp = ultActive ? 0.24 : 0.14
+      const flap = Math.sin(elapsedTime * flapSpeed) * flapAmp
+      rig.leftWing.rotation.y = 0.34 + flap
+      rig.rightWing.rotation.y = -0.34 - flap
+      rig.leftWing.rotation.z = 0.12 + flap * 0.4
+      rig.rightWing.rotation.z = -0.12 - flap * 0.4
+      if (ultActive && (rig.resonanceRank ?? 0) <= 0) {
+        rig.resonanceWings.scale.setScalar(1.22)
+      }
+    }
   }
   const dodgeScale = dodge.active ? 0.9 : 1
   const hitScale = (1 + Math.min(0.04, combat.hitFlashRemaining * 0.22)) * ultScale
@@ -717,9 +779,58 @@ function addHeroPresentationExtras(
   root.add(ultimateAura)
 
   // Dedicated warm/class-tinted rim light following the hero so armor, horns, and weapons pop vividly
-  const heroLight = new PointLight(rimLightColor, 4.8, 6.2, 1.8)
+  const heroLight = new PointLight(rimLightColor, 5.2, 6.8, 1.8)
   heroLight.position.set(0.35, 2.35, 0.9)
   root.add(heroLight)
 
   return { ultimateAura, heroLight }
+}
+
+function attachResonanceWings(proxy: PlayerProxy): void {
+  const wingsRoot = new Group()
+  wingsRoot.name = 'hero-resonance-wings'
+  wingsRoot.position.set(0, 0.46, -0.24)
+  wingsRoot.visible = false
+
+  const wingMaterial = new MeshBasicMaterial({
+    color: 0xffc95e,
+    transparent: true,
+    opacity: 0.78,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+
+  const buildWingSide = (sign: 1 | -1): Group => {
+    const side = new Group()
+    side.position.set(sign * 0.12, 0.04, 0)
+    // 5 tapered radiant spectral energy feathers fanning gracefully outward
+    const specs: Array<[number, number, number, number, number]> = [
+      [0.44, 0.34, 1.15, 0.16, 0.56],
+      [0.54, 0.16, 1.32, 0.17, 0.24],
+      [0.52, -0.04, 1.18, 0.15, -0.06],
+      [0.44, -0.22, 0.94, 0.13, -0.36],
+      [0.34, -0.36, 0.68, 0.11, -0.62],
+    ]
+    for (const [ox, oy, len, width, angleZ] of specs) {
+      const feather = new Mesh(new ConeGeometry(width, len, 4), wingMaterial)
+      feather.scale.set(1, 1, 0.22)
+      feather.position.set(sign * ox, oy, -0.08)
+      feather.rotation.z = sign * (-Math.PI / 2 + angleZ)
+      feather.rotation.x = 0.14
+      side.add(feather)
+    }
+    return side
+  }
+
+  const leftWing = buildWingSide(-1)
+  const rightWing = buildWingSide(1)
+  wingsRoot.add(leftWing, rightWing)
+  proxy.rig.torso.add(wingsRoot)
+
+  proxy.rig.resonanceWings = wingsRoot
+  proxy.rig.leftWing = leftWing
+  proxy.rig.rightWing = rightWing
+  proxy.rig.wingMaterial = wingMaterial
+  proxy.rig.resonanceRank = 0
 }

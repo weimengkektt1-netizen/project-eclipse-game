@@ -13,95 +13,43 @@ function iconBox(body: string, size: number, cls = 'ui-icon'): string {
   return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`
 }
 
+function artAssetUrl(filename: string): string {
+  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'
+  const normalized = base.endsWith('/') ? base : `${base}/`
+  return `${normalized}art/${filename}`
+}
+
+const HERO_ART_FILES: Readonly<Record<PlayerClassId, string>> = {
+  barbarian: 'hero-barbarian.jpg',
+  wizard: 'hero-wizard.jpg',
+  demonHunter: 'hero-demon-hunter.jpg',
+}
+
+const GEM_ART_FILES: Readonly<Record<LegendaryGemId, string>> = {
+  bloodJade: 'gem-blood-jade.jpg',
+  lightningCore: 'gem-lightning-core.jpg',
+  seepingFang: 'gem-seeping-fang.jpg',
+  phoenixAshes: 'gem-phoenix-ashes.jpg',
+}
+
+export function getSanctumBackdropUrl(): string {
+  return artAssetUrl('bg-sanctum.jpg')
+}
+
+export function getHeroPortraitUrl(classId: PlayerClassId): string {
+  return artAssetUrl(HERO_ART_FILES[classId])
+}
+
+export function getGemArtUrl(gemId: LegendaryGemId): string {
+  return artAssetUrl(GEM_ART_FILES[gemId])
+}
+
 /**
- * Rich, layered dark-fantasy hero portrait medallions for HUD, Hero Sheet, Class Select & Lobby.
+ * Painted dark-fantasy hero portrait medallions for HUD, Hero Sheet, Class Select & Lobby.
  */
 export function getHeroPortrait(classId: PlayerClassId, size = 56): string {
-  const bgId = uid('pbg')
-  const glowId = uid('pgl')
-  switch (classId) {
-    case 'barbarian':
-      return `<svg class="hero-portrait-svg" width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <radialGradient id="${bgId}" cx="50%" cy="38%" r="65%">
-            <stop offset="0%" stop-color="#6e281d"/>
-            <stop offset="60%" stop-color="#2b1314"/>
-            <stop offset="100%" stop-color="#0d0e14"/>
-          </radialGradient>
-          <linearGradient id="${glowId}" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#e8b878"/>
-            <stop offset="100%" stop-color="#8c5425"/>
-          </linearGradient>
-        </defs>
-        <rect width="64" height="64" rx="10" fill="url(#${bgId})"/>
-        <path d="M12 60 C14 44 22 40 32 40 C42 40 50 44 52 60 Z" fill="#3a4c57" stroke="#c99252" stroke-width="1.6"/>
-        <path d="M17 44 Q32 51 47 44 L44 37 Q32 43 20 37 Z" fill="#5e5148"/>
-        <path d="M10 47 L22 39 L16 54 Z" fill="#b88147" stroke="#241b16" stroke-width="1.2"/>
-        <path d="M54 47 L42 39 L48 54 Z" fill="#b88147" stroke="#241b16" stroke-width="1.2"/>
-        <path d="M19 25 C12 20 10 11 16 6 C14 14 19 18 24 20 Z" fill="url(#${glowId})" stroke="#261810" stroke-width="1.2"/>
-        <path d="M45 25 C52 20 54 11 48 6 C50 14 45 18 40 20 Z" fill="url(#${glowId})" stroke="#261810" stroke-width="1.2"/>
-        <path d="M21 26 C21 15 43 15 43 26 L41 39 C37 43 27 43 23 39 Z" fill="#25303b" stroke="#859aa8" stroke-width="1.4"/>
-        <path d="M22 25 H42 L39 29 H25 Z" fill="#c99252"/>
-        <path d="M30 24 H34 V38 L32 41 L30 38 Z" fill="#d8a262"/>
-        <path d="M24 31 L29 32 L28 34 L24 33 Z" fill="#7ef0e4"/>
-        <path d="M40 31 L35 32 L36 34 L40 33 Z" fill="#7ef0e4"/>
-        <polygon points="32,46 36,51 32,56 28,51" fill="#7ef0e4" stroke="#1e5c59" stroke-width="1.2"/>
-        <rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="none" stroke="rgba(226,178,108,0.55)" stroke-width="1.5"/>
-      </svg>`
-
-    case 'wizard':
-      return `<svg class="hero-portrait-svg" width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <radialGradient id="${bgId}" cx="50%" cy="35%" r="65%">
-            <stop offset="0%" stop-color="#30489e"/>
-            <stop offset="58%" stop-color="#191642"/>
-            <stop offset="100%" stop-color="#0b0c18"/>
-          </radialGradient>
-          <linearGradient id="${glowId}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#5d52b8"/>
-            <stop offset="100%" stop-color="#221d52"/>
-          </linearGradient>
-        </defs>
-        <rect width="64" height="64" rx="10" fill="url(#${bgId})"/>
-        <circle cx="14" cy="18" r="2.2" fill="#9ad0ff" opacity="0.85"/>
-        <circle cx="51" cy="22" r="1.8" fill="#c3b4ff" opacity="0.8"/>
-        <polygon points="52,36 55,41 52,46 49,41" fill="#7ec8ff"/>
-        <polygon points="12,38 14.5,42 12,46 9.5,42" fill="#7ec8ff"/>
-        <path d="M13 60 C16 44 23 41 32 41 C41 41 48 44 51 60 Z" fill="#2c2863" stroke="#dfb868" stroke-width="1.5"/>
-        <path d="M27 42 H37 L35 60 H29 Z" fill="#dfb868"/>
-        <path d="M22 28 C22 20 42 20 42 28 C42 38 38 43 32 43 C26 43 22 38 22 28 Z" fill="#171526"/>
-        <ellipse cx="27.5" cy="33" rx="2.6" ry="1.5" fill="#8fd0ff"/>
-        <ellipse cx="36.5" cy="33" rx="2.6" ry="1.5" fill="#8fd0ff"/>
-        <ellipse cx="32" cy="25" rx="23" ry="5.5" fill="#1b173d" stroke="#dfb868" stroke-width="1.4"/>
-        <path d="M18 24 L31 4 L44 24 Z" fill="url(#${glowId})" stroke="#dfb868" stroke-width="1.3"/>
-        <path d="M20 23 Q32 27 44 23" fill="none" stroke="#f0ca75" stroke-width="2.4"/>
-        <polygon points="32,46 36,51 32,56 28,51" fill="#9ad0ff" stroke="#2c5ec4" stroke-width="1.2"/>
-        <rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="none" stroke="rgba(138,186,255,0.58)" stroke-width="1.5"/>
-      </svg>`
-
-    case 'demonHunter':
-      return `<svg class="hero-portrait-svg" width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <radialGradient id="${bgId}" cx="50%" cy="40%" r="65%">
-            <stop offset="0%" stop-color="#6b1f2e"/>
-            <stop offset="58%" stop-color="#261119"/>
-            <stop offset="100%" stop-color="#0d0e14"/>
-          </radialGradient>
-        </defs>
-        <rect width="64" height="64" rx="10" fill="url(#${bgId})"/>
-        <path d="M10 14 L26 30 M54 14 L38 30" stroke="#aeb8c4" stroke-width="2.4" stroke-linecap="round"/>
-        <path d="M13 60 C16 44 22 41 32 41 C42 41 48 44 51 60 Z" fill="#20222c" stroke="#9aa4b2" stroke-width="1.4"/>
-        <path d="M16 43 Q32 52 48 43 L46 37 Q32 44 18 37 Z" fill="#8f2335" stroke="#42101a" stroke-width="1.2"/>
-        <path d="M17 34 C17 16 24 8 32 8 C40 8 47 16 47 34 L43 41 L21 41 Z" fill="#222430" stroke="#7d8796" stroke-width="1.4"/>
-        <path d="M22 33 C22 22 42 22 42 33 C40 39 24 39 22 33 Z" fill="#101118"/>
-        <path d="M24 30 L30 32 L25 33.5 Z" fill="#ffbe59"/>
-        <path d="M40 30 L34 32 L39 33.5 Z" fill="#ffbe59"/>
-        <path d="M24 44 L40 58" stroke="#c2cbd6" stroke-width="2" opacity="0.8"/>
-        <circle cx="30" cy="49" r="1.8" fill="#ffbe59"/>
-        <circle cx="35" cy="53.5" r="1.8" fill="#ffbe59"/>
-        <rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="none" stroke="rgba(244,174,92,0.58)" stroke-width="1.5"/>
-      </svg>`
-  }
+  const src = getHeroPortraitUrl(classId)
+  return `<img class="hero-portrait-art" src="${src}" width="${size}" height="${size}" alt="" draggable="false" loading="eager" />`
 }
 
 export function getClassIcon(classId: PlayerClassId, size = 18): string {
@@ -270,21 +218,9 @@ export function getSkillIcon(skillId: ClassSkillId | 'basic' | 'dodge' | 'ultima
   }
 }
 
-export function getGemIcon(gemId: LegendaryGemId, size = 28): string {
-  const g = uid('gem')
-  const palette: Readonly<Record<LegendaryGemId, [string, string, string]>> = {
-    bloodJade: ['#125c39', '#3fd488', '#baffdc'],
-    lightningCore: ['#16498c', '#5cb8ff', '#e0f6ff'],
-    seepingFang: ['#3c6914', '#a6e048', '#ecffb0'],
-    phoenixAshes: ['#8c2b12', '#ff8a3d', '#ffe2ad'],
-  }
-  const [dark, mid, light] = palette[gemId]
-  return iconBox(`
-    <defs><radialGradient id="${g}" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="${light}"/><stop offset="55%" stop-color="${mid}"/><stop offset="100%" stop-color="${dark}"/></radialGradient></defs>
-    <polygon points="24,4 40,15 35,38 24,45 13,38 8,15" fill="url(#${g})" stroke="${light}" stroke-width="2"/>
-    <polygon points="24,10 34,18 30,33 24,38 18,33 14,18" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.3"/>
-    <polygon points="24,12 28,20 24,28 20,20" fill="#ffffff" opacity="0.65"/>
-  `, size)
+export function getGemIcon(gemId: LegendaryGemId, size = 36): string {
+  const src = getGemArtUrl(gemId)
+  return `<img class="painted-gem-art" src="${src}" width="${size}" height="${size}" alt="" draggable="false" loading="eager" />`
 }
 
 export function getUiIcon(

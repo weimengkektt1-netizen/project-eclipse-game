@@ -9,11 +9,23 @@ import {
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { createEnvironment } from './createEnvironment'
-import { animatePlayerProxy, applyWeaponVisualTier, createPlayer } from './createPlayer'
+import {
+  animatePlayerProxy,
+  applyGemResonanceVisual,
+  applyWeaponVisualTier,
+  createPlayer,
+} from './createPlayer'
+import { CombatVfxSystem } from './visuals/combatVfx'
+import { createGemRevealOverlay } from './ui/gemRevealOverlay'
 import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
 import { TouchControls } from './touchControls'
@@ -96,6 +108,7 @@ import {
 import {
   LEGENDARY_GEMS,
   craftLegendaryGem,
+  getTotalGemRank,
   rollRandomLegendaryGem,
   socketGem,
   unsocketGem,
@@ -367,7 +380,7 @@ function mergeActionInputs(
 }
 
 export function createGame(root: HTMLElement, options: CreateGameOptions = {}): RunningGame {
-  document.title = 'PROJECT ECLIPSE | Stage 09'
+  document.title = '暗蚀纪元 · PROJECT ECLIPSE'
 
   const repository = options.repository ?? null
   const initialLoad = options.initialLoad ?? null
@@ -393,50 +406,50 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   brand.innerHTML = `
     <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
     <div>
-      <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
-      <div class="brand-subtitle">A DARK FANTASY ACTION RPG</div>
+      <div class="brand-title">暗蚀纪元 <strong>ECLIPSE</strong></div>
+      <div class="brand-subtitle">暗黑奇幻动作角色扮演</div>
     </div>
-    <div class="stage-label"><span class="stage-dot"></span> STAGE 09 / ANDROID READY</div>
+    <div class="stage-label"><span class="stage-dot"></span> 永恒圣所 · 巅峰试炼</div>
   `
   shell.append(brand)
 
   const combatHud = document.createElement('section')
   combatHud.className = 'combat-hud'
-  combatHud.setAttribute('aria-label', 'Player class, vitality, resource, and experience')
+  combatHud.setAttribute('aria-label', '角色状态栏')
   combatHud.innerHTML = `
     <div class="combat-hud-top">
       <div class="combat-portrait-wrap" data-hero-portrait></div>
       <div class="combat-bars-wrap">
-        <div class="combat-hud-heading"><span class="combat-hero-title"><em class="combat-class-icon" data-class-icon></em>LVL <em data-level-value>1</em> · <em data-class-label>BARBARIAN</em></span><strong data-health-value>100 / 100</strong></div>
+        <div class="combat-hud-heading"><span class="combat-hero-title"><em class="combat-class-icon" data-class-icon></em>Lv.<em data-level-value>1</em> · <em data-class-label>野蛮人</em></span><strong data-health-value>100 / 100</strong></div>
         <div class="combat-health-track"><span data-health-fill></span><span class="combat-shield-fill" data-shield-fill></span></div>
-        <div class="combat-hud-heading combat-resource-heading"><span data-resource-label>RAGE</span><strong data-resource-value>0 / 100</strong></div>
+        <div class="combat-hud-heading combat-resource-heading"><span data-resource-label>怒气</span><strong data-resource-value>0 / 100</strong></div>
         <div class="combat-resource-track"><span data-resource-fill></span></div>
       </div>
     </div>
-    <div class="combat-hud-heading combat-xp-heading"><span>EXPERIENCE</span><strong data-xp-value>0 / 100</strong></div>
+    <div class="combat-hud-heading combat-xp-heading"><span>经验值</span><strong data-xp-value>0 / 100</strong></div>
     <div class="combat-xp-track"><span data-xp-fill></span></div>
     <div class="hud-buffs" data-hud-buffs hidden></div>
     <div class="hud-utility-row">
-      <button class="hud-flask-button" type="button" data-flask-button aria-label="Drink vitality flask">
+      <button class="hud-flask-button" type="button" data-flask-button aria-label="饮用生命药水">
         <kbd>Q</kbd>
-        <span class="hud-flask-label">${getUiIcon('flask', 15)} FLASK</span>
+        <span class="hud-flask-label">${getUiIcon('flask', 15)} 血瓶</span>
         <strong data-flask-charges>3 / 3</strong>
         <span class="hud-skill-cooldown" data-flask-fill aria-hidden="true"></span>
       </button>
-      <div class="hud-gold-pill" data-hud-gold>0 G</div>
+      <div class="hud-gold-pill" data-hud-gold>0 金币</div>
     </div>
     <div class="hud-action-row">
-      <button class="hud-bag-button" type="button" data-bag-toggle aria-label="Open inventory">
-        <span>BAG</span>
+      <button class="hud-bag-button" type="button" data-bag-toggle aria-label="打开角色与背包">
+        <span>角色</span>
         <strong data-bag-count>0 / ${INVENTORY_CAPACITY}</strong>
         <kbd>I</kbd>
       </button>
-      <button class="hud-class-button" type="button" data-class-toggle aria-label="Select hero class">
-        <span>HERO</span>
+      <button class="hud-class-button" type="button" data-class-toggle aria-label="切换英雄">
+        <span>英雄</span>
         <kbd>C</kbd>
       </button>
-      <button class="hud-menu-button" type="button" data-menu-toggle aria-label="Open pause menu">
-        <span>MENU</span>
+      <button class="hud-menu-button" type="button" data-menu-toggle aria-label="打开菜单">
+        <span>菜单</span>
         <kbd>ESC</kbd>
       </button>
     </div>
@@ -532,19 +545,19 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const controls = document.createElement('div')
   controls.className = 'controls-hint'
   controls.innerHTML = `
-    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
-    <span><kbd>SPACE</kbd> DODGE</span>
-    <span><kbd>Q</kbd> FLASK</span>
-    <span><kbd>R</kbd> ULTIMATE</span>
-    <span><kbd>1</kbd>–<kbd>4</kbd> SKILLS</span>
-    <span><kbd>I</kbd> BAG</span>
-    <span><kbd>K</kbd> SKILLS</span>
-    <span><kbd>T</kbd> TALENTS</span>
-    <span><kbd>G</kbd> GEMS</span>
-    <span><kbd>B</kbd> BOUNTIES</span>
-    <span><kbd>C</kbd> HERO</span>
-    <span><kbd>ESC</kbd> PAUSE</span>
-    <span>LEFT CLICK ATTACK</span>
+    <span><kbd>WASD</kbd> 移动</span>
+    <span><kbd>SPACE</kbd> 闪避</span>
+    <span><kbd>Q</kbd> 血瓶</span>
+    <span><kbd>R</kbd> 大招</span>
+    <span><kbd>1</kbd>–<kbd>4</kbd> 技能</span>
+    <span><kbd>I</kbd> 装备</span>
+    <span><kbd>K</kbd> 技能</span>
+    <span><kbd>T</kbd> 天赋</span>
+    <span><kbd>G</kbd> 宝石</span>
+    <span><kbd>B</kbd> 悬赏</span>
+    <span><kbd>C</kbd> 英雄</span>
+    <span><kbd>ESC</kbd> 菜单</span>
+    <span>左键 普攻</span>
   `
   shell.append(controls)
 
@@ -699,8 +712,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const rewardState = createRewardState()
   const dropPresentation = new DropPresentation(scene)
   const effectPresentation = new EffectPresentation(scene)
+  const combatVfx = new CombatVfxSystem(scene)
   let player = createPlayer(roster.selectedClass)
   applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
+  applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
   scene.add(player.root)
   const syncPlayerPresentation = (): void => {
     const transform = playerEntity.components.transform
@@ -716,6 +731,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     disposeObject3D(player.root)
     player = createPlayer(classId)
     applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
+    applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
     scene.add(player.root)
     syncPlayerPresentation()
   }
@@ -739,6 +755,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   syncDungeonPresentationMeta()
 
   const notifications = createNotifications(shell)
+  const gemRevealOverlay = createGemRevealOverlay(shell)
   const minimap = createTacticalMinimap(shell, ARENA_WORLD)
   const killStreak = createKillStreakState()
   let runXpGained = 0
@@ -747,6 +764,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let runLevelsGained = 0
   let runElapsedSeconds = 0
   let cameraShake = 0
+  let hitStopRemaining = 0
   let pendingFlaskClick = false
   let pendingUltimateClick = false
   let runEnded = false
@@ -797,6 +815,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     )
     applyDerivedStats(playerEntity, derivedStats, healToFull)
     applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
+    applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
   }
 
   const saveScheduler = repository
@@ -831,47 +850,99 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const handleCombatEvent = (event: CombatEvent): void => {
     audioEngine.play(event.audioCue)
+    const pPos = playerEntity.components.transform.position
+    const classVfxColor = playerEntity.classId === 'wizard'
+      ? 0x70c8ff
+      : playerEntity.classId === 'demonHunter'
+        ? 0xff9e44
+        : 0xffb85c
+
     if (event.type === 'ultimateActivated') {
       const def = ULTIMATE_DEFINITIONS[event.classId]
-      cameraShake = Math.max(cameraShake, 0.34)
-      floatingText.spawn(playerEntity.components.transform.position, `${def.shortLabel}!`, 'banner')
-      notifications.notify(def.name.toUpperCase(), 'legendary', `${def.zhName} · +40% DMG · +25% SPD · SHIELD`)
+      cameraShake = Math.max(cameraShake, 0.36)
+      hitStopRemaining = Math.max(hitStopRemaining, 0.055)
+      combatVfx.spawnShockwave(pPos.x, pPos.z, 0xffcc4d, 4.2, 0.45)
+      combatVfx.spawnHitBurst(pPos.x, 1.1, pPos.z, 0xffd966, 16, 1.45)
+      floatingText.spawn(pPos, `${def.zhName}!`, 'banner')
+      notifications.notify(`${def.zhName}觉醒`, 'legendary', '+40% 伤害 · +25% 移速 · 霸体护盾')
       return
     }
+    if (event.type === 'attackStarted' && event.attackerId === playerEntity.id && playerEntity.classId === 'barbarian') {
+      const stage = (event.comboStage === 2 ? 2 : event.comboStage === 3 ? 3 : 1) as 1 | 2 | 3
+      combatVfx.spawnSlashArc(
+        pPos.x,
+        pPos.z,
+        playerEntity.components.transform.rotationY,
+        stage === 3 ? 0xff7b33 : classVfxColor,
+        1.55,
+        stage,
+      )
+    }
     if (event.type === 'entityDefeated' && event.attackerId === playerEntity.id) {
+      const deadTarget = gameState.entities.get(event.targetId)
+      if (deadTarget) {
+        const dp = deadTarget.components.transform.position
+        const isHighTier = deadTarget.kind === 'boss' || (deadTarget.kind === 'enemy' && deadTarget.enemyType === 'ashenReaverElite')
+        combatVfx.spawnHitBurst(dp.x, 0.9, dp.z, isHighTier ? 0xff9633 : 0xd9483b, isHighTier ? 16 : 10, isHighTier ? 1.35 : 1.0)
+        if (isHighTier) {
+          combatVfx.spawnShockwave(dp.x, dp.z, 0xffaa33, 3.6, 0.42)
+          hitStopRemaining = Math.max(hitStopRemaining, 0.065)
+          cameraShake = Math.max(cameraShake, 0.3)
+        }
+      }
       const count = registerKillStreak(killStreak)
       if (count === 3 || count === 5 || count === 8 || count === 12) {
         floatingText.spawn(
-          playerEntity.components.transform.position,
-          `${count}× ${getKillStreakTierLabel(count)}!`,
+          pPos,
+          `${count}连斩 · ${getKillStreakTierLabel(count)}!`,
           'banner',
         )
       }
     }
     if (event.type === 'skillUsed') {
-      cameraShake = Math.max(cameraShake, 0.14)
+      cameraShake = Math.max(cameraShake, 0.16)
+      combatVfx.spawnShockwave(pPos.x, pPos.z, classVfxColor, 2.3, 0.28)
+      if (playerEntity.classId === 'barbarian') {
+        combatVfx.spawnSlashArc(pPos.x, pPos.z, playerEntity.components.transform.rotationY, 0xff8c38, 2.05, 3)
+      }
     } else if (event.type === 'attackHit' && event.isCrit) {
-      cameraShake = Math.max(cameraShake, 0.2)
+      cameraShake = Math.max(cameraShake, 0.22)
+      hitStopRemaining = Math.max(hitStopRemaining, 0.042)
     } else if (event.type === 'attackHit' && event.isHeavy) {
-      cameraShake = Math.max(cameraShake, 0.15)
+      cameraShake = Math.max(cameraShake, 0.16)
     } else if (event.type === 'playerDamaged') {
       cameraShake = Math.max(cameraShake, 0.22)
     }
     if (event.type === 'playerHealed') {
       const target = gameState.entities.get(event.targetId)
       if (target) {
-        floatingText.spawn(target.components.transform.position, `+${event.amount}`, 'heal')
+        const tp = target.components.transform.position
+        combatVfx.spawnShockwave(tp.x, tp.z, 0x4be396, 1.8, 0.3)
+        floatingText.spawn(tp, `+${event.amount}`, 'heal')
       }
       return
     }
     if (event.type !== 'attackHit' && event.type !== 'playerDamaged') return
     const target = gameState.entities.get(event.targetId)
     if (!target) return
+    const tp = target.components.transform.position
     if (event.type === 'playerDamaged') {
-      floatingText.spawn(target.components.transform.position, `-${event.amount}`, 'playerDamage')
+      combatVfx.spawnHitBurst(tp.x, 1.0, tp.z, 0xe03a3a, 7, 0.9)
+      floatingText.spawn(tp, `-${event.amount}`, 'playerDamage')
     } else {
+      combatVfx.spawnHitBurst(
+        tp.x,
+        1.0,
+        tp.z,
+        event.isGemProc ? 0x66ccff : event.isCrit ? 0xffd24d : classVfxColor,
+        event.isCrit ? 12 : 6,
+        event.isCrit ? 1.28 : 0.95,
+      )
+      if (event.isCrit || event.isGemProc) {
+        combatVfx.spawnShockwave(tp.x, tp.z, event.isGemProc ? 0x66ccff : 0xffc845, event.isGemProc ? 2.8 : 1.9, 0.26)
+      }
       floatingText.spawn(
-        target.components.transform.position,
+        tp,
         event.isCrit ? `${event.amount}!` : String(event.amount),
         event.isCrit ? 'crit' : 'normal',
       )
@@ -969,6 +1040,26 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
   updateCameraProjection(window.innerWidth, window.innerHeight)
 
+  let composer: EffectComposer | null = null
+  let bloomPass: UnrealBloomPass | null = null
+  try {
+    composer = new EffectComposer(renderer)
+    composer.setPixelRatio(getEffectivePixelRatio())
+    composer.setSize(window.innerWidth, window.innerHeight)
+    composer.addPass(new RenderPass(scene, camera))
+    bloomPass = new UnrealBloomPass(
+      new Vector2(window.innerWidth, window.innerHeight),
+      0.42,
+      0.52,
+      0.72,
+    )
+    composer.addPass(bloomPass)
+    composer.addPass(new OutputPass())
+  } catch {
+    composer = null
+    bloomPass = null
+  }
+
   const cameraOffset = new Vector3(7, 12.5, 11.5)
   const playerFocusOffset = new Vector3(0, 0.92, 0)
   const cameraTarget = new Vector3()
@@ -1005,6 +1096,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     resetRewardState(rewardState)
     dropPresentation.clear()
     effectPresentation.clear()
+    combatVfx.clear()
     floatingText.clear()
     runXpGained = 0
     runGoldGained = 0
@@ -1012,6 +1104,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     runLevelsGained = 0
     runElapsedSeconds = 0
     cameraShake = 0
+    hitStopRemaining = 0
     pendingFlaskClick = false
     pendingUltimateClick = false
     resetKillStreakState(killStreak)
@@ -1069,8 +1162,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const applyRenderQuality = (preset: RenderQualityPreset): void => {
     roster.settings.renderQuality = preset
     for (const char of Object.values(roster.characters)) char.settings.renderQuality = preset
+    const w = Math.max(1, window.innerWidth)
+    const h = Math.max(1, window.innerHeight)
     renderer.setPixelRatio(getEffectivePixelRatio())
-    renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight), false)
+    renderer.setSize(w, h, false)
+    if (composer) {
+      composer.setPixelRatio(getEffectivePixelRatio())
+      composer.setSize(w, h)
+    }
     requestSave('settings')
     refreshInventoryPanel()
   }
@@ -1315,7 +1414,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       profile.gold = purse.value
       const def = LEGENDARY_GEMS[result.gem.gemId]
       audioEngine.play('rare-drop')
-      notifications.notify('LEGENDARY GEM CRAFTED', 'legendary', `${def.zhName} (${def.name}) · -${result.cost}G`)
+      notifications.notify('传奇宝石觉醒', 'legendary', `${def.zhName} · 消耗 ${result.cost} 金币`)
+      gemRevealOverlay.show(result.gem, '圣所宝库锻造')
       requestSave('equipment')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -1371,6 +1471,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         const gem = rollRandomLegendaryGem(profile.gems, randomSource)
         profile.gems.stash.push(gem)
         gemDetail = ` · +1 ${LEGENDARY_GEMS[gem.gemId].zhName}`
+        gemRevealOverlay.show(gem, '悬赏终极嘉奖')
       }
       if (xpRes.levelsGained > 0) {
         runLevelsGained += xpRes.levelsGained
@@ -1477,6 +1578,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       event.preventDefault()
       classSelectPanel.toggle()
     } else if (event.code === 'Escape') {
+      if (gemRevealOverlay.isOpen()) {
+        event.preventDefault()
+        gemRevealOverlay.hide()
+        return
+      }
       if (runResultOverlay.isVisible) return
       event.preventDefault()
       if (inventoryPanel.isOpen) inventoryPanel.close()
@@ -1552,6 +1658,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     updateCameraProjection(width, height)
     renderer.setPixelRatio(getEffectivePixelRatio())
     renderer.setSize(width, height, false)
+    if (composer) {
+      composer.setPixelRatio(getEffectivePixelRatio())
+      composer.setSize(width, height)
+    }
+    bloomPass?.setSize(width, height)
   }
 
   const resetTimingOnVisibilityChange = (): void => {
@@ -1621,8 +1732,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
 
   const update = (deltaSeconds: number): void => {
-    const delta = Math.min(Math.max(deltaSeconds, 0), MAX_DELTA)
+    const rawDelta = Math.min(Math.max(deltaSeconds, 0), MAX_DELTA)
+    if (hitStopRemaining > 0) {
+      hitStopRemaining = Math.max(0, hitStopRemaining - rawDelta)
+      combatVfx.update(rawDelta * 0.25)
+      floatingText.update(camera, window.innerWidth, window.innerHeight, rawDelta)
+      return
+    }
+    const delta = rawDelta
     elapsedTime += delta
+    environment.update(elapsedTime)
+    combatVfx.update(delta)
 
     const inputState = input.getMovement()
     const touchMovement = touchControls.getMovement()
@@ -1933,8 +2053,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       .join(' ') || 'NONE'
   }
 
-  const render = (): void => {
-    renderer.render(scene, camera)
+    const render = (): void => {
+    if (composer && roster.settings.renderQuality !== 'low') {
+      composer.render()
+    } else {
+      renderer.render(scene, camera)
+    }
   }
 
   const frame = (now: number): void => {
@@ -2318,6 +2442,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       inventoryPanel.dispose()
       classSelectPanel.dispose()
       runResultOverlay.dispose()
+      gemRevealOverlay.destroy()
+      combatVfx.dispose()
+      composer?.dispose()
       notifications.dispose()
       minimap.dispose()
       floatingText.dispose()

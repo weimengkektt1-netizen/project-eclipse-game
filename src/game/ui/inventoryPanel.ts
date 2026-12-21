@@ -24,6 +24,7 @@ import {
   LEGENDARY_GEMS,
   MAX_GEM_RANK,
   getGemUpgradeCost,
+  getTotalGemRank,
 } from '../progression/gems'
 import { countClaimableBounties } from '../progression/bounties'
 import type { BountyId } from '../progression/bounties'
@@ -33,7 +34,9 @@ import { SKILL_SLOTS, getClassDefinition } from '../simulation/classes'
 import { ULTIMATE_DEFINITIONS } from '../combat/ultimateSystem'
 import { getAttackTuning } from '../combat/attackSystem'
 import { getGemIcon, getHeroPortrait, getSkillIcon, getSlotIcon, getUiIcon } from './icons'
+import { createHeroShowcase } from './heroPreviewCanvas'
 import type { CharacterProfile } from '../profile/profile'
+import type { PlayerClassId } from '../simulation/types'
 
 export type CharacterModalTab = 'bag' | 'skills' | 'talents' | 'gems' | 'bounties'
 
@@ -74,9 +77,22 @@ export interface InventoryPanel {
 }
 
 const SLOT_SHORT: Readonly<Record<EquipmentSlot, string>> = {
-  weapon: 'WPN',
-  armor: 'ARM',
-  amulet: 'AMU',
+  weapon: '武器',
+  armor: '护甲',
+  amulet: '护符',
+}
+
+const CLASS_ZH: Readonly<Record<PlayerClassId, string>> = {
+  barbarian: '野蛮人',
+  wizard: '法师',
+  demonHunter: '恶魔猎手',
+}
+
+const RARITY_ZH: Readonly<Record<string, string>> = {
+  common: '普通',
+  magic: '魔法',
+  rare: '稀有',
+  legendary: '传奇',
 }
 
 export function createInventoryPanel(
@@ -90,37 +106,40 @@ export function createInventoryPanel(
   overlay.setAttribute('aria-modal', 'true')
   overlay.setAttribute('aria-labelledby', 'inventory-title')
   overlay.innerHTML = `
-    <section class="inventory-panel">
+    <section class="inventory-panel diablo-ornate">
       <header class="inventory-header">
         <div class="inventory-title-block">
           <span class="inventory-class-crest" data-class-crest></span>
           <div>
-            <h2 id="inventory-title">HERO SHEET</h2>
-            <span class="inventory-level" data-level>LEVEL 1</span>
+            <h2 id="inventory-title">英雄圣典</h2>
+            <span class="inventory-level" data-level>Lv.1</span>
           </div>
         </div>
         <div class="inventory-tabs" role="tablist">
-          <button class="inventory-tab is-active" type="button" data-action="tab" data-tab="bag">GEAR <kbd>I</kbd></button>
-          <button class="inventory-tab" type="button" data-action="tab" data-tab="skills">SKILLS <kbd>K</kbd></button>
-          <button class="inventory-tab" type="button" data-action="tab" data-tab="talents" data-talent-tab>TALENTS <kbd>T</kbd></button>
-          <button class="inventory-tab" type="button" data-action="tab" data-tab="gems" data-gems-tab>GEMS <kbd>G</kbd></button>
-          <button class="inventory-tab" type="button" data-action="tab" data-tab="bounties" data-bounties-tab>BOUNTIES <kbd>B</kbd></button>
+          <button class="inventory-tab is-active" type="button" data-action="tab" data-tab="bag">装备 <kbd>I</kbd></button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="skills">技能 <kbd>K</kbd></button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="talents" data-talent-tab>天赋 <kbd>T</kbd></button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="gems" data-gems-tab>宝石 <kbd>G</kbd></button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="bounties" data-bounties-tab>悬赏 <kbd>B</kbd></button>
         </div>
-        <div class="inventory-xp"><span data-xp-label>0 / 100 XP</span><div class="inventory-xp-track"><span data-xp-fill></span></div></div>
-        <div class="inventory-gold" data-gold-display>0 GOLD</div>
-        <button class="inventory-close" type="button" data-close aria-label="Close inventory">✕ <kbd>ESC</kbd></button>
+        <div class="inventory-xp"><span data-xp-label>0 / 100 经验</span><div class="inventory-xp-track"><span data-xp-fill></span></div></div>
+        <div class="inventory-gold" data-gold-display>0 金币</div>
+        <button class="inventory-close" type="button" data-close aria-label="关闭角色面板">✕ <kbd>ESC</kbd></button>
       </header>
       <div class="inventory-body" data-bag-view>
         <div class="inventory-column inventory-equipment">
-          <span class="inventory-section-label">EQUIPPED</span>
+          <div class="hero-showcase-card" data-hero-showcase-host>
+            <div class="hero-resonance-badge" data-resonance-badge>共鸣光翼 · 未觉醒</div>
+          </div>
+          <span class="inventory-section-label">已穿戴装备</span>
           <div class="equipment-slots" data-slots></div>
-          <span class="inventory-section-label">ATTRIBUTES</span>
+          <span class="inventory-section-label">角色属性</span>
           <dl class="inventory-stats" data-stats></dl>
         </div>
         <div class="inventory-column inventory-bag">
           <div class="inventory-bag-head">
-            <span class="inventory-section-label">BAG <em data-capacity>0 / ${INVENTORY_CAPACITY}</em></span>
-            <button class="inventory-batch-salvage" type="button" data-action="batchSalvage" data-batch-salvage hidden>SALVAGE LOW (0)</button>
+            <span class="inventory-section-label">行囊空间 <em data-capacity>0 / ${INVENTORY_CAPACITY}</em></span>
+            <button class="inventory-batch-salvage" type="button" data-action="batchSalvage" data-batch-salvage hidden>一键分解低阶 (0)</button>
           </div>
           <div class="inventory-grid" data-grid></div>
         </div>
@@ -128,46 +147,46 @@ export function createInventoryPanel(
       </div>
       <div class="skills-body" data-skills-view hidden>
         <div class="skills-toolbar">
-          <strong data-skills-heading>BARBARIAN · ACTIVE LOADOUT</strong>
-          <span data-skills-meta>CDR 0% · CRIT 10%</span>
+          <strong data-skills-heading>职业技能体系</strong>
+          <span data-skills-meta>冷却缩减 0% · 暴击 10%</span>
         </div>
         <div class="skills-grid" data-skills-grid></div>
       </div>
       <div class="talent-body" data-talent-view hidden>
         <div class="talent-toolbar">
           <div class="talent-points-info">
-            <strong data-talent-points>1 POINT AVAILABLE</strong>
-            <span>每升 1 级获得 1 点天赋 · 可随时免费洗点</span>
+            <strong data-talent-points>可用天赋点：1</strong>
+            <span>每升 1 级获得 1 点巅峰天赋 · 可随时免费洗点重构流派</span>
           </div>
-          <button class="inventory-button inventory-button-quiet" type="button" data-action="resetTalents" data-reset-talents>RESET TALENTS</button>
+          <button class="inventory-button inventory-button-quiet" type="button" data-action="resetTalents" data-reset-talents>重置天赋</button>
         </div>
         <div class="talent-grid" data-talent-grid></div>
       </div>
       <div class="gems-body" data-gems-view hidden>
         <div class="talent-toolbar">
           <div class="talent-points-info">
-            <strong>LEGENDARY GEM SOCKETS · 传奇宝石镶嵌</strong>
-            <span>武器/护甲/护符各具 1 颗宝石孔位 · 可合成并升至 5 阶</span>
+            <strong data-gem-resonance-title>传奇宝石共鸣 · 圣所镶嵌</strong>
+            <span>镶嵌宝石即可激活 3D 炽金光翼与专属词条 · 最高可升至 5 阶</span>
           </div>
-          <button class="inventory-button inventory-button-forge" type="button" data-action="craftGem" data-craft-gem>CRAFT GEM (${GEM_CRAFT_COST}G)</button>
+          <button class="diablo-gold-btn" type="button" data-action="craftGem" data-craft-gem>锻造传奇宝石 (${GEM_CRAFT_COST} 金币)</button>
         </div>
         <div class="gem-sockets-row" data-gem-sockets></div>
-        <div class="gem-stash-head"><span>GEM STASH · 宝石背包</span><em data-gem-stash-count>0</em></div>
+        <div class="gem-stash-head"><span>宝石宝库</span><em data-gem-stash-count>0 颗库存</em></div>
         <div class="gem-stash-grid" data-gem-stash></div>
       </div>
       <div class="bounties-body" data-bounties-view hidden>
         <div class="talent-toolbar">
           <div class="talent-points-info">
-            <strong data-bounty-cycle>BOUNTY BOARD · CYCLE 1</strong>
-            <span>完成悬赏领取经验、金币与传奇宝石 · 全部领完自动刷新下一轮</span>
+            <strong data-bounty-cycle>悬赏公告板 · 第 1 轮</strong>
+            <span>完成悬赏领取海量经验、金币与传奇宝石 · 全部领完自动开启下一轮（+20% 收益）</span>
           </div>
         </div>
         <div class="bounty-list" data-bounty-list></div>
       </div>
       <footer class="inventory-footer">
-        <span class="inventory-save" data-save>SAVE · —</span>
-        <label class="inventory-toggle"><input type="checkbox" data-telemetry /> TELEMETRY</label>
-        <button class="inventory-danger" type="button" data-new-character>NEW CHARACTER</button>
+        <span class="inventory-save" data-save>存档 · —</span>
+        <label class="inventory-toggle"><input type="checkbox" data-telemetry /> 性能监视</label>
+        <button class="inventory-danger" type="button" data-new-character>重置角色</button>
       </footer>
     </section>
   `
@@ -197,6 +216,7 @@ export function createInventoryPanel(
   const gemsTabButton = query<HTMLButtonElement>('[data-gems-tab]')
   const craftGemButton = query<HTMLButtonElement>('[data-craft-gem]')
   const gemSocketsRoot = query('[data-gem-sockets]')
+  const gemResonanceTitle = query('[data-gem-resonance-title]')
   const gemStashCount = query('[data-gem-stash-count]')
   const gemStashRoot = query('[data-gem-stash]')
   const bountiesView = query('[data-bounties-view]')
@@ -204,6 +224,10 @@ export function createInventoryPanel(
   const bountyCycleLabel = query('[data-bounty-cycle]')
   const bountyListRoot = query('[data-bounty-list]')
   const tabButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-tab]')]
+  const showcaseHost = query('[data-hero-showcase-host]')
+  const resonanceBadge = query('[data-resonance-badge]')
+  const heroShowcase = createHeroShowcase()
+  showcaseHost.prepend(heroShowcase.element)
   const slotsRoot = query('[data-slots]')
   const statsRoot = query('[data-stats]')
   const capacity = query('[data-capacity]')
@@ -236,7 +260,8 @@ export function createInventoryPanel(
     overlay.hidden = !open
     pendingDiscardId = null
     newCharacterArmed = false
-    newCharacter.textContent = 'NEW CHARACTER'
+    newCharacter.textContent = '重置角色'
+    heroShowcase.setVisible(open && activeTab === 'bag')
     rerender()
     callbacks.onOpenChange(open)
     if (open) closeButton.focus({ preventScroll: true })
@@ -334,11 +359,11 @@ export function createInventoryPanel(
   const handleNewCharacter = (): void => {
     if (!newCharacterArmed) {
       newCharacterArmed = true
-      newCharacter.textContent = 'CONFIRM — ERASE SAVE'
+      newCharacter.textContent = '确认清空存档'
       return
     }
     newCharacterArmed = false
-    newCharacter.textContent = 'NEW CHARACTER'
+    newCharacter.textContent = '重置角色'
     selectedId = null
     callbacks.onNewCharacter()
   }
@@ -357,12 +382,26 @@ export function createInventoryPanel(
 
     const progress = getXpProgress(profile.progression)
     const classDef = getClassDefinition(profile.classId)
-    const className = classDef.name.toUpperCase()
-    classCrest.innerHTML = getHeroPortrait(profile.classId, 44)
-    levelLabel.innerHTML = `LVL ${profile.progression.level} · ${className} · <span class="power-inline">${getUiIcon('power', 14)} ${computeHeroPowerScore(profile)}</span>`
-    xpLabel.textContent = progress.isMaxLevel ? 'MAX LEVEL' : `${progress.current} / ${progress.required} XP`
+    const classNameZh = CLASS_ZH[profile.classId]
+    const totalGemRank = getTotalGemRank(profile.gems)
+    classCrest.innerHTML = getHeroPortrait(profile.classId, 46)
+    levelLabel.innerHTML = `Lv.${profile.progression.level} · ${classNameZh} · <span class="power-inline">${getUiIcon('power', 14)} ${computeHeroPowerScore(profile)} 战力</span>`
+    xpLabel.textContent = progress.isMaxLevel ? '已达满级' : `${progress.current} / ${progress.required} 经验`
     xpFill.style.transform = `scaleX(${progress.fraction})`
-    goldDisplay.innerHTML = `${getUiIcon('gold', 15)} ${profile.gold.toLocaleString()} G`
+    goldDisplay.innerHTML = `${getUiIcon('gold', 15)} ${profile.gold.toLocaleString()} 金币`
+
+    heroShowcase.setVisible(isOpen && activeTab === 'bag')
+    if (activeTab === 'bag') {
+      heroShowcase.sync(profile.classId, inventory.equipment.weapon, totalGemRank)
+    }
+    resonanceBadge.textContent = totalGemRank >= 9
+      ? `炽炎圣翼 · 共鸣 ${totalGemRank} 阶`
+      : totalGemRank >= 4
+        ? `耀金光翼 · 共鸣 ${totalGemRank} 阶`
+        : totalGemRank >= 1
+          ? `微光羽翼 · 共鸣 ${totalGemRank} 阶`
+          : '镶嵌宝石解锁 3D 共鸣光翼'
+    resonanceBadge.classList.toggle('is-awakened', totalGemRank >= 1)
 
     slotsRoot.replaceChildren(...EQUIPMENT_SLOTS.map((slot) => {
       const item = inventory.equipment[slot]
@@ -377,11 +416,11 @@ export function createInventoryPanel(
       button.classList.toggle('is-selected', !!item && item.id === selectedId)
       const label = document.createElement('span')
       label.className = 'equipment-slot-label'
-      label.innerHTML = `${getSlotIcon(slot, 13)} ${SLOT_LABELS[slot].toUpperCase()}`
+      label.innerHTML = `${getSlotIcon(slot, 13)} ${SLOT_SHORT[slot]}`
       const name = document.createElement('strong')
-      name.textContent = item ? getItemDisplayName(item) : 'EMPTY'
+      name.textContent = item ? getItemDisplayName(item) : '空槽位'
       button.append(label, name)
-      button.setAttribute('aria-label', `${SLOT_LABELS[slot]}: ${item ? getItemDisplayName(item) : 'empty'}`)
+      button.setAttribute('aria-label', `${SLOT_SHORT[slot]}: ${item ? getItemDisplayName(item) : '空'}`)
       return button
     }))
 
@@ -389,14 +428,14 @@ export function createInventoryPanel(
     const spentPoints = getSpentTalentPoints(profile.talents)
     const claimableBounties = countClaimableBounties(profile.bounties)
     talentTabButton.innerHTML = availablePoints > 0
-      ? `TALENTS <em class="talent-tab-badge">+${availablePoints}</em> <kbd>T</kbd>`
-      : `TALENTS <kbd>T</kbd>`
+      ? `天赋 <em class="talent-tab-badge">+${availablePoints}</em> <kbd>T</kbd>`
+      : `天赋 <kbd>T</kbd>`
     gemsTabButton.innerHTML = profile.gems.stash.length > 0
-      ? `GEMS <em class="gem-tab-badge">${profile.gems.stash.length}</em> <kbd>G</kbd>`
-      : `GEMS <kbd>G</kbd>`
+      ? `宝石 <em class="gem-tab-badge">${profile.gems.stash.length}</em> <kbd>G</kbd>`
+      : `宝石 <kbd>G</kbd>`
     bountiesTabButton.innerHTML = claimableBounties > 0
-      ? `BOUNTIES <em class="talent-tab-badge">!${claimableBounties}</em> <kbd>B</kbd>`
-      : `BOUNTIES <kbd>B</kbd>`
+      ? `悬赏 <em class="talent-tab-badge">!${claimableBounties}</em> <kbd>B</kbd>`
+      : `悬赏 <kbd>B</kbd>`
     for (const btn of tabButtons) {
       btn.classList.toggle('is-active', btn.dataset.tab === activeTab)
     }
@@ -408,46 +447,49 @@ export function createInventoryPanel(
 
     // Render Legendary Gems tab
     craftGemButton.disabled = profile.gold < GEM_CRAFT_COST
+    gemResonanceTitle.textContent = totalGemRank > 0
+      ? `传奇宝石共鸣 · 总阶数 ${totalGemRank} 阶（3D 光翼已激活）`
+      : '传奇宝石共鸣 · 圣所镶嵌'
     gemSocketsRoot.replaceChildren(...EQUIPMENT_SLOTS.map((slot) => {
       const gem = profile.gems.socketed[slot]
       const card = document.createElement('div')
       card.className = `gem-socket-card${gem ? ' is-filled' : ''}`
       if (!gem) {
         card.innerHTML = `
-          <div class="gem-socket-head"><span>${getSlotIcon(slot, 15)} ${SLOT_LABELS[slot].toUpperCase()} SOCKET</span><em>EMPTY</em></div>
-          <p class="gem-socket-empty">Select a gem from stash below to socket here.</p>
+          <div class="gem-socket-head"><span>${getSlotIcon(slot, 15)} ${SLOT_SHORT[slot]}孔位</span><em>未镶嵌</em></div>
+          <p class="gem-socket-empty">从下方宝石宝库选择传奇宝石镶嵌于此。</p>
         `
       } else {
         const def = LEGENDARY_GEMS[gem.gemId]
         const upgCost = getGemUpgradeCost(gem)
         card.innerHTML = `
           <div class="gem-socket-head">
-            <span>${getSlotIcon(slot, 15)} ${SLOT_LABELS[slot].toUpperCase()}</span>
-            <em style="color:${def.colorHex}">RANK ${gem.rank} / ${MAX_GEM_RANK}</em>
+            <span>${getSlotIcon(slot, 15)} ${SLOT_SHORT[slot]}孔位</span>
+            <em style="color:${def.colorHex}">${gem.rank} / ${MAX_GEM_RANK} 阶</em>
           </div>
           <div class="gem-card-main">
-            <span class="gem-icon-wrap">${getGemIcon(gem.gemId, 34)}</span>
+            <span class="gem-icon-wrap">${getGemIcon(gem.gemId, 46)}</span>
             <div>
               <strong style="color:${def.accentHex}">${def.zhName}</strong>
-              <span class="gem-sub">${def.name.toUpperCase()}</span>
+              <span class="gem-sub">${'★'.repeat(gem.rank)}${'☆'.repeat(MAX_GEM_RANK - gem.rank)}</span>
               <p class="gem-stat-line">${def.summaryPerRank} ×${gem.rank}</p>
             </div>
           </div>
           <p class="gem-effect-desc">${def.effectSummary}</p>
           <div class="gem-card-actions">
             <button class="inventory-button inventory-button-forge" type="button" data-action="upgradeGem" data-gem-uid="${gem.uid}" ${upgCost === null || profile.gold < upgCost ? 'disabled' : ''}>
-              ${upgCost === null ? 'MAX R5' : `UPGRADE (${upgCost}G)`}
+              ${upgCost === null ? '已满 5 阶' : `升阶 (${upgCost} 金币)`}
             </button>
-            <button class="inventory-button inventory-button-quiet" type="button" data-action="unsocketGem" data-slot="${slot}">REMOVE</button>
+            <button class="inventory-button inventory-button-quiet" type="button" data-action="unsocketGem" data-slot="${slot}">卸下</button>
           </div>
         `
       }
       return card
     }))
 
-    gemStashCount.textContent = `${profile.gems.stash.length} IN STASH`
+    gemStashCount.textContent = `${profile.gems.stash.length} 颗库存`
     if (profile.gems.stash.length === 0) {
-      gemStashRoot.innerHTML = `<p class="inventory-hint">No spare gems in stash. Craft one for ${GEM_CRAFT_COST}G or defeat Elites, Bosses &amp; Bounties to earn Legendary Gems!</p>`
+      gemStashRoot.innerHTML = `<p class="inventory-hint">宝库暂无闲置宝石。可消耗 ${GEM_CRAFT_COST} 金币锻造传奇宝石，或击杀精英、首领与完成悬赏获取！</p>`
     } else {
       gemStashRoot.replaceChildren(...profile.gems.stash.map((gem) => {
         const def = LEGENDARY_GEMS[gem.gemId]
@@ -455,14 +497,14 @@ export function createInventoryPanel(
         card.className = 'gem-stash-card'
         card.innerHTML = `
           <div class="gem-card-main">
-            <span class="gem-icon-wrap">${getGemIcon(gem.gemId, 28)}</span>
+            <span class="gem-icon-wrap">${getGemIcon(gem.gemId, 40)}</span>
             <div>
-              <strong style="color:${def.accentHex}">${def.zhName} · R${gem.rank}</strong>
+              <strong style="color:${def.accentHex}">${def.zhName} · ${gem.rank}阶</strong>
               <span class="gem-sub">${def.summaryPerRank}</span>
             </div>
           </div>
           <div class="gem-socket-btns">
-            ${EQUIPMENT_SLOTS.map((slot) => `<button class="gem-slot-btn" type="button" data-action="socketGem" data-gem-uid="${gem.uid}" data-slot="${slot}">→ ${SLOT_SHORT[slot]}</button>`).join('')}
+            ${EQUIPMENT_SLOTS.map((slot) => `<button class="gem-slot-btn" type="button" data-action="socketGem" data-gem-uid="${gem.uid}" data-slot="${slot}">镶嵌${SLOT_SHORT[slot]}</button>`).join('')}
           </div>
         `
         return card
@@ -470,7 +512,7 @@ export function createInventoryPanel(
     }
 
     // Render Bounties tab
-    bountyCycleLabel.textContent = `BOUNTY BOARD · CYCLE ${profile.bounties.cycle}`
+    bountyCycleLabel.textContent = `悬赏公告板 · 第 ${profile.bounties.cycle} 轮`
     bountyListRoot.replaceChildren(...profile.bounties.entries.map((entry) => {
       const done = entry.progress >= entry.target
       const frac = Math.min(1, entry.progress / Math.max(1, entry.target))
@@ -480,20 +522,19 @@ export function createInventoryPanel(
         <div class="bounty-info">
           <div class="bounty-head">
             <strong>${entry.zhTitle}</strong>
-            <span>${entry.title.toUpperCase()}</span>
           </div>
           <div class="bounty-progress-row">
             <div class="bounty-track"><span style="transform:scaleX(${frac})"></span></div>
             <em>${entry.progress} / ${entry.target}</em>
           </div>
           <div class="bounty-rewards">
-            <span>+${entry.rewardXp} XP</span>
-            <span>+${entry.rewardGold} GOLD</span>
-            ${entry.grantsGem ? '<span class="bounty-gem-tag">+1 LEGENDARY GEM</span>' : ''}
+            <span>+${entry.rewardXp} 经验</span>
+            <span>+${entry.rewardGold} 金币</span>
+            ${entry.grantsGem ? '<span class="bounty-gem-tag">+1 传奇宝石</span>' : ''}
           </div>
         </div>
-        <button class="inventory-button${done && !entry.claimed ? ' inventory-button-forge' : ' inventory-button-quiet'}" type="button" data-action="claimBounty" data-bounty-id="${entry.id}" ${!done || entry.claimed ? 'disabled' : ''}>
-          ${entry.claimed ? 'CLAIMED' : done ? 'CLAIM REWARD' : 'IN PROGRESS'}
+        <button class="${done && !entry.claimed ? 'diablo-gold-btn' : 'inventory-button inventory-button-quiet'}" type="button" data-action="claimBounty" data-bounty-id="${entry.id}" ${!done || entry.claimed ? 'disabled' : ''}>
+          ${entry.claimed ? '已领取' : done ? '领取嘉奖' : '进行中'}
         </button>
       `
       return row
@@ -504,8 +545,8 @@ export function createInventoryPanel(
     const scaleDmg = (base: number) => Math.round((base + stats.attackPower) * stats.damageMultiplier)
     const ultDef = ULTIMATE_DEFINITIONS[profile.classId]
     const basicTuning = getAttackTuning(1, profile.classId)
-    skillsHeading.textContent = `${className} · ${classDef.role}`
-    skillsMeta.textContent = `ATK +${stats.attackPower} · DMG +${stats.damagePercent}% · CDR ${stats.cooldownReduction}% · CRIT ${stats.critChance}%`
+    skillsHeading.textContent = `${classNameZh} · 技能配置`
+    skillsMeta.textContent = `攻击 +${stats.attackPower} · 增伤 +${stats.damagePercent}% · 冷却缩减 ${stats.cooldownReduction}% · 暴击 ${stats.critChance}%`
     const skillCards: string[] = [
       `
       <article class="skill-card is-core">
@@ -543,7 +584,7 @@ export function createInventoryPanel(
     ]
     skillsGrid.innerHTML = skillCards.join('')
 
-    talentPointsLabel.textContent = `${availablePoints} POINT${availablePoints === 1 ? '' : 'S'} AVAILABLE (${spentPoints} SPENT)`
+    talentPointsLabel.textContent = `可用天赋点：${availablePoints}（已投入 ${spentPoints} 点）`
     talentResetButton.disabled = spentPoints === 0
     talentGrid.replaceChildren(...TALENT_DEFINITIONS.map((def) => {
       const rank = profile.talents?.[def.id] ?? 0
@@ -555,33 +596,32 @@ export function createInventoryPanel(
           <span class="talent-cat-icon">${getUiIcon(def.category, 15)}</span>
           <div class="talent-title-wrap">
             <strong>${def.zhName}</strong>
-            <span>${def.name.toUpperCase()}</span>
           </div>
           <em class="talent-rank">${rank} / ${def.maxRank}</em>
         </div>
-        <p class="talent-desc">${def.summaryPerRank} / RANK</p>
+        <p class="talent-desc">每级 ${def.summaryPerRank}</p>
         <div class="talent-pips">${Array.from({ length: def.maxRank }, (_, i) => `<span class="${i < rank ? 'is-filled' : ''}"></span>`).join('')}</div>
-        <button class="inventory-button${maxed ? ' inventory-button-quiet' : ' inventory-button-forge'}" type="button" data-action="allocateTalent" data-talent-id="${def.id}" ${maxed || availablePoints <= 0 ? 'disabled' : ''}>
-          ${maxed ? 'MAXED' : `LEARN (+1)`}
+        <button class="${maxed ? 'inventory-button inventory-button-quiet' : 'diablo-gold-btn talent-learn-btn'}" type="button" data-action="allocateTalent" data-talent-id="${def.id}" ${maxed || availablePoints <= 0 ? 'disabled' : ''}>
+          ${maxed ? '已满级' : '升级 (+1)'}
         </button>
       `
       return card
     }))
 
     statsRoot.replaceChildren(
-      statRow('MAX VITALITY', String(stats.maxHealth)),
-      statRow('ATTACK POWER', `+${stats.attackPower}`),
-      statRow('DAMAGE', `+${stats.damagePercent}%`),
-      statRow('CRIT CHANCE', `${stats.critChance}%`),
-      statRow('LIFE ON KILL', `+${stats.lifeOnKill}`),
-      statRow('COOLDOWN RED.', `${stats.cooldownReduction}%`),
-      statRow('MOVE SPEED', `+${stats.moveSpeedPercent}%`),
+      statRow('最大生命', String(stats.maxHealth)),
+      statRow('攻击力', `+${stats.attackPower}`),
+      statRow('伤害加成', `+${stats.damagePercent}%`),
+      statRow('暴击率', `${stats.critChance}%`),
+      statRow('击杀回血', `+${stats.lifeOnKill}`),
+      statRow('冷却缩减', `${stats.cooldownReduction}%`),
+      statRow('移动速度', `+${stats.moveSpeedPercent}%`),
     )
 
     capacity.textContent = `${inventory.items.length} / ${INVENTORY_CAPACITY}`
     const lowCount = inventory.items.filter((it) => it.rarity === 'common' || it.rarity === 'magic').length
     batchSalvageBtn.hidden = lowCount === 0
-    batchSalvageBtn.textContent = `SALVAGE LOW (${lowCount})`
+    batchSalvageBtn.textContent = `一键分解低阶 (${lowCount})`
     const cells: HTMLElement[] = []
     for (let index = 0; index < INVENTORY_CAPACITY; index += 1) {
       const item = inventory.items[index]
@@ -626,7 +666,7 @@ export function createInventoryPanel(
     if (!item) {
       const hint = document.createElement('p')
       hint.className = 'inventory-hint'
-      hint.textContent = 'Select an item to inspect, compare, and equip it. Walk over drops to pick them up.'
+      hint.textContent = '点击左侧装备或行囊物品查看属性、对比提升、铁匠强化、重铸词条或分解换取金币。'
       detail.replaceChildren(hint)
       return
     }
@@ -643,7 +683,7 @@ export function createInventoryPanel(
     const meta = document.createElement('span')
     meta.className = 'inventory-item-meta'
     const upg = getItemUpgradeLevel(item)
-    meta.textContent = `${item.rarity.toUpperCase()} ${SLOT_LABELS[item.slot].toUpperCase()} · iLVL ${item.itemLevel}${upg > 0 ? ` · FORGE +${upg}` : ''}${isEquipped ? ' · EQUIPPED' : ''}`
+    meta.textContent = `${RARITY_ZH[item.rarity] ?? item.rarity}${SLOT_SHORT[item.slot]} · 装等 ${item.itemLevel}${upg > 0 ? ` · 强化 +${upg}` : ''}${isEquipped ? ' · 已穿戴' : ''}`
     nodes.push(meta)
 
     const lines = document.createElement('ul')
@@ -698,27 +738,27 @@ export function createInventoryPanel(
     if (isEquipped) {
       primary.dataset.action = 'unequip'
       primary.dataset.slot = item.slot
-      primary.textContent = 'UNEQUIP'
+      primary.textContent = '卸下装备'
       primary.disabled = inventory.items.length >= INVENTORY_CAPACITY
-      if (primary.disabled) primary.title = 'Bag is full'
+      if (primary.disabled) primary.title = '行囊已满'
     } else {
       primary.dataset.action = 'equip'
       primary.dataset.itemId = item.id
-      primary.textContent = 'EQUIP'
+      primary.textContent = '穿戴装备'
     }
     actions.append(primary)
 
     const upgradeCost = getUpgradeCost(item)
     const upgradeBtn = document.createElement('button')
     upgradeBtn.type = 'button'
-    upgradeBtn.className = 'inventory-button inventory-button-forge'
+    upgradeBtn.className = 'diablo-gold-btn'
     upgradeBtn.dataset.action = 'upgrade'
     upgradeBtn.dataset.itemId = item.id
     if (upgradeCost === null) {
-      upgradeBtn.textContent = 'MAX +5'
+      upgradeBtn.textContent = '已满阶 +5'
       upgradeBtn.disabled = true
     } else {
-      upgradeBtn.textContent = `FORGE +${upg + 1} (${upgradeCost}G)`
+      upgradeBtn.textContent = `铁匠强化 +${upg + 1} (${upgradeCost} 金币)`
       upgradeBtn.disabled = profile.gold < upgradeCost
     }
     actions.append(upgradeBtn)
@@ -729,7 +769,7 @@ export function createInventoryPanel(
       reforgeBtn.className = 'inventory-button inventory-button-reforge'
       reforgeBtn.dataset.action = 'reforge'
       reforgeBtn.dataset.itemId = item.id
-      reforgeBtn.textContent = `REFORGE (${REFORGE_GOLD_COST}G)`
+      reforgeBtn.textContent = `重铸词条 (${REFORGE_GOLD_COST} 金币)`
       reforgeBtn.disabled = profile.gold < REFORGE_GOLD_COST
       actions.append(reforgeBtn)
     }
@@ -741,7 +781,7 @@ export function createInventoryPanel(
       salvage.className = 'inventory-button inventory-button-quiet'
       salvage.dataset.action = 'salvage'
       salvage.dataset.itemId = item.id
-      salvage.textContent = pendingDiscardId === item.id ? `CONFIRM (+${salvageValue}G)` : `SALVAGE +${salvageValue}G`
+      salvage.textContent = pendingDiscardId === item.id ? `确认分解 (+${salvageValue} 金币)` : `分解 +${salvageValue} 金币`
       actions.append(salvage)
     }
     nodes.push(actions)
@@ -768,6 +808,7 @@ export function createInventoryPanel(
       rerender()
     },
     dispose() {
+      heroShowcase.destroy()
       overlay.removeEventListener('click', handleClick)
       closeButton.removeEventListener('click', handleClose)
       telemetry.removeEventListener('change', handleTelemetry)

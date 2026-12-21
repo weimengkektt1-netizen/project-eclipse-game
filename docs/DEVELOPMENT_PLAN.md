@@ -359,11 +359,17 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Supports crafting random gems (`120 G`), upgrading Rank `1 → 5` (`90 × Rank` Gold), swapping/unsocketing into stash, Elite (`22%`) and Boss (`55%`) gem drops, full derived stat & Hero Power integration, and `saveSchema` persistence.
   - Added rotating **Diablo Immortal Bounty Board (`BOUNTIES [B]`)** with 3 live-tracked contracts per cycle (`Sanctum Purge`, `Elite Hunter`, `Warden Vanquisher` awarding +1 Random Legendary Gem), one-click `CLAIM REWARD`, automatic cycle refresh with `+20%` scaled rewards when all 3 are claimed, and `!NB` claimable badges on the HUD `BAG` button.
 
+- **Commercial Dark-Fantasy AAA Visual & UI Overhaul (`public/art/`, `src/game/visuals/`, `src/game/ui/gemRevealOverlay.ts`, `src/game/ui/heroPreviewCanvas.ts`, `src/game/createPlayer.ts`, `src/game/createGame.ts`, `src/game.css`):**
+  - Replaced geometric SVGs with 8 bespoke **dark-fantasy painterly artworks** (`bg-sanctum.jpg` gothic eclipse cathedral backdrop, `hero-barbarian.jpg` / `hero-wizard.jpg` / `hero-demon-hunter.jpg` painted portraits, and 4 painted Legendary Gem artworks `gem-*.jpg`, totaling ~464 KB optimized).
+  - Upgraded 3D rendering with **`EffectComposer` + `UnrealBloomPass` + `ACESFilmicToneMapping`** (auto-bypassed on `LOW` preset), procedural **PBR carved gothic stone albedo + bump textures** (`proceduralTextures.ts`), flickering shrine lighting, **3D Slash Arc Ribbons + Hit Spark Bursts + Crit Shockwaves** (`combatVfx.ts`), and **42–65ms Impact Hit-Stop**.
+  - Added 3-tier **Legendary Gem Resonance Energy Wings** on all 3D heroes (`applyGemResonanceVisual`), embedded a **live drag-to-rotate 3D Hero Showcase** inside the Hero Sheet (`heroPreviewCanvas.ts`), and added a **Dramatic Legendary Gem Reveal Ceremony Overlay** (`gemRevealOverlay.ts`) with rotating celestial rays and holographic gem sheen.
+  - Overhauled Auth/Lobby, Combat HUD, and the 5-tab Hero Sheet (`英雄圣典`) into unified regal Chinese typography, ornate antique-gold obsidian frames (`.diablo-ornate`), forged metallic gold CTAs (`.diablo-gold-btn`), and rising lobby ember particles.
+
 **Testing / acceptance completed**
 
-- `npm run build` passes cleanly (`index` ~263 kB / 77.7 kB gzip, `vendor-three` 545.88 kB / 135.16 kB gzip; 0 new npm dependencies).
+- `npm run build` passes cleanly (`index` ~273 kB / 82.5 kB gzip, `vendor-three` 566 kB / 140 kB gzip; 0 new npm dependencies).
 - `npm test` passes 46/46 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, `talentsAndTier3.test.ts`, `diabloImmortalLoop.test.ts`, and `gemsAndBounties.test.ts`).
-- Live E2E browser verification (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors, including the 5-tab Hero Sheet (`GEAR [I]`, `SKILLS [K]`, `TALENTS [T]`, `GEMS [G]`, `BOUNTIES [B]`), live Bounty kill tracking & reward claim, Legendary Gem crafting (`120G`) → Weapon socketing → Rank `1 → 2` upgrade (`90G`) & Power Score scaling, plus previous full Supabase cloud auth/save/leaderboard checks.
+- Live browser verification (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors and 0 404 image errors: verified painted cathedral Auth backdrop, UnrealBloomPass 3D combat VFX & painted HUD portrait, live 3D Hero Showcase turntable with golden Resonance Wings (`微光羽翼 · 共鸣 3 阶`), full-screen Legendary Gem Reveal Ceremony (`凤凰灰烬`), and zero-overlap mobile landscape layout.
 - Physical Android device testing remains unverified.
 
 ## Stage 10 - Multiplayer feasibility — future planning gate only
