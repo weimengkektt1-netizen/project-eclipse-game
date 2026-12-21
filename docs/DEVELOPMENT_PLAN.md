@@ -375,11 +375,16 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Automatically awards Pass Points on Elite kills (`+20`), Boss kills (`+50`), Bounty claims (`+60`), and Dungeon clears (`+80`, `+120` on Blood Moon), with full `saveSchema` persistence and live `!N` HUD/tab claim badges.
   - Localized all 3 dungeon routes, room titles, objectives, location banners, and the **50% Enrage-notched Boss HP bar** into cohesive dark-fantasy Chinese.
 
+- **Wave 5 — Cinema Floating HUD, Circular Skill Medallions, Multi-Stage Sky-Blade & Eclipse Rune VFX, and Ambient Weather (`src/game/visuals/runeTextures.ts`, `src/game/visuals/ambientWeather.ts`, `src/game/visuals/combatVfx.ts`, `src/game/combat/createEnemyPresentation.ts`, `src/game/createGame.ts`, `src/game.css`):**
+  - Redesigned active gameplay UI into an uncluttered **>88% open Cinema Floating HUD**: borderless top-left serif stage/objective tracker, top-right circular gold-rimmed Bag/Gold/Portrait/Fullscreen/Pause medallions (telemetry hidden cleanly by default), bottom-left circular utility medallions (`Q`, `Space`, `G`, `B`), bottom-center **ornate spear-tipped crimson Vitality bar** with **delayed damage-drain trail** & glowing orb-tipped resource filament, bottom-right **circular painted Skill medallions** (`1`–`4` with radial conic cooldown sweeps) + **notched golden Ultimate ring (`R`)**, and a luminous desktop diamond reticle.
+  - Added procedural high-contrast additive VFX textures (`runeTextures.ts`: Gothic Eclipse Magic Circle, crackling lightning/energy surge, feathered crescent slash ribbon, organic impact splashes) and multi-stage **Sky-Blade Barrage** (ground Rune Array + 5 plunging spectral blades + colossal central sword + shockwave) triggered on Ultimates, Skill 3, and Lightning Core procs.
+  - Added **3D Ambient Weather Streaks** (`ambientWeather.ts`: diagonal moonlit ashfall, volcanic embers, astral dust, crimson Blood Moon ash), incandescent **white-gold enemy silhouette hit-flash + recoil stagger**, and dynamic **Camera FOV Punch** on crits, skills, and Boss takedowns.
+
 **Testing / acceptance completed**
 
-- `npm run build` passes cleanly (`index` ~289 kB / 88.1 kB gzip, `vendor-three` 567 kB / 140 kB gzip; 0 new npm dependencies).
-- `npm test` passes 49/49 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, `talentsAndTier3.test.ts`, `diabloImmortalLoop.test.ts`, `gemsAndBounties.test.ts`, and `shrinesAndSets.test.ts`).
-- Live full-run browser verification (`http://localhost:5173/`, `1280x720`) passed with 0 console/page errors and 0 failed requests: cleared Gloam Sanctum (Elite + Boss + Exit Portal) + claimed Bounties to reach `210 / 1000` Codex points, claimed Tier 1 (`+150G`) and Tier 2 (`染血翡翠` full-screen reveal ceremony), and confirmed pure-Chinese Dungeon HUD & 10-tier Battle Pass layout.
+- `npm run build` passes cleanly (`index` ~303 kB / 91.8 kB gzip, `vendor-three` 570 kB / 140 kB gzip; 0 new npm dependencies).
+- `npm test` passes 49/49 automated unit tests across all 11 test files.
+- Live browser verification (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors and 0 failed requests: verified zero-overlap bounding boxes across all Cinema HUD & mobile touch regions, hidden-by-default telemetry, radial cooldown sweeps, ambient streaks, and mid-combat **Sky-Blade Barrage + Eclipse Rune Array + Crackling Lightning VFX**.
 - Physical Android device testing remains unverified.
 
 ## Stage 10 - Multiplayer feasibility — future planning gate only

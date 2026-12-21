@@ -295,12 +295,15 @@ export function updateEnemyPresentation(
   }
   presentation.healthBar.visible = alive
 
-  // Hit flash & frost-slow visual feedback
+  // Hit flash (incandescent white-gold silhouette pop) & frost-slow visual feedback
   const slowed = combat.slowRemaining > 0
-  presentation.bodyMaterial.emissive.setHex(slowed ? 0x3b8ec4 : presentation.baseEmissiveHex)
+  const hitFlash = Math.min(1, combat.hitFlashRemaining / 0.16)
+  presentation.bodyMaterial.emissive.setHex(
+    hitFlash > 0.05 ? 0xffe4a8 : slowed ? 0x3b8ec4 : presentation.baseEmissiveHex,
+  )
   presentation.bodyMaterial.emissiveIntensity = (slowed ? 0.55 : 0.08)
-    + (presentation.elite ? 0.16 : 0)
-    + Math.min(1, combat.hitFlashRemaining / 0.16) * 1.55
+    + (presentation.elite ? 0.18 : 0)
+    + hitFlash * 2.65
 
   presentation.telegraph.visible = alive
     && combat.state === 'attack'
@@ -326,9 +329,9 @@ export function updateEnemyPresentation(
   }
 
   presentation.root.visible = true
-  const scale = presentation.elite ? 1.24 : 1
-  presentation.root.scale.set(scale, scale, scale)
-  presentation.body.rotation.set(0, 0, 0)
+  const scale = (presentation.elite ? 1.24 : 1) * (1 + hitFlash * 0.08)
+  presentation.root.scale.set(scale, scale * (1 - hitFlash * 0.05), scale)
+  presentation.body.rotation.set(-hitFlash * 0.22, 0, 0)
   presentation.body.position.y = 0
 
   // Articulated locomotion & attack poses

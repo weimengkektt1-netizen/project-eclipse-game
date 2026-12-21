@@ -25,6 +25,7 @@ import {
   createPlayer,
 } from './createPlayer'
 import { CombatVfxSystem } from './visuals/combatVfx'
+import { AmbientWeatherSystem } from './visuals/ambientWeather'
 import { createGemRevealOverlay } from './ui/gemRevealOverlay'
 import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
@@ -408,12 +409,23 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const canvas = document.createElement('canvas')
   canvas.className = 'game-canvas'
   canvas.tabIndex = 0
-  canvas.setAttribute('aria-label', 'PROJECT ECLIPSE ruined arena. Click here to focus keyboard movement.')
+  canvas.setAttribute('aria-label', '暗蚀纪元 3D 地牢战场')
   canvas.setAttribute('role', 'application')
   shell.append(canvas)
 
+  const cinemaVignette = document.createElement('div')
+  cinemaVignette.className = 'cinema-vignette'
+  cinemaVignette.setAttribute('aria-hidden', 'true')
+  shell.append(cinemaVignette)
+
+  const cinemaReticle = document.createElement('div')
+  cinemaReticle.className = 'cinema-reticle'
+  cinemaReticle.setAttribute('aria-hidden', 'true')
+  cinemaReticle.hidden = true
+  shell.append(cinemaReticle)
+
   const brand = document.createElement('header')
-  brand.className = 'brand'
+  brand.className = 'brand is-cinema-hidden'
   brand.innerHTML = `
     <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
     <div>
@@ -424,78 +436,131 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   `
   shell.append(brand)
 
+  // Top-right floating circular utility medallions (Bag/Gold, Hero Portrait, Fullscreen, Pause)
+  const topRightCluster = document.createElement('div')
+  topRightCluster.className = 'cinema-top-right'
+  topRightCluster.innerHTML = `
+    <div class="cinema-bag-stack">
+      <button class="cinema-circle-btn hud-bag-button" type="button" data-bag-toggle aria-label="打开英雄圣典与行囊">
+        <span class="cinema-btn-icon">${getUiIcon('gold', 22)}</span>
+        <strong class="cinema-badge" data-bag-count>0</strong>
+        <kbd class="cinema-side-key">I</kbd>
+      </button>
+      <div class="hud-gold-pill cinema-gold-caption" data-hud-gold>0 金币</div>
+    </div>
+    <button class="cinema-circle-btn cinema-hero-btn hud-class-button" type="button" data-class-toggle aria-label="切换英雄职业">
+      <span class="cinema-portrait-ring" data-hero-portrait></span>
+      <kbd class="cinema-side-key">C</kbd>
+    </button>
+    <button class="cinema-circle-btn hud-fullscreen-btn" type="button" data-fullscreen-toggle aria-label="切换全屏">${getUiIcon('fullscreen', 18)}<span class="sr-only">全屏</span></button>
+    <button class="cinema-circle-btn cinema-pause-btn hud-menu-button" type="button" data-menu-toggle aria-label="打开圣所菜单">
+      <span class="cinema-pause-bars" aria-hidden="true"><i></i><i></i></span>
+    </button>
+  `
+  shell.append(topRightCluster)
+  const fullscreenBtn = topRightCluster.querySelector<HTMLButtonElement>('[data-fullscreen-toggle]')!
+
+  // Bottom-left circular utility & defensive medallions (Flask Q, Dodge Space, Gems G, Bounties B)
+  const bottomLeftCluster = document.createElement('div')
+  bottomLeftCluster.className = 'cinema-bottom-left'
+  bottomLeftCluster.innerHTML = `
+    <div class="cinema-slot-col">
+      <button class="cinema-medallion hud-flask-button" type="button" data-flask-button aria-label="饮用生命血瓶">
+        <span class="cinema-medallion-art">${getUiIcon('flask', 28)}</span>
+        <strong class="cinema-badge" data-flask-charges>3</strong>
+        <span class="cinema-cd-sweep" data-flask-fill aria-hidden="true"></span>
+      </button>
+      <span class="cinema-keycap">Q</span>
+    </div>
+    <div class="cinema-slot-col">
+      <button class="cinema-medallion cinema-dodge-btn" type="button" data-dodge-button aria-label="闪避翻滚">
+        <span class="cinema-medallion-art">${getSkillIcon('dodge', 32)}</span>
+        <span class="cinema-cd-sweep" data-dodge-fill aria-hidden="true"></span>
+      </button>
+      <span class="cinema-keycap">Space</span>
+    </div>
+    <div class="cinema-slot-col">
+      <button class="cinema-medallion cinema-small-medallion" type="button" data-open-gems-quick aria-label="传奇宝石">
+        <span class="cinema-medallion-art">${getUiIcon('power', 20)}</span>
+      </button>
+      <span class="cinema-keycap">G</span>
+    </div>
+    <div class="cinema-slot-col">
+      <button class="cinema-medallion cinema-small-medallion" type="button" data-open-bounties-quick aria-label="悬赏与战令">
+        <span class="cinema-medallion-art">${getUiIcon('defense', 20)}</span>
+        <strong class="cinema-badge" data-bounty-quick-badge hidden>0</strong>
+      </button>
+      <span class="cinema-keycap">B</span>
+    </div>
+  `
+  shell.append(bottomLeftCluster)
+
+  // Bottom-center ornate spear-tipped Vitality, Delayed-Drain, Resource Orb & XP Bar
   const combatHud = document.createElement('section')
-  combatHud.className = 'combat-hud'
-  combatHud.setAttribute('aria-label', '角色状态栏')
+  combatHud.className = 'combat-hud cinema-vitality-bar'
+  combatHud.setAttribute('aria-label', '角色生命与能量栏')
   combatHud.innerHTML = `
-    <div class="combat-hud-top">
-      <div class="combat-portrait-wrap" data-hero-portrait></div>
-      <div class="combat-bars-wrap">
-        <div class="combat-hud-heading"><span class="combat-hero-title"><em class="combat-class-icon" data-class-icon></em>Lv.<em data-level-value>1</em> · <em data-class-label>野蛮人</em></span><strong data-health-value>100 / 100</strong></div>
-        <div class="combat-health-track"><span data-health-fill></span><span class="combat-shield-fill" data-shield-fill></span></div>
-        <div class="combat-hud-heading combat-resource-heading"><span data-resource-label>怒气</span><strong data-resource-value>0 / 100</strong></div>
-        <div class="combat-resource-track"><span data-resource-fill></span></div>
-      </div>
-    </div>
-    <div class="combat-hud-heading combat-xp-heading"><span>经验值</span><strong data-xp-value>0 / 100</strong></div>
-    <div class="combat-xp-track"><span data-xp-fill></span></div>
     <div class="hud-buffs" data-hud-buffs hidden></div>
-    <div class="hud-utility-row">
-      <button class="hud-flask-button" type="button" data-flask-button aria-label="饮用生命药水">
-        <kbd>Q</kbd>
-        <span class="hud-flask-label">${getUiIcon('flask', 15)} 血瓶</span>
-        <strong data-flask-charges>3 / 3</strong>
-        <span class="hud-skill-cooldown" data-flask-fill aria-hidden="true"></span>
-      </button>
-      <div class="hud-gold-pill" data-hud-gold>0 金币</div>
+    <div class="cinema-hp-readout">
+      <span class="cinema-hp-line" aria-hidden="true"></span>
+      <strong data-health-value>100 / 100</strong>
+      <span class="cinema-hp-line" aria-hidden="true"></span>
     </div>
-    <div class="hud-action-row">
-      <button class="hud-bag-button" type="button" data-bag-toggle aria-label="打开角色与背包">
-        <span>角色</span>
-        <strong data-bag-count>0 / ${INVENTORY_CAPACITY}</strong>
-        <kbd>I</kbd>
-      </button>
-      <button class="hud-class-button" type="button" data-class-toggle aria-label="切换英雄">
-        <span>英雄</span>
-        <kbd>C</kbd>
-      </button>
-      <button class="hud-menu-button" type="button" data-menu-toggle aria-label="打开菜单">
-        <span>菜单</span>
-        <kbd>ESC</kbd>
-      </button>
+    <div class="cinema-spear-frame">
+      <svg class="spear-cap spear-cap-left" viewBox="0 0 36 18" aria-hidden="true"><path d="M0 9 L16 3 L36 6 V12 L16 15 Z" fill="url(#sgL)" stroke="#f6d88b" stroke-width="0.9"/><defs><linearGradient id="sgL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe7a8"/><stop offset="100%" stop-color="#8c5a1e"/></linearGradient></defs></svg>
+      <div class="combat-health-track cinema-hp-track">
+        <span class="cinema-hp-drain" data-health-drain></span>
+        <span data-health-fill></span>
+        <span class="combat-shield-fill" data-shield-fill></span>
+        <i class="hp-tick" style="left:25%"></i>
+        <i class="hp-tick" style="left:50%"></i>
+        <i class="hp-tick" style="left:75%"></i>
+      </div>
+      <svg class="spear-cap spear-cap-right" viewBox="0 0 36 18" aria-hidden="true"><path d="M36 9 L20 3 L0 6 V12 L20 15 Z" fill="url(#sgR)" stroke="#f6d88b" stroke-width="0.9"/><defs><linearGradient id="sgR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8c5a1e"/><stop offset="100%" stop-color="#ffe7a8"/></linearGradient></defs></svg>
     </div>
+    <div class="cinema-resource-wrap">
+      <div class="combat-resource-track cinema-resource-track">
+        <span data-resource-fill></span>
+      </div>
+      <i class="cinema-resource-orb" aria-hidden="true"></i>
+    </div>
+    <div class="cinema-hero-caption">
+      <em class="combat-class-icon" data-class-icon></em>
+      <span>Lv.<em data-level-value>1</em> · <em data-class-label>野蛮人</em></span>
+      <span class="cinema-cap-sep">·</span>
+      <span data-resource-label>怒气</span>
+      <strong data-resource-value>0 / 100</strong>
+      <span class="cinema-cap-sep">·</span>
+      <span class="cinema-xp-inline" data-xp-value>0 / 100</span>
+    </div>
+    <div class="combat-xp-track cinema-xp-filament"><span data-xp-fill></span></div>
   `
   shell.append(combatHud)
 
-  const fullscreenBtn = document.createElement('button')
-  fullscreenBtn.type = 'button'
-  fullscreenBtn.className = 'hud-fullscreen-btn'
-  fullscreenBtn.setAttribute('data-fullscreen-toggle', '')
-  fullscreenBtn.setAttribute('aria-label', 'Toggle fullscreen mode')
-  fullscreenBtn.innerHTML = `${getUiIcon('fullscreen', 14)}<span>全屏</span>`
-  shell.append(fullscreenBtn)
-
+  // Bottom-right circular skill medallions (1-4) + larger notched golden Ultimate ring (R)
   const desktopSkillBar = document.createElement('section')
-  desktopSkillBar.className = 'desktop-skill-bar'
-  desktopSkillBar.setAttribute('aria-label', 'Class active skills')
+  desktopSkillBar.className = 'desktop-skill-bar cinema-skill-bar'
+  desktopSkillBar.setAttribute('aria-label', '职业技能栏')
   desktopSkillBar.innerHTML = `${SKILL_SLOTS.map((slot, index) => `
-    <button class="desktop-skill-tile" type="button" data-skill-slot="${slot}" aria-label="Skill ${index + 1}">
-      <em class="desktop-skill-icon" data-skill-icon="${slot}"></em>
-      <span class="desktop-skill-text">
-        <span class="desktop-skill-top"><kbd>${index + 1}</kbd><strong data-skill-meta="${slot}">--</strong></span>
-        <span class="desktop-skill-name" data-skill-name="${slot}">S${index + 1}</span>
-      </span>
-      <span class="hud-skill-cooldown" data-skill-fill="${slot}" aria-hidden="true"></span>
-    </button>
+    <div class="cinema-slot-col">
+      <button class="desktop-skill-tile cinema-skill-circle" type="button" data-skill-slot="${slot}" aria-label="技能 ${index + 1}">
+        <em class="desktop-skill-icon cinema-skill-art" data-skill-icon="${slot}"></em>
+        <span class="hud-skill-cooldown cinema-cd-sweep" data-skill-fill="${slot}" aria-hidden="true"></span>
+        <strong class="cinema-cd-num" data-skill-meta="${slot}"></strong>
+        <span class="desktop-skill-name sr-only" data-skill-name="${slot}">S${index + 1}</span>
+      </button>
+      <span class="cinema-keycap">${index + 1}</span>
+    </div>
   `).join('')}
-    <button class="desktop-skill-tile desktop-ultimate-tile" type="button" data-ultimate-button aria-label="Activate Ultimate Skill">
-      <em class="desktop-skill-icon">${getSkillIcon('ultimate', 30)}</em>
-      <span class="desktop-skill-text">
-        <span class="desktop-skill-top"><kbd>R</kbd><strong data-ultimate-meta>0%</strong></span>
-        <span class="desktop-skill-name" data-ultimate-name>WRATH</span>
-      </span>
-      <span class="hud-ultimate-fill" data-ultimate-fill aria-hidden="true"></span>
-    </button>`
+    <div class="cinema-slot-col cinema-ult-col">
+      <button class="desktop-skill-tile desktop-ultimate-tile cinema-ult-circle" type="button" data-ultimate-button aria-label="释放终极觉醒技能">
+        <em class="desktop-skill-icon cinema-skill-art">${getSkillIcon('ultimate', 44)}</em>
+        <span class="hud-ultimate-fill cinema-ult-ring" data-ultimate-fill aria-hidden="true"></span>
+        <strong class="cinema-ult-pct" data-ultimate-meta>0%</strong>
+        <span class="desktop-skill-name sr-only" data-ultimate-name>WRATH</span>
+      </button>
+      <span class="cinema-keycap cinema-keycap-ult">R</span>
+    </div>`
   shell.append(desktopSkillBar)
   const dungeonHud: DungeonHud = createDungeonHud(shell)
 
@@ -584,12 +649,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const webglValue = debugPanel.querySelector<HTMLElement>('[data-webgl]')
   const heldValue = debugPanel.querySelector<HTMLElement>('[data-held]')
   const actionValue = debugPanel.querySelector<HTMLElement>('[data-actions]')
-  const heroPortraitEl = combatHud.querySelector<HTMLElement>('[data-hero-portrait]')
+  const heroPortraitEl = topRightCluster.querySelector<HTMLElement>('[data-hero-portrait]')
   const classIconEl = combatHud.querySelector<HTMLElement>('[data-class-icon]')
   const levelValue = combatHud.querySelector<HTMLElement>('[data-level-value]')
   const classLabel = combatHud.querySelector<HTMLElement>('[data-class-label]')
   const healthValue = combatHud.querySelector<HTMLElement>('[data-health-value]')
   const healthFill = combatHud.querySelector<HTMLElement>('[data-health-fill]')
+  const healthDrain = combatHud.querySelector<HTMLElement>('[data-health-drain]')
   const shieldFill = combatHud.querySelector<HTMLElement>('[data-shield-fill]')
   const resourceLabel = combatHud.querySelector<HTMLElement>('[data-resource-label]')
   const resourceValue = combatHud.querySelector<HTMLElement>('[data-resource-value]')
@@ -597,14 +663,19 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const xpValue = combatHud.querySelector<HTMLElement>('[data-xp-value]')
   const xpFill = combatHud.querySelector<HTMLElement>('[data-xp-fill]')
   const hudBuffs = combatHud.querySelector<HTMLElement>('[data-hud-buffs]')
-  const flaskButton = combatHud.querySelector<HTMLButtonElement>('[data-flask-button]')
-  const flaskCharges = combatHud.querySelector<HTMLElement>('[data-flask-charges]')
-  const flaskFill = combatHud.querySelector<HTMLElement>('[data-flask-fill]')
-  const hudGold = combatHud.querySelector<HTMLElement>('[data-hud-gold]')
-  const bagToggle = combatHud.querySelector<HTMLButtonElement>('[data-bag-toggle]')
-  const bagCount = combatHud.querySelector<HTMLElement>('[data-bag-count]')
-  const classToggle = combatHud.querySelector<HTMLButtonElement>('[data-class-toggle]')
-  const menuToggle = combatHud.querySelector<HTMLButtonElement>('[data-menu-toggle]')
+  const flaskButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-flask-button]')
+  const flaskCharges = bottomLeftCluster.querySelector<HTMLElement>('[data-flask-charges]')
+  const flaskFill = bottomLeftCluster.querySelector<HTMLElement>('[data-flask-fill]')
+  const dodgeQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-dodge-button]')
+  const dodgeQuickFill = bottomLeftCluster.querySelector<HTMLElement>('[data-dodge-fill]')
+  const gemsQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-open-gems-quick]')
+  const bountiesQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-open-bounties-quick]')
+  const bountyQuickBadge = bottomLeftCluster.querySelector<HTMLElement>('[data-bounty-quick-badge]')
+  const hudGold = topRightCluster.querySelector<HTMLElement>('[data-hud-gold]')
+  const bagToggle = topRightCluster.querySelector<HTMLButtonElement>('[data-bag-toggle]')
+  const bagCount = topRightCluster.querySelector<HTMLElement>('[data-bag-count]')
+  const classToggle = topRightCluster.querySelector<HTMLButtonElement>('[data-class-toggle]')
+  const menuToggle = topRightCluster.querySelector<HTMLButtonElement>('[data-menu-toggle]')
   const locationName = location.querySelector<HTMLElement>('[data-location-name]')
   const locationSub = location.querySelector<HTMLElement>('[data-location-sub]')
   const dismissPortrait = portraitNotice.querySelector<HTMLButtonElement>('[data-dismiss-portrait]')
@@ -727,6 +798,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const dropPresentation = new DropPresentation(scene)
   const effectPresentation = new EffectPresentation(scene)
   const combatVfx = new CombatVfxSystem(scene)
+  const ambientWeather = new AmbientWeatherSystem(scene)
   let player = createPlayer(roster.selectedClass)
   applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
   applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
@@ -760,6 +832,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     const route = getDungeonRoute(roster.selectedDungeon)
     const isBloodMoon = Boolean(roster.bloodMoon)
     environment.setAtmosphere(route.id, isBloodMoon)
+    ambientWeather.setAtmosphere(route.id, isBloodMoon)
     combatSystem.setHostileDamageMultiplier(
       route.damageMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.damageMultiplier : 1),
     )
@@ -778,6 +851,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let runLevelsGained = 0
   let runElapsedSeconds = 0
   let cameraShake = 0
+  let fovKick = 0
+  let baseResponsiveFov = BASE_CAMERA_FOV
+  let delayedHealthFraction = 1
   let hitStopRemaining = 0
   let pendingFlaskClick = false
   let pendingUltimateClick = false
@@ -873,35 +949,39 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
     if (event.type === 'ultimateActivated') {
       const def = ULTIMATE_DEFINITIONS[event.classId]
-      cameraShake = Math.max(cameraShake, 0.36)
-      hitStopRemaining = Math.max(hitStopRemaining, 0.055)
-      combatVfx.spawnShockwave(pPos.x, pPos.z, 0xffcc4d, 4.2, 0.45)
-      combatVfx.spawnHitBurst(pPos.x, 1.1, pPos.z, 0xffd966, 16, 1.45)
+      cameraShake = Math.max(cameraShake, 0.38)
+      fovKick = Math.max(fovKick, 2.8)
+      hitStopRemaining = Math.max(hitStopRemaining, 0.06)
+      combatVfx.spawnSkyBladeBarrage(pPos.x, pPos.z, classVfxColor, 0xffdc72)
       floatingText.spawn(pPos, `${def.zhName}!`, 'banner')
       notifications.notify(`${def.zhName}觉醒`, 'legendary', '+40% 伤害 · +25% 移速 · 霸体护盾')
       return
     }
-    if (event.type === 'attackStarted' && event.attackerId === playerEntity.id && playerEntity.classId === 'barbarian') {
-      const stage = (event.comboStage === 2 ? 2 : event.comboStage === 3 ? 3 : 1) as 1 | 2 | 3
-      combatVfx.spawnSlashArc(
-        pPos.x,
-        pPos.z,
-        playerEntity.components.transform.rotationY,
-        stage === 3 ? 0xff7b33 : classVfxColor,
-        1.55,
-        stage,
-      )
+    if (event.type === 'attackStarted' && event.attackerId === playerEntity.id) {
+      if (playerEntity.classId === 'barbarian') {
+        const stage = (event.comboStage === 2 ? 2 : event.comboStage === 3 ? 3 : 1) as 1 | 2 | 3
+        combatVfx.spawnSlashArc(
+          pPos.x,
+          pPos.z,
+          playerEntity.components.transform.rotationY,
+          stage === 3 ? 0xff7b33 : classVfxColor,
+          1.75,
+          stage,
+        )
+      }
     }
     if (event.type === 'entityDefeated' && event.attackerId === playerEntity.id) {
       const deadTarget = gameState.entities.get(event.targetId)
       if (deadTarget) {
         const dp = deadTarget.components.transform.position
         const isHighTier = deadTarget.kind === 'boss' || (deadTarget.kind === 'enemy' && deadTarget.enemyType === 'ashenReaverElite')
-        combatVfx.spawnHitBurst(dp.x, 0.9, dp.z, isHighTier ? 0xff9633 : 0xd9483b, isHighTier ? 16 : 10, isHighTier ? 1.35 : 1.0)
+        combatVfx.spawnHitBurst(dp.x, 0.9, dp.z, isHighTier ? 0xff9633 : 0xd9483b, isHighTier ? 18 : 11, isHighTier ? 1.4 : 1.05)
+        combatVfx.spawnBloodDecal(dp.x, dp.z, isHighTier ? 0xff6230 : 0xa81c2e, isHighTier ? 1.85 : 1.1)
         if (isHighTier) {
-          combatVfx.spawnShockwave(dp.x, dp.z, 0xffaa33, 3.6, 0.42)
-          hitStopRemaining = Math.max(hitStopRemaining, 0.065)
-          cameraShake = Math.max(cameraShake, 0.3)
+          combatVfx.spawnRuneArray(dp.x, dp.z, 0xffb84d, 3.6, 0.95)
+          hitStopRemaining = Math.max(hitStopRemaining, 0.068)
+          cameraShake = Math.max(cameraShake, 0.34)
+          fovKick = Math.max(fovKick, 2.4)
         }
       }
       const count = registerKillStreak(killStreak)
@@ -914,18 +994,27 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
     }
     if (event.type === 'skillUsed') {
-      cameraShake = Math.max(cameraShake, 0.16)
-      combatVfx.spawnShockwave(pPos.x, pPos.z, classVfxColor, 2.3, 0.28)
+      cameraShake = Math.max(cameraShake, 0.18)
+      fovKick = Math.max(fovKick, 1.35)
+      if (event.slot === 'skill3') {
+        const fx = pPos.x + Math.sin(playerEntity.components.transform.rotationY) * 2.2
+        const fz = pPos.z + Math.cos(playerEntity.components.transform.rotationY) * 2.2
+        combatVfx.spawnSkyBladeBarrage(fx, fz, classVfxColor, 0xffd86b)
+      } else {
+        combatVfx.spawnRuneArray(pPos.x, pPos.z, classVfxColor, 2.75, 0.72)
+      }
       if (playerEntity.classId === 'barbarian') {
-        combatVfx.spawnSlashArc(pPos.x, pPos.z, playerEntity.components.transform.rotationY, 0xff8c38, 2.05, 3)
+        combatVfx.spawnSlashArc(pPos.x, pPos.z, playerEntity.components.transform.rotationY, 0xff8c38, 2.2, 3)
       }
     } else if (event.type === 'attackHit' && event.isCrit) {
-      cameraShake = Math.max(cameraShake, 0.22)
-      hitStopRemaining = Math.max(hitStopRemaining, 0.042)
+      cameraShake = Math.max(cameraShake, 0.24)
+      fovKick = Math.max(fovKick, 1.6)
+      hitStopRemaining = Math.max(hitStopRemaining, 0.045)
     } else if (event.type === 'attackHit' && event.isHeavy) {
       cameraShake = Math.max(cameraShake, 0.16)
     } else if (event.type === 'playerDamaged') {
-      cameraShake = Math.max(cameraShake, 0.22)
+      cameraShake = Math.max(cameraShake, 0.24)
+      combatVfx.spawnBloodDecal(pPos.x, pPos.z, 0xd92638, 1.35)
     }
     if (event.type === 'playerHealed') {
       const target = gameState.entities.get(event.targetId)
@@ -941,7 +1030,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (!target) return
     const tp = target.components.transform.position
     if (event.type === 'playerDamaged') {
-      combatVfx.spawnHitBurst(tp.x, 1.0, tp.z, 0xe03a3a, 7, 0.9)
+      combatVfx.spawnHitBurst(tp.x, 1.0, tp.z, 0xe03a3a, 8, 0.95)
       floatingText.spawn(tp, `-${event.amount}`, 'playerDamage')
     } else {
       combatVfx.spawnHitBurst(
@@ -949,11 +1038,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         1.0,
         tp.z,
         event.isGemProc ? 0x66ccff : event.isCrit ? 0xffd24d : classVfxColor,
-        event.isCrit ? 12 : 6,
-        event.isCrit ? 1.28 : 0.95,
+        event.isCrit ? 14 : 7,
+        event.isCrit ? 1.32 : 0.98,
       )
-      if (event.isCrit || event.isGemProc) {
-        combatVfx.spawnShockwave(tp.x, tp.z, event.isGemProc ? 0x66ccff : 0xffc845, event.isGemProc ? 2.8 : 1.9, 0.26)
+      if (event.isGemProc) {
+        combatVfx.spawnSkyBladeBarrage(tp.x, tp.z, 0x66d8ff, 0xffe082)
+      } else if (event.isCrit) {
+        combatVfx.spawnShockwave(tp.x, tp.z, 0xffc845, 2.2, 0.28)
+        combatVfx.spawnBloodDecal(tp.x, tp.z, 0xff7038, 1.05)
       }
       floatingText.spawn(
         tp,
@@ -1056,7 +1148,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     ) * 180 / Math.PI
 
     camera.aspect = aspect
-    camera.fov = Math.min(MAX_CAMERA_FOV, Math.max(BASE_CAMERA_FOV, responsiveFov))
+    baseResponsiveFov = Math.min(MAX_CAMERA_FOV, Math.max(BASE_CAMERA_FOV, responsiveFov))
+    camera.fov = baseResponsiveFov
     camera.updateProjectionMatrix()
   }
   updateCameraProjection(window.innerWidth, window.innerHeight)
@@ -1140,6 +1233,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     syncCombatPresentation(0)
     camera.position.copy(player.root.position).add(cameraOffset)
     cameraTarget.copy(player.root.position).add(playerFocusOffset)
+    fovKick = 0
+    delayedHealthFraction = 1
+    camera.fov = baseResponsiveFov
+    camera.updateProjectionMatrix()
     camera.lookAt(cameraTarget)
     camera.updateMatrixWorld()
     lastPanelUpdate = 0
@@ -1248,9 +1345,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const syncFullscreenButton = (active = isFullscreenActive(), refreshPanels = true): void => {
     fullscreenBtn.dataset.active = String(active)
     fullscreenBtn.innerHTML = active
-      ? `${getUiIcon('exitFullscreen', 14)}<span>退出</span>`
-      : `${getUiIcon('fullscreen', 14)}<span>全屏</span>`
-    fullscreenBtn.setAttribute('aria-label', active ? 'Exit fullscreen mode' : 'Enter fullscreen mode')
+      ? `${getUiIcon('exitFullscreen', 18)}<span class="sr-only">退出全屏</span>`
+      : `${getUiIcon('fullscreen', 18)}<span class="sr-only">全屏</span>`
+    fullscreenBtn.setAttribute('aria-label', active ? '退出全屏' : '开启全屏')
     if (refreshPanels) refreshInventoryPanel()
   }
 
@@ -1608,12 +1705,40 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     const slot = button.dataset.skillSlot as SkillActionSlot
     if (SKILL_SLOTS.includes(slot)) debugActionPresses[slot] = true
   }
+  const handleDodgeQuickClick = (): void => {
+    if (gameState.mode !== 'playing') return
+    debugActionPresses.dodge = true
+  }
+  const handleGemsQuickClick = (): void => {
+    if (runResultOverlay.isVisible) return
+    inventoryPanel.toggle('gems')
+  }
+  const handleBountiesQuickClick = (): void => {
+    if (runResultOverlay.isVisible) return
+    inventoryPanel.toggle('bounties')
+  }
+  const handleCanvasPointerMove = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse' || gameState.mode !== 'playing') {
+      cinemaReticle.hidden = true
+      return
+    }
+    cinemaReticle.hidden = false
+    cinemaReticle.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`
+  }
+  const handleCanvasPointerLeave = (): void => {
+    cinemaReticle.hidden = true
+  }
   bagToggle.addEventListener('click', handleBagToggle)
   classToggle.addEventListener('click', handleClassToggle)
   menuToggle.addEventListener('click', handleMenuToggle)
   flaskButton.addEventListener('click', handleFlaskClick)
+  dodgeQuickButton?.addEventListener('click', handleDodgeQuickClick)
+  gemsQuickButton?.addEventListener('click', handleGemsQuickClick)
+  bountiesQuickButton?.addEventListener('click', handleBountiesQuickClick)
   ultimateButton.addEventListener('click', handleUltimateClick)
   desktopSkillBar.addEventListener('click', handleDesktopSkillClick)
+  canvas.addEventListener('pointermove', handleCanvasPointerMove)
+  canvas.addEventListener('pointerleave', handleCanvasPointerLeave)
 
   const handleShortcutKeyDown = (event: KeyboardEvent): void => {
     if (event.isComposing || event.metaKey || event.altKey || event.ctrlKey || event.repeat) return
@@ -1807,6 +1932,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     elapsedTime += delta
     environment.update(elapsedTime)
     combatVfx.update(delta)
+    ambientWeather.update(delta, playerEntity.components.transform.position.x, playerEntity.components.transform.position.z)
+    const hpRatio = Math.max(0, playerEntity.components.health.current / Math.max(1, playerEntity.components.health.maximum))
+    if (hpRatio >= delayedHealthFraction) {
+      delayedHealthFraction = hpRatio
+    } else {
+      delayedHealthFraction = Math.max(hpRatio, delayedHealthFraction - delta * 0.42)
+    }
+    if (healthDrain) healthDrain.style.transform = `scaleX(${delayedHealthFraction})`
 
     const inputState = input.getMovement()
     const touchMovement = touchControls.getMovement()
@@ -2015,6 +2148,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       camera.position.x += jitterX
       camera.position.y += jitterY
     }
+    if (fovKick > 0.02) {
+      fovKick = Math.max(0, fovKick - delta * 14)
+      camera.fov = baseResponsiveFov + fovKick
+      camera.updateProjectionMatrix()
+    } else if (camera.fov !== baseResponsiveFov) {
+      camera.fov = baseResponsiveFov
+      camera.updateProjectionMatrix()
+    }
     camera.lookAt(cameraTarget)
     camera.updateMatrixWorld()
     floatingText.update(camera, window.innerWidth, window.innerHeight, delta)
@@ -2034,10 +2175,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     entityValue.textContent = `${playerEntity.id} / ${classDef.name.toUpperCase()}`
     statusLabel.textContent = `HP / ${classDef.resource.label}`
     statusValue.textContent = `${playerEntity.components.health.current} / ${Math.floor(resource.current)}`
+    const classZhMap: Readonly<Record<PlayerClassId, string>> = {
+      barbarian: '野蛮人',
+      wizard: '法师',
+      demonHunter: '恶魔猎手',
+    }
+    const resourceZhMap: Readonly<Record<ResourceKind, string>> = {
+      rage: '怒气',
+      mana: '法力',
+      focus: '专注',
+    }
     levelValue.textContent = String(profile.progression.level)
     classLabel.textContent = characterName
-      ? `${characterName} · ${classDef.name.toUpperCase()}`
-      : classDef.name.toUpperCase()
+      ? `${characterName} · ${classZhMap[playerEntity.classId]}`
+      : classZhMap[playerEntity.classId]
     combatHud.dataset.resourceKind = resource.kind
     healthValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.health.maximum}`
     healthFill.style.transform = `scaleX(${playerEntity.components.health.current / playerEntity.components.health.maximum})`
@@ -2045,12 +2196,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       ? Math.min(1, buffs.shieldAmount / playerEntity.components.health.maximum)
       : 0
     shieldFill.style.transform = `scaleX(${shieldFraction})`
-    resourceLabel.textContent = classDef.resource.label
+    resourceLabel.textContent = resourceZhMap[resource.kind]
     resourceValue.textContent = `${Math.floor(resource.current)} / ${resource.maximum}`
     resourceFill.style.transform = `scaleX(${resource.current / resource.maximum})`
     const xpProgress = getXpProgress(profile.progression)
     xpValue.textContent = xpProgress.isMaxLevel
-      ? 'MAX'
+      ? '已满级'
       : `${xpProgress.current} / ${xpProgress.required}`
     xpFill.style.transform = `scaleX(${xpProgress.fraction})`
 
@@ -2058,19 +2209,19 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (buffs.shieldRemaining > 0 && buffs.shieldAmount > 0) {
       const tag = document.createElement('span')
       tag.className = 'hud-buff-tag'
-      tag.textContent = `SHIELD ${Math.round(buffs.shieldAmount)}`
+      tag.textContent = `护盾 ${Math.round(buffs.shieldAmount)}`
       buffTags.push(tag)
     }
     if (buffs.damageBonusRemaining > 0) {
       const tag = document.createElement('span')
       tag.className = 'hud-buff-tag is-damage'
-      tag.textContent = `DMG +${Math.round((buffs.damageBonusMultiplier - 1) * 100)}%`
+      tag.textContent = `伤害 +${Math.round((buffs.damageBonusMultiplier - 1) * 100)}%`
       buffTags.push(tag)
     }
     if (buffs.speedBonusRemaining > 0) {
       const tag = document.createElement('span')
       tag.className = 'hud-buff-tag is-speed'
-      tag.textContent = `SPD +${Math.round((buffs.speedBonusMultiplier - 1) * 100)}%`
+      tag.textContent = `移速 +${Math.round((buffs.speedBonusMultiplier - 1) * 100)}%`
       buffTags.push(tag)
     }
     hudBuffs.hidden = buffTags.length === 0
@@ -2083,7 +2234,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       for (const slot of SKILL_SLOTS) {
         const ui = desktopSkillEls.get(slot)!
         const skillId = classDef.skills[slot].id
-        ui.icon.innerHTML = getSkillIcon(skillId, 30)
+        ui.icon.innerHTML = getSkillIcon(skillId, 44)
         touchControls.setActionIcon(slot, getSkillIcon(skillId, 22))
       }
       touchControls.setActionIcon('attack', getSkillIcon('basic', 26))
@@ -2101,9 +2252,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const ui = desktopSkillEls.get(slot)!
       ui.name.textContent = spec.shortLabel
       ui.meta.textContent = slotState.cooldownRemaining > 0
-        ? `${slotState.cooldownRemaining.toFixed(1)}s`
-        : spec.cost > 0 ? `${spec.cost} ${classDef.resource.label.slice(0, 3)}` : 'FREE'
-      ui.fill.style.transform = `scaleX(${cdFraction})`
+        ? `${Math.ceil(slotState.cooldownRemaining)}`
+        : ''
+      ui.fill.style.setProperty('--cd-deg', `${Math.round(cdFraction * 360)}deg`)
+      ui.fill.style.opacity = cdFraction > 0.01 ? '1' : '0'
       ui.button.dataset.ready = String(ready)
       ui.button.title = `${spec.name}: ${spec.description}`
       touchControls.setSkillState(slot, spec.shortLabel, hasResource, cdFraction)
@@ -2116,22 +2268,32 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       && !playerEntity.components.health.isDead
       && playerEntity.components.health.current < playerEntity.components.health.maximum
     flaskCharges.textContent = flask.cooldownRemaining > 0
-      ? `${flask.cooldownRemaining.toFixed(1)}s`
-      : `${flask.charges} / ${flask.maxCharges}`
-    flaskFill.style.transform = `scaleX(${flaskCdFraction})`
+      ? `${Math.ceil(flask.cooldownRemaining)}`
+      : `${flask.charges}`
+    flaskFill.style.setProperty('--cd-deg', `${Math.round(flaskCdFraction * 360)}deg`)
+    flaskFill.style.opacity = flaskCdFraction > 0.01 ? '1' : '0'
     flaskButton.dataset.ready = String(flaskUsable)
-    hudGold.textContent = `${profile.gold.toLocaleString()} G`
+
+    const dodgeCdFrac = playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId)
+    if (dodgeQuickFill) {
+      dodgeQuickFill.style.setProperty('--cd-deg', `${Math.round(dodgeCdFrac * 360)}deg`)
+      dodgeQuickFill.style.opacity = dodgeCdFrac > 0.01 ? '1' : '0'
+    }
+
+    hudGold.textContent = `${profile.gold.toLocaleString()} 金币`
     const freeTalents = getAvailableTalentPoints(profile.progression.level, profile.talents)
     const claimableBounties = countClaimableBounties(profile.bounties) + countClaimableCodexTiers(profile.codex)
     bagToggle.classList.toggle('has-talents', freeTalents > 0 || claimableBounties > 0)
     bagCount.textContent = claimableBounties > 0
-      ? `!${claimableBounties}奖`
+      ? `!${claimableBounties}`
       : freeTalents > 0
-        ? `★${freeTalents}点`
-        : `${profile.inventory.items.length} / ${INVENTORY_CAPACITY}`
-    touchControls.setDodgeCooldown(
-      playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId),
-    )
+        ? `+${freeTalents}`
+        : String(profile.inventory.items.length)
+    if (bountyQuickBadge) {
+      bountyQuickBadge.hidden = claimableBounties <= 0
+      bountyQuickBadge.textContent = String(claimableBounties)
+    }
+    touchControls.setDodgeCooldown(dodgeCdFrac)
     const ult = playerEntity.combat.ultimate
     const ultDef = ULTIMATE_DEFINITIONS[playerEntity.classId]
     const ultPct = Math.round((ult.charge / ult.maxCharge) * 100)
@@ -2139,8 +2301,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     ultimateName.textContent = ultDef.shortLabel
     ultimateMeta.textContent = ult.activeRemaining > 0
       ? `${ult.activeRemaining.toFixed(1)}s`
-      : ultReady ? 'READY!' : `${ultPct}%`
-    ultimateFill.style.transform = `scaleX(${ult.activeRemaining > 0 ? ult.activeRemaining / 10 : ult.charge / ult.maxCharge})`
+      : ultReady ? '觉醒' : `${ultPct}%`
+    const ultFillFrac = ult.activeRemaining > 0 ? ult.activeRemaining / 10 : ult.charge / ult.maxCharge
+    ultimateFill.style.setProperty('--ult-deg', `${Math.round(ultFillFrac * 360)}deg`)
     ultimateButton.dataset.ready = String(ultReady)
     ultimateButton.dataset.active = String(ult.activeRemaining > 0)
     touchControls.setUltimateState(
@@ -2547,8 +2710,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       classToggle.removeEventListener('click', handleClassToggle)
       menuToggle.removeEventListener('click', handleMenuToggle)
       flaskButton.removeEventListener('click', handleFlaskClick)
+      dodgeQuickButton?.removeEventListener('click', handleDodgeQuickClick)
+      gemsQuickButton?.removeEventListener('click', handleGemsQuickClick)
+      bountiesQuickButton?.removeEventListener('click', handleBountiesQuickClick)
       ultimateButton.removeEventListener('click', handleUltimateClick)
       fullscreenBtn.removeEventListener('click', handleFullscreenToggle)
+      canvas.removeEventListener('pointermove', handleCanvasPointerMove)
+      canvas.removeEventListener('pointerleave', handleCanvasPointerLeave)
       unsubscribeFullscreen()
       dismissPortrait.removeEventListener('click', handleDismissPortrait)
       desktopSkillBar.removeEventListener('click', handleDesktopSkillClick)
@@ -2560,6 +2728,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       runResultOverlay.dispose()
       gemRevealOverlay.destroy()
       shrinePresentation.dispose()
+      ambientWeather.dispose()
       combatVfx.dispose()
       composer?.dispose()
       notifications.dispose()

@@ -1,13 +1,17 @@
 import {
   AdditiveBlending,
+  BoxGeometry,
+  ConeGeometry,
   DoubleSide,
   Group,
   Mesh,
   MeshBasicMaterial,
   OctahedronGeometry,
+  PlaneGeometry,
   RingGeometry,
   Scene,
 } from 'three'
+import { getCombatVfxTextures } from './runeTextures'
 
 interface SlashArcVfx {
   mesh: Mesh
@@ -36,25 +40,48 @@ interface ShockRingVfx {
   elapsed: number
   duration: number
   maxScale: number
+  spinSpeed: number
+}
+
+interface SkyBladeVfx {
+  group: Group
+  materials: MeshBasicMaterial[]
+  elapsed: number
+  duration: number
+  startY: number
+  endY: number
+  impacted: boolean
+  impactX: number
+  impactZ: number
+  impactColor: number
+  isGiant: boolean
 }
 
 /**
- * Lightweight pooled 3D combat VFX system (glowing slash ribbons, hit sparks,
- * critical impact rings) engineered to shine with UnrealBloomPass.
+ * Multi-stage AAA 3D combat VFX engine:
+ * - Feathered glowing crescent weapon slash ribbons
+ * - Rotating Gothic Eclipse ground magic arrays + crackling lightning/energy bursts
+ * - Plunging colossal sky-blades & orbiting spectral swords (Diablo / Wuxia showstopper)
+ * - Radial impact splashes, shockwaves & blooming hit spark fountains
  */
 export class CombatVfxSystem {
   private readonly root = new Group()
-  private readonly slashGeo = new RingGeometry(0.55, 1.38, 22, 1, -Math.PI * 0.42, Math.PI * 0.84)
-  private readonly ringGeo = new RingGeometry(0.68, 1.0, 28)
+  private readonly planeGeo = new PlaneGeometry(2.4, 2.4)
+  private readonly ringGeo = new RingGeometry(0.68, 1.0, 32)
   private readonly sparkGeo = new OctahedronGeometry(0.085, 0)
+  private readonly bladeGeo = new ConeGeometry(0.14, 1.8, 4)
+  private readonly hiltGeo = new BoxGeometry(0.54, 0.1, 0.1)
+  private readonly handleGeo = new BoxGeometry(0.09, 0.42, 0.09)
   private readonly slashes: SlashArcVfx[] = []
   private readonly sparks: SparkParticle[] = []
   private readonly rings: ShockRingVfx[] = []
+  private readonly skyBlades: SkyBladeVfx[] = []
 
   constructor(scene: Scene) {
     this.root.name = 'combat-vfx-root'
-    this.slashGeo.rotateX(-Math.PI / 2)
+    this.planeGeo.rotateX(-Math.PI / 2)
     this.ringGeo.rotateX(-Math.PI / 2)
+    this.bladeGeo.rotateX(Math.PI) // point blade tip downward
     scene.add(this.root)
   }
 
@@ -63,34 +90,220 @@ export class CombatVfxSystem {
     z: number,
     facingY: number,
     colorHex: number,
-    radius = 1.45,
+    radius = 1.65,
     comboStage: 1 | 2 | 3 = 1,
   ): void {
+    const tex = getCombatVfxTextures()
     const dir = comboStage === 2 ? -1 : 1
     const material = new MeshBasicMaterial({
       color: colorHex,
+      map: tex?.slashArc ?? null,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.96,
       blending: AdditiveBlending,
       depthWrite: false,
       side: DoubleSide,
     })
-    const mesh = new Mesh(this.slashGeo, material)
-    mesh.position.set(x, 0.92 + (comboStage === 3 ? 0.1 : 0), z)
-    const startRotY = facingY - Math.PI / 2 - dir * 0.55
+    const mesh = new Mesh(this.planeGeo, material)
+    mesh.position.set(x, 0.94 + (comboStage === 3 ? 0.12 : 0), z)
+    const startRotY = facingY - Math.PI / 2 - dir * 0.72
     mesh.rotation.y = startRotY
-    mesh.rotation.z = dir * 0.16
-    const baseScale = radius * (comboStage === 3 ? 1.24 : 1.0)
+    mesh.rotation.z = dir * (comboStage === 3 ? 0.24 : 0.15)
+    const baseScale = radius * (comboStage === 3 ? 1.32 : 1.05)
     mesh.scale.setScalar(baseScale)
     this.root.add(mesh)
     this.slashes.push({
       mesh,
       material,
       elapsed: 0,
-      duration: comboStage === 3 ? 0.24 : 0.18,
+      duration: comboStage === 3 ? 0.28 : 0.2,
       startRotY,
-      sweepDelta: dir * 1.15,
+      sweepDelta: dir * 1.45,
       baseScale,
+    })
+  }
+
+  spawnRuneArray(
+    x: number,
+    z: number,
+    colorHex: number,
+    radius = 3.2,
+    duration = 0.95,
+  ): void {
+    const tex = getCombatVfxTextures()
+    // Layer 1: rotating carved Eclipse Magic Circle
+    const circleMat = new MeshBasicMaterial({
+      color: colorHex,
+      map: tex?.runeCircle ?? null,
+      transparent: true,
+      opacity: 0.92,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    })
+    const circle = new Mesh(this.planeGeo, circleMat)
+    circle.position.set(x, 0.08, z)
+    circle.scale.setScalar(radius * 0.35)
+    this.root.add(circle)
+    this.rings.push({
+      mesh: circle,
+      material: circleMat,
+      elapsed: 0,
+      duration,
+      maxScale: radius,
+      spinSpeed: 1.4,
+    })
+
+    // Layer 2: crackling radial lightning/energy surge
+    if (tex?.energyBurst) {
+      const burstMat = new MeshBasicMaterial({
+        color: 0xffffff,
+        map: tex.energyBurst,
+        transparent: true,
+        opacity: 0.9,
+        blending: AdditiveBlending,
+        depthWrite: false,
+        side: DoubleSide,
+      })
+      const burst = new Mesh(this.planeGeo, burstMat)
+      burst.position.set(x, 0.14, z)
+      burst.scale.setScalar(radius * 0.28)
+      this.root.add(burst)
+      this.rings.push({
+        mesh: burst,
+        material: burstMat,
+        elapsed: 0,
+        duration: duration * 0.52,
+        maxScale: radius * 1.15,
+        spinSpeed: -2.6,
+      })
+    }
+  }
+
+  /**
+   * Showstopper multi-stage plunge spell: ground Eclipse Rune Array + 5 hovering golden-hilted
+   * spectral blades + a colossal radiant central greatsword plunging down into a shockwave!
+   */
+  spawnSkyBladeBarrage(
+    x: number,
+    z: number,
+    bladeColor = 0x6ce0ff,
+    hiltColor = 0xffd66b,
+  ): void {
+    this.spawnRuneArray(x, z, bladeColor, 3.4, 1.05)
+
+    // Giant central plunging sword
+    this.createFallingSword(x, z, 1.85, 6.2, 1.35, 0.72, bladeColor, hiltColor, 0, true)
+
+    // 5 orbiting perimeter spectral blades plunging at dramatic angles
+    for (let i = 0; i < 5; i += 1) {
+      const angle = (i / 5) * Math.PI * 2 + 0.3
+      const dist = 1.65 + (i % 2) * 0.45
+      const sx = x + Math.cos(angle) * dist
+      const sz = z + Math.sin(angle) * dist
+      this.createFallingSword(
+        sx,
+        sz,
+        0.72,
+        4.4 + (i % 3) * 0.5,
+        0.9,
+        0.66 + i * 0.04,
+        bladeColor,
+        hiltColor,
+        (i - 2) * 0.14,
+        false,
+      )
+    }
+  }
+
+  private createFallingSword(
+    x: number,
+    z: number,
+    scale: number,
+    startY: number,
+    endY: number,
+    duration: number,
+    bladeColor: number,
+    hiltColor: number,
+    tiltZ: number,
+    isGiant: boolean,
+  ): void {
+    const g = new Group()
+    g.position.set(x, startY, z)
+    g.rotation.z = tiltZ
+    g.rotation.x = tiltZ * 0.5
+    g.scale.setScalar(scale)
+
+    const bladeMat = new MeshBasicMaterial({
+      color: bladeColor,
+      transparent: true,
+      opacity: 0.95,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    })
+    const coreMat = new MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    })
+    const hiltMat = new MeshBasicMaterial({
+      color: hiltColor,
+      transparent: true,
+      opacity: 0.98,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    })
+
+    const blade = new Mesh(this.bladeGeo, bladeMat)
+    blade.position.y = 0
+    const core = new Mesh(this.bladeGeo, coreMat)
+    core.scale.set(0.45, 0.92, 0.45)
+    const hilt = new Mesh(this.hiltGeo, hiltMat)
+    hilt.position.y = 0.92
+    const handle = new Mesh(this.handleGeo, hiltMat)
+    handle.position.y = 1.15
+    g.add(blade, core, hilt, handle)
+
+    this.root.add(g)
+    this.skyBlades.push({
+      group: g,
+      materials: [bladeMat, coreMat, hiltMat],
+      elapsed: 0,
+      duration,
+      startY,
+      endY,
+      impacted: false,
+      impactX: x,
+      impactZ: z,
+      impactColor: bladeColor,
+      isGiant,
+    })
+  }
+
+  spawnBloodDecal(x: number, z: number, colorHex = 0xd92638, radius = 1.15): void {
+    const tex = getCombatVfxTextures()
+    const material = new MeshBasicMaterial({
+      color: colorHex,
+      map: tex?.splashDecal ?? null,
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false,
+      side: DoubleSide,
+    })
+    const mesh = new Mesh(this.planeGeo, material)
+    mesh.position.set(x, 0.04, z)
+    mesh.rotation.y = Math.random() * Math.PI * 2
+    mesh.scale.setScalar(radius * 0.45)
+    this.root.add(mesh)
+    this.rings.push({
+      mesh,
+      material,
+      elapsed: 0,
+      duration: 0.95,
+      maxScale: radius,
+      spinSpeed: 0,
     })
   }
 
@@ -102,10 +315,10 @@ export class CombatVfxSystem {
     count = 8,
     speedMultiplier = 1,
   ): void {
-    const clamped = Math.min(18, count)
+    const clamped = Math.min(20, count)
     for (let i = 0; i < clamped; i += 1) {
       const material = new MeshBasicMaterial({
-        color: i % 3 === 0 ? 0xfff0c8 : colorHex,
+        color: i % 3 === 0 ? 0xfff4d4 : colorHex,
         transparent: true,
         opacity: 1,
         blending: AdditiveBlending,
@@ -114,10 +327,10 @@ export class CombatVfxSystem {
       const mesh = new Mesh(this.sparkGeo, material)
       mesh.position.set(x, y, z)
       const angle = (Math.PI * 2 * i) / clamped + (Math.random() - 0.5) * 0.55
-      const horiz = (2.4 + Math.random() * 3.8) * speedMultiplier
-      const vy = (2.2 + Math.random() * 3.5) * speedMultiplier
-      const baseScale = (0.7 + Math.random() * 0.75) * (speedMultiplier > 1.1 ? 1.25 : 1)
-      mesh.scale.set(baseScale * 0.7, baseScale * 1.9, baseScale * 0.7)
+      const horiz = (2.6 + Math.random() * 4.2) * speedMultiplier
+      const vy = (2.5 + Math.random() * 3.8) * speedMultiplier
+      const baseScale = (0.72 + Math.random() * 0.78) * (speedMultiplier > 1.1 ? 1.28 : 1)
+      mesh.scale.set(baseScale * 0.65, baseScale * 2.1, baseScale * 0.65)
       this.root.add(mesh)
       this.sparks.push({
         mesh,
@@ -126,13 +339,13 @@ export class CombatVfxSystem {
         vy,
         vz: Math.sin(angle) * horiz,
         elapsed: 0,
-        duration: 0.24 + Math.random() * 0.2,
+        duration: 0.25 + Math.random() * 0.22,
         baseScale,
       })
     }
   }
 
-  spawnShockwave(x: number, z: number, colorHex: number, maxScale = 2.6, duration = 0.34): void {
+  spawnShockwave(x: number, z: number, colorHex: number, maxScale = 2.6, duration = 0.36): void {
     const material = new MeshBasicMaterial({
       color: colorHex,
       transparent: true,
@@ -145,7 +358,7 @@ export class CombatVfxSystem {
     mesh.position.set(x, 0.12, z)
     mesh.scale.setScalar(0.25)
     this.root.add(mesh)
-    this.rings.push({ mesh, material, elapsed: 0, duration, maxScale })
+    this.rings.push({ mesh, material, elapsed: 0, duration, maxScale, spinSpeed: 0 })
   }
 
   update(deltaSeconds: number): void {
@@ -161,8 +374,8 @@ export class CombatVfxSystem {
       }
       const ease = 1 - (1 - t) * (1 - t)
       s.mesh.rotation.y = s.startRotY + s.sweepDelta * ease
-      s.mesh.scale.setScalar(s.baseScale * (0.9 + ease * 0.25))
-      s.material.opacity = (1 - t) * 0.95
+      s.mesh.scale.setScalar(s.baseScale * (0.86 + ease * 0.34))
+      s.material.opacity = Math.pow(1 - t, 1.25) * 0.98
     }
 
     for (let i = this.sparks.length - 1; i >= 0; i -= 1) {
@@ -175,14 +388,14 @@ export class CombatVfxSystem {
         this.sparks.splice(i, 1)
         continue
       }
-      p.vy -= 11.5 * deltaSeconds
+      p.vy -= 12.2 * deltaSeconds
       p.mesh.position.x += p.vx * deltaSeconds
       p.mesh.position.y = Math.max(0.06, p.mesh.position.y + p.vy * deltaSeconds)
       p.mesh.position.z += p.vz * deltaSeconds
       p.mesh.rotation.x += 12 * deltaSeconds
       p.mesh.rotation.y += 9 * deltaSeconds
       const shrink = 1 - t
-      p.mesh.scale.set(p.baseScale * 0.65 * shrink, p.baseScale * 1.8 * shrink, p.baseScale * 0.65 * shrink)
+      p.mesh.scale.set(p.baseScale * 0.65 * shrink, p.baseScale * 2.0 * shrink, p.baseScale * 0.65 * shrink)
       p.material.opacity = shrink
     }
 
@@ -197,8 +410,36 @@ export class CombatVfxSystem {
         continue
       }
       const ease = 1 - Math.pow(1 - t, 3)
-      r.mesh.scale.setScalar(0.25 + (r.maxScale - 0.25) * ease)
-      r.material.opacity = (1 - t) * 0.88
+      r.mesh.scale.setScalar(0.32 + (r.maxScale - 0.32) * ease)
+      if (r.spinSpeed !== 0) r.mesh.rotation.y += r.spinSpeed * deltaSeconds
+      r.material.opacity = (1 - t * t) * 0.9
+    }
+
+    for (let i = this.skyBlades.length - 1; i >= 0; i -= 1) {
+      const b = this.skyBlades[i]
+      b.elapsed += deltaSeconds
+      const t = b.elapsed / b.duration
+      if (t >= 1) {
+        this.root.remove(b.group)
+        for (const m of b.materials) m.dispose()
+        this.skyBlades.splice(i, 1)
+        continue
+      }
+      // Fast dramatic plunge during first 24% of duration, then hover-vibrate & dissolve
+      const plungeT = Math.min(1, t / 0.24)
+      const plungeEase = plungeT * plungeT
+      b.group.position.y = b.startY + (b.endY - b.startY) * plungeEase
+      if (plungeT >= 1 && !b.impacted) {
+        b.impacted = true
+        if (b.isGiant) {
+          this.spawnShockwave(b.impactX, b.impactZ, b.impactColor, 3.8, 0.42)
+          this.spawnHitBurst(b.impactX, 0.9, b.impactZ, b.impactColor, 18, 1.45)
+        } else {
+          this.spawnHitBurst(b.impactX, 0.5, b.impactZ, b.impactColor, 5, 0.85)
+        }
+      }
+      const fade = t > 0.62 ? 1 - (t - 0.62) / 0.38 : 1
+      for (const m of b.materials) m.opacity = Math.max(0, fade * 0.95)
     }
   }
 
@@ -218,13 +459,21 @@ export class CombatVfxSystem {
       r.material.dispose()
     }
     this.rings.length = 0
+    for (const b of this.skyBlades) {
+      this.root.remove(b.group)
+      for (const m of b.materials) m.dispose()
+    }
+    this.skyBlades.length = 0
   }
 
   dispose(): void {
     this.clear()
-    this.slashGeo.dispose()
+    this.planeGeo.dispose()
     this.ringGeo.dispose()
     this.sparkGeo.dispose()
+    this.bladeGeo.dispose()
+    this.hiltGeo.dispose()
+    this.handleGeo.dispose()
     this.root.parent?.remove(this.root)
   }
 }

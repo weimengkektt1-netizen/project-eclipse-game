@@ -85,7 +85,7 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     bounties: createBountyBoard(1),
     codex: createCodexPassState(),
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null },
-    settings: { showTelemetry: true, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
+    settings: { showTelemetry: false, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }
 }
 
@@ -103,7 +103,7 @@ export function createRosterState(
       wizard: createCharacterProfile('wizard'),
       demonHunter: createCharacterProfile('demonHunter'),
     },
-    settings: { showTelemetry: true, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
+    settings: { showTelemetry: false, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }
 }
 
