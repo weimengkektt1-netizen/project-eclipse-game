@@ -188,3 +188,17 @@ Review attack, hit, dodge, enemy, and boss effects in browser screenshots at 128
 | Audio | Minimal optional local cues or temporary synthesis | Original/licensed ambience, class/enemy/boss effects, and music |
 | Persistence | Minimal versioned local save/reload | Local save of class/character progression, inventory/equipment, dungeon state, and settings |
 
+
+
+## 11. Stage 1–8 Asset and License Record (Offline Single-Player Build)
+
+All 3D models, environment props, combat effects, UI elements, and sound effects shipped in Stages 1–8 are **100% original procedural code** authored inside this repository. No third-party textures, 3D meshes, fonts, icon packs, audio files, or runtime network/CDN assets are used.
+
+| Asset Category | Source / Implementation | Status | License / Cost |
+|---|---|---|---|
+| Gloam Sanctum arena & dungeon gates | Procedural Three.js geometry (`createEnvironment.ts`, `createDungeonPresentation.ts`) | Placeholder / Prototype | Original project code ($0) |
+| Barbarian, Wizard, Demon Hunter hero silhouettes | Procedural Three.js groups (`createPlayer.ts`) | Placeholder / Prototype | Original project code ($0) |
+| Ashen Reaver, Elite Reaver, Ashen Warden Boss | Procedural Three.js meshes (`createEnemyPresentation.ts`, `createBossPresentation.ts`) | Placeholder / Prototype | Original project code ($0) |
+| Projectiles, AoE telegraphs, loot drops, damage digits | Pooled procedural Three.js meshes/lines (`createEffectPresentation.ts`, `createDropPresentation.ts`, `damageNumberPool.ts`) | Prototype | Original project code ($0) |
+| HUD, touch controls, modals, icons/typography | Code-drawn HTML/CSS (`game.css`, `touchControls.ts`, `ui/*.ts`, system fonts) | Prototype | Original project code ($0) |
+| Combat, skill, reward, and UI sound effects | Procedural Web Audio synthesizer (`src/game/audio/audioEngine.ts`, lazy gesture unlock, visibility suspend/resume, mute + master/SFX sliders) | Prototype (no background music yet) | Original project code ($0) |

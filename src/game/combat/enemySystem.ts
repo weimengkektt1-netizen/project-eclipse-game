@@ -27,6 +27,7 @@ export function updateEnemy(
   const definition = ENEMY_DEFINITIONS[enemy.enemyType]
 
   combat.hitFlashRemaining = Math.max(0, combat.hitFlashRemaining - delta)
+  combat.slowRemaining = Math.max(0, combat.slowRemaining - delta)
   if (enemy.components.health.isDead || combat.state === 'dead') {
     combat.state = 'dead'
     combat.deathElapsed = Math.min(0.62, combat.deathElapsed + delta)
@@ -90,10 +91,11 @@ export function updateEnemy(
         moveDirection.z = distance > 1e-6 ? dz / distance : 0
         enemy.components.transform.rotationY = Math.atan2(moveDirection.x, moveDirection.z)
         world.playerRadius = enemy.components.collider.radius
+        const slowMult = combat.slowRemaining > 0 ? 0.48 : 1
         movePlayerWithinArena(
           enemyPosition,
           moveDirection,
-          definition.movementSpeed * delta,
+          definition.movementSpeed * slowMult * delta,
           world,
         )
         return

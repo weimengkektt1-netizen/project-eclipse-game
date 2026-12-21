@@ -102,7 +102,7 @@ describe('Stage 7 Barbarian Preservation & Skill 1 (Sunder Cleave)', () => {
       1 / 60,
       (e) => events.push(e),
     )
-    assert.equal(player.combat.skill1.cooldownRemaining, 0)
+    assert.equal(player.combat.skills.skill1.cooldownRemaining, 0)
 
     // With 30 Rage, Sunder Cleave hits both e1 and e2 for 42 damage
     player.components.resource.current = 30
@@ -113,7 +113,7 @@ describe('Stage 7 Barbarian Preservation & Skill 1 (Sunder Cleave)', () => {
       (e) => events.push(e),
     )
     assert.equal(player.components.resource.current, 5)
-    assert.ok(player.combat.skill1.cooldownRemaining > 0)
+    assert.ok(player.combat.skills.skill1.cooldownRemaining > 0)
     assert.equal(e1.components.health.current, 64 - 18 - 42)
     assert.equal(e2.components.health.current, 64 - 42)
     assert.ok(events.some((e) => e.type === 'skillUsed' && e.skillId === 'sunderCleave'))

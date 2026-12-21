@@ -61,6 +61,7 @@ export function createAshenWardenEntity(
       nextAttack: 'heavyStrike',
       strikeResolved: false,
       hitFlashRemaining: 0,
+      slowRemaining: 0,
       deathElapsed: 0,
     },
   }

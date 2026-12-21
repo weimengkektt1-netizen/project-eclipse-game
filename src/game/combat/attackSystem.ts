@@ -102,7 +102,10 @@ export function getScaledAttackDamage(
   tuning: Readonly<AttackTuning>,
 ): number {
   const stats = player.components.stats
-  return Math.max(0, Math.round((tuning.damage + stats.attackPower) * stats.damageMultiplier))
+  const buffMult = player.combat.buffs.damageBonusRemaining > 0
+    ? player.combat.buffs.damageBonusMultiplier
+    : 1
+  return Math.max(0, Math.round((tuning.damage + stats.attackPower) * stats.damageMultiplier * buffMult))
 }
 
 function startAttack(

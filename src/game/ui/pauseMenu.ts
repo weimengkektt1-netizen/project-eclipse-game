@@ -1,0 +1,213 @@
+import type { AudioSettings } from '../audio/audioEngine'
+
+export interface PauseMenuView {
+  showTelemetry: boolean
+  audio: Readonly<AudioSettings>
+  audioState: string
+  saveStatus: string
+  className: string
+  level: number
+  clears: number
+}
+
+export interface PauseMenuCallbacks {
+  onResume(): void
+  onRestartRun(): void
+  onOpenInventory(): void
+  onOpenClassSelect(): void
+  onToggleTelemetry(show: boolean): void
+  onAudioChange(next: Partial<AudioSettings>): void
+  onOpenChange(open: boolean): void
+}
+
+export interface PauseMenu {
+  readonly isOpen: boolean
+  open(): void
+  close(): void
+  toggle(): void
+  render(view: PauseMenuView): void
+  dispose(): void
+}
+
+export function createPauseMenu(
+  container: HTMLElement,
+  callbacks: PauseMenuCallbacks,
+): PauseMenu {
+  const overlay = document.createElement('div')
+  overlay.className = 'pause-overlay'
+  overlay.hidden = true
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+  overlay.setAttribute('aria-labelledby', 'pause-title')
+  overlay.innerHTML = `
+    <section class="pause-panel">
+      <header class="pause-header">
+        <div>
+          <h2 id="pause-title">PAUSED</h2>
+          <span class="pause-subtitle" data-hero-meta>LEVEL 1 BARBARIAN · 0 CLEARS</span>
+        </div>
+        <button class="inventory-close" type="button" data-resume aria-label="Resume game">RESUME <kbd>ESC</kbd></button>
+      </header>
+
+      <div class="pause-actions">
+        <button class="inventory-button" type="button" data-resume-primary>RESUME GAME</button>
+        <button class="inventory-button inventory-button-quiet" type="button" data-open-inventory>INVENTORY <kbd>I</kbd></button>
+        <button class="inventory-button inventory-button-quiet" type="button" data-open-class>SELECT HERO <kbd>C</kbd></button>
+        <button class="inventory-button inventory-button-quiet" type="button" data-restart>RESTART DUNGEON</button>
+      </div>
+
+      <div class="pause-section">
+        <div class="pause-section-heading">
+          <span>AUDIO · ORIGINAL PROCEDURAL SFX</span>
+          <em data-audio-state>READY</em>
+        </div>
+        <label class="pause-toggle">
+          <input type="checkbox" data-audio-muted />
+          <span>MUTE ALL AUDIO</span>
+        </label>
+        <label class="pause-slider">
+          <span>MASTER VOLUME <strong data-master-label>70%</strong></span>
+          <input type="range" min="0" max="100" step="5" value="70" data-master-slider />
+        </label>
+        <label class="pause-slider">
+          <span>EFFECTS VOLUME <strong data-sfx-label>80%</strong></span>
+          <input type="range" min="0" max="100" step="5" value="80" data-sfx-slider />
+        </label>
+      </div>
+
+      <div class="pause-section">
+        <div class="pause-section-heading">
+          <span>DISPLAY &amp; LOCAL STORAGE</span>
+          <em data-save-status>OFFLINE</em>
+        </div>
+        <label class="pause-toggle">
+          <input type="checkbox" data-telemetry />
+          <span>SHOW LIVE TELEMETRY PANEL</span>
+        </label>
+      </div>
+
+      <footer class="pause-footer">
+        <span>OFFLINE SINGLE-PLAYER · NO NETWORK REQUIRED</span>
+        <span>KEYS: WASD · SPACE · 1–4 · I · C · ESC</span>
+      </footer>
+    </section>
+  `
+  container.append(overlay)
+
+  const query = <T extends HTMLElement>(selector: string): T => {
+    const found = overlay.querySelector<T>(selector)
+    if (!found) throw new Error(`Pause menu is missing "${selector}".`)
+    return found
+  }
+
+  const heroMeta = query('[data-hero-meta]')
+  const resumeHeader = query<HTMLButtonElement>('[data-resume]')
+  const resumePrimary = query<HTMLButtonElement>('[data-resume-primary]')
+  const openInventory = query<HTMLButtonElement>('[data-open-inventory]')
+  const openClass = query<HTMLButtonElement>('[data-open-class]')
+  const restartBtn = query<HTMLButtonElement>('[data-restart]')
+  const audioState = query('[data-audio-state]')
+  const mutedToggle = query<HTMLInputElement>('[data-audio-muted]')
+  const masterLabel = query('[data-master-label]')
+  const masterSlider = query<HTMLInputElement>('[data-master-slider]')
+  const sfxLabel = query('[data-sfx-label]')
+  const sfxSlider = query<HTMLInputElement>('[data-sfx-slider]')
+  const saveStatus = query('[data-save-status]')
+  const telemetryToggle = query<HTMLInputElement>('[data-telemetry]')
+
+  let isOpen = false
+  let lastView: PauseMenuView | null = null
+
+  const setOpen = (open: boolean): void => {
+    if (open === isOpen) return
+    isOpen = open
+    overlay.hidden = !open
+    if (open && lastView) render(lastView)
+    callbacks.onOpenChange(open)
+    if (open) resumePrimary.focus({ preventScroll: true })
+  }
+
+  const handleOverlayClick = (event: MouseEvent): void => {
+    if (event.target === overlay) setOpen(false)
+  }
+  const handleResume = (): void => {
+    setOpen(false)
+    callbacks.onResume()
+  }
+  const handleInventory = (): void => {
+    setOpen(false)
+    callbacks.onOpenInventory()
+  }
+  const handleClass = (): void => {
+    setOpen(false)
+    callbacks.onOpenClassSelect()
+  }
+  const handleRestart = (): void => {
+    setOpen(false)
+    callbacks.onRestartRun()
+  }
+  const handleMuted = (): void => callbacks.onAudioChange({ muted: mutedToggle.checked })
+  const handleMaster = (): void => {
+    const val = Number(masterSlider.value) / 100
+    masterLabel.textContent = `${Math.round(val * 100)}%`
+    callbacks.onAudioChange({ masterVolume: val })
+  }
+  const handleSfx = (): void => {
+    const val = Number(sfxSlider.value) / 100
+    sfxLabel.textContent = `${Math.round(val * 100)}%`
+    callbacks.onAudioChange({ sfxVolume: val })
+  }
+  const handleTelemetry = (): void => callbacks.onToggleTelemetry(telemetryToggle.checked)
+
+  overlay.addEventListener('click', handleOverlayClick)
+  resumeHeader.addEventListener('click', handleResume)
+  resumePrimary.addEventListener('click', handleResume)
+  openInventory.addEventListener('click', handleInventory)
+  openClass.addEventListener('click', handleClass)
+  restartBtn.addEventListener('click', handleRestart)
+  mutedToggle.addEventListener('change', handleMuted)
+  masterSlider.addEventListener('input', handleMaster)
+  sfxSlider.addEventListener('input', handleSfx)
+  telemetryToggle.addEventListener('change', handleTelemetry)
+
+  function render(view: PauseMenuView): void {
+    lastView = view
+    if (!isOpen) return
+    heroMeta.textContent = `LEVEL ${view.level} ${view.className.toUpperCase()} · ${view.clears} CLEARS`
+    audioState.textContent = view.audioState.toUpperCase()
+    mutedToggle.checked = view.audio.muted
+    const masterPct = Math.round(view.audio.masterVolume * 100)
+    const sfxPct = Math.round(view.audio.sfxVolume * 100)
+    masterSlider.value = String(masterPct)
+    masterLabel.textContent = `${masterPct}%`
+    sfxSlider.value = String(sfxPct)
+    sfxLabel.textContent = `${sfxPct}%`
+    masterSlider.disabled = view.audio.muted
+    sfxSlider.disabled = view.audio.muted
+    saveStatus.textContent = view.saveStatus
+    telemetryToggle.checked = view.showTelemetry
+  }
+
+  return {
+    get isOpen() {
+      return isOpen
+    },
+    open: () => setOpen(true),
+    close: () => setOpen(false),
+    toggle: () => setOpen(!isOpen),
+    render,
+    dispose() {
+      overlay.removeEventListener('click', handleOverlayClick)
+      resumeHeader.removeEventListener('click', handleResume)
+      resumePrimary.removeEventListener('click', handleResume)
+      openInventory.removeEventListener('click', handleInventory)
+      openClass.removeEventListener('click', handleClass)
+      restartBtn.removeEventListener('click', handleRestart)
+      mutedToggle.removeEventListener('change', handleMuted)
+      masterSlider.removeEventListener('input', handleMaster)
+      sfxSlider.removeEventListener('input', handleSfx)
+      telemetryToggle.removeEventListener('change', handleTelemetry)
+      overlay.remove()
+    },
+  }
+}

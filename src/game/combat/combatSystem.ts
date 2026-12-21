@@ -15,7 +15,7 @@ import { updateEnemy } from './enemySystem'
 import { updateBoss } from './bossSystem'
 import { updateAreaEffects, updateProjectiles } from './projectileSystem'
 import { gainResource, updatePlayerResource } from './resourceSystem'
-import { updateSkill1 } from './skillSystem'
+import { updateSkills } from './skillSystem'
 import type { CombatEvent } from './types'
 
 const MAX_SIMULATION_DELTA = 0.05
@@ -25,6 +25,9 @@ export interface CombatInputFrame {
   attackPressed: boolean
   dodgePressed: boolean
   skill1Pressed?: boolean
+  skill2Pressed?: boolean
+  skill3Pressed?: boolean
+  skill4Pressed?: boolean
   keyboard: Readonly<PlayerMovementInput>
   touch: Readonly<TouchMovementInput>
   lastTouch: Readonly<TouchMovementInput>
@@ -119,7 +122,19 @@ export class CombatSystem {
         )
     }
 
-    updateSkill1(state, player, Boolean(input.skill1Pressed), delta, this.playerWorld, emitWithResource)
+    updateSkills(
+      state,
+      player,
+      {
+        skill1: Boolean(input.skill1Pressed),
+        skill2: Boolean(input.skill2Pressed),
+        skill3: Boolean(input.skill3Pressed),
+        skill4: Boolean(input.skill4Pressed),
+      },
+      delta,
+      this.playerWorld,
+      emitWithResource,
+    )
     updateBasicAttack(state, player, input.attackPressed, delta, emitWithResource)
     updateProjectiles(state, this.playerWorld, delta, emitWithResource)
     updateAreaEffects(state, delta, emitWithResource)

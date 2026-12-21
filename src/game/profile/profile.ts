@@ -1,3 +1,5 @@
+import { DEFAULT_AUDIO_SETTINGS } from '../audio/audioEngine'
+import type { AudioSettings } from '../audio/audioEngine'
 import { createInventoryState } from '../loot/inventory'
 import type { InventoryState } from '../loot/inventory'
 import { createProgressionState } from '../progression/progression'
@@ -18,6 +20,7 @@ export const DUNGEON_CHECKPOINT_ORDER: readonly DungeonCheckpoint[] = [
 
 export interface ProfileSettings {
   showTelemetry: boolean
+  audio: AudioSettings
 }
 
 export interface CharacterProfile {
@@ -47,7 +50,7 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     inventory: createInventoryState(),
     nextItemSeq: 1,
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none' },
-    settings: { showTelemetry: true },
+    settings: { showTelemetry: true, audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }
 }
 
@@ -59,7 +62,7 @@ export function createRosterState(selectedClass: PlayerClassId = 'barbarian'): R
       wizard: createCharacterProfile('wizard'),
       demonHunter: createCharacterProfile('demonHunter'),
     },
-    settings: { showTelemetry: true },
+    settings: { showTelemetry: true, audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }
 }
 

@@ -102,8 +102,9 @@ export function createClassSelectPanel(
         </dl>
         <div class="class-card-kit">
           <div><strong>BASIC · ${def.basicAttackName}</strong><span>${def.basicAttackSummary}</span></div>
-          <div><strong>SKILL 1 · ${def.skill1.name}</strong><span>${def.skill1.description} (${def.skill1.cost} ${def.resource.label})</span></div>
-          <div><strong>DODGE · ${def.dodge.name}</strong><span>${def.dodge.distance.toFixed(1)}m · ${def.dodge.cooldown.toFixed(2)}s CD</span></div>
+          <div><strong>[1] ${def.skills.skill1.name}</strong><span>${def.skills.skill1.description} (${def.skills.skill1.cost} ${def.resource.label})</span></div>
+          <div><strong>[2] ${def.skills.skill2.name}</strong><span>${def.skills.skill2.description}</span></div>
+          <div><strong>[3] ${def.skills.skill3.name} · [4] ${def.skills.skill4.name}</strong><span>${def.skills.skill3.shortLabel} (${def.skills.skill3.cost}) / ${def.skills.skill4.shortLabel} (${def.skills.skill4.cost})</span></div>
         </div>
         <button class="inventory-button class-select-cta" type="button" data-select-class="${classId}" ${isSelected ? 'disabled' : ''}>
           ${isSelected ? 'ACTIVE HERO' : `PLAY ${def.name.toUpperCase()}`}

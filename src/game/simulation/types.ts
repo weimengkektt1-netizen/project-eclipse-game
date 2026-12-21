@@ -57,10 +57,20 @@ export interface SkillSlotState {
   activeTimer: number
 }
 
+export interface PlayerBuffState {
+  damageBonusRemaining: number
+  damageBonusMultiplier: number
+  speedBonusRemaining: number
+  speedBonusMultiplier: number
+  shieldAmount: number
+  shieldRemaining: number
+}
+
 export interface PlayerCombatState {
   basicAttack: BasicAttackState
   dodge: DodgeState
-  skill1: SkillSlotState
+  skills: Record<SkillActionSlot, SkillSlotState>
+  buffs: PlayerBuffState
   hitFlashRemaining: number
   deathElapsed: number
 }
@@ -111,6 +121,7 @@ export interface EnemyEntityState {
     attackDirection: PlanarDirection
     strikeResolved: boolean
     hitFlashRemaining: number
+    slowRemaining: number
     deathElapsed: number
   }
 }
@@ -138,6 +149,7 @@ export interface BossEntityState {
     nextAttack: BossAttackType
     strikeResolved: boolean
     hitFlashRemaining: number
+    slowRemaining: number
     deathElapsed: number
   }
 }
@@ -145,7 +157,12 @@ export interface BossEntityState {
 export type HostileEntityState = EnemyEntityState | BossEntityState
 export type GameEntityState = PlayerEntityState | HostileEntityState
 
-export type ProjectileKind = 'emberBolt' | 'duskBolt' | 'piercingBolt'
+export type ProjectileKind =
+  | 'emberBolt'
+  | 'duskBolt'
+  | 'piercingBolt'
+  | 'starlightLance'
+  | 'duskSnipe'
 
 export interface ProjectileState {
   id: number
@@ -164,7 +181,15 @@ export interface ProjectileState {
   resourceGainOnHit: number
 }
 
-export type AreaEffectKind = 'sunderCleave' | 'eclipseNova'
+export type AreaEffectKind =
+  | 'sunderCleave'
+  | 'ironRoar'
+  | 'ruinSlam'
+  | 'bloodWard'
+  | 'eclipseNova'
+  | 'frostRing'
+  | 'aetherWard'
+  | 'caltropSnare'
 
 export interface AreaEffectState {
   id: number
@@ -174,6 +199,7 @@ export interface AreaEffectState {
   z: number
   radius: number
   damage: number
+  slowDuration: number
   delayRemaining: number
   totalDelay: number
   resolved: boolean

@@ -1,135 +1,365 @@
-import { getClassDefinition } from '../simulation/classes'
+import { SKILL_SLOTS, getClassDefinition } from '../simulation/classes'
 import { allocateEffectId } from '../simulation/gameState'
 import type { ArenaWorld } from '../world'
-import type { GameState, PlayerEntityState } from '../simulation/types'
-import { spendResource } from './resourceSystem'
+import type { GameState, PlayerEntityState, SkillActionSlot } from '../simulation/types'
+import { gainResource, spendResource } from './resourceSystem'
 import { findRangedAim } from './targeting'
 import type { CombatEvent } from './types'
 
 const VOLLEY_SPREAD_RADIANS = (14 * Math.PI) / 180
 const VOLLEY_SPEED = 18.5
+const LANCE_SPEED = 20.5
+const SNIPE_SPEED = 23.0
 const NOVA_TELEGRAPH_SECONDS = 0.45
 const NOVA_VISUAL_SECONDS = 0.48
-const CLEAVE_VISUAL_SECONDS = 0.42
+const SLAM_TELEGRAPH_SECONDS = 0.22
+const DEFAULT_AOE_VISUAL_SECONDS = 0.44
 const NOVA_DEFAULT_FORWARD = 4.5
 
 export function scaleSkillDamage(player: Readonly<PlayerEntityState>, baseDamage: number): number {
+  if (baseDamage <= 0) return 0
   const stats = player.components.stats
-  return Math.max(0, Math.round((baseDamage + stats.attackPower) * stats.damageMultiplier))
+  const buffMult = player.combat.buffs.damageBonusRemaining > 0
+    ? player.combat.buffs.damageBonusMultiplier
+    : 1
+  return Math.max(0, Math.round((baseDamage + stats.attackPower) * stats.damageMultiplier * buffMult))
 }
 
-export function updateSkill1(
+export function updatePlayerBuffs(player: PlayerEntityState, deltaSeconds: number): void {
+  const delta = Math.max(0, deltaSeconds)
+  const buffs = player.combat.buffs
+  buffs.damageBonusRemaining = Math.max(0, buffs.damageBonusRemaining - delta)
+  if (buffs.damageBonusRemaining === 0) buffs.damageBonusMultiplier = 1
+  buffs.speedBonusRemaining = Math.max(0, buffs.speedBonusRemaining - delta)
+  if (buffs.speedBonusRemaining === 0) buffs.speedBonusMultiplier = 1
+  buffs.shieldRemaining = Math.max(0, buffs.shieldRemaining - delta)
+  if (buffs.shieldRemaining === 0) buffs.shieldAmount = 0
+}
+
+export function updateSkills(
   state: GameState,
   player: PlayerEntityState,
-  skill1Pressed: boolean,
+  pressed: Partial<Record<SkillActionSlot, boolean>>,
   deltaSeconds: number,
   world: ArenaWorld,
   emit: (event: CombatEvent) => void,
-): boolean {
+): SkillActionSlot | null {
   const delta = Math.max(0, deltaSeconds)
-  const slot = player.combat.skill1
-  slot.cooldownRemaining = Math.max(0, slot.cooldownRemaining - delta)
-  slot.activeTimer = Math.max(0, slot.activeTimer - delta)
+  updatePlayerBuffs(player, delta)
 
-  if (!skill1Pressed || player.components.health.isDead || player.combat.dodge.active) return false
-  if (slot.cooldownRemaining > 0) return false
-
-  const spec = getClassDefinition(player.classId).skill1
-  if (!spendResource(player, spec.cost)) return false
-
-  slot.cooldownDuration = spec.cooldown
-  slot.cooldownRemaining = spec.cooldown
-  slot.activeTimer = 0.28
-
-  // Cancel any in-progress basic attack cleanly when casting Skill 1
-  const attack = player.combat.basicAttack
-  if (attack.phase !== 'ready') {
-    attack.phase = 'ready'
-    attack.phaseElapsed = 0
-    attack.queuedInput = false
-    attack.hitResolved = false
+  for (const slot of SKILL_SLOTS) {
+    const slotState = player.combat.skills[slot]
+    slotState.cooldownRemaining = Math.max(0, slotState.cooldownRemaining - delta)
+    slotState.activeTimer = Math.max(0, slotState.activeTimer - delta)
   }
 
-  const damage = scaleSkillDamage(player, spec.damage)
+  if (player.components.health.isDead || player.combat.dodge.active) return null
+
+  const classDef = getClassDefinition(player.classId)
+  for (const slot of SKILL_SLOTS) {
+    if (!pressed[slot]) continue
+    const slotState = player.combat.skills[slot]
+    const spec = classDef.skills[slot]
+    if (slotState.cooldownRemaining > 0) continue
+    if (spec.cost > 0 && !spendResource(player, spec.cost)) continue
+
+    slotState.cooldownDuration = spec.cooldown
+    slotState.cooldownRemaining = spec.cooldown
+    slotState.activeTimer = 0.28
+
+    // Interrupt basic attack cleanly
+    const attack = player.combat.basicAttack
+    if (attack.phase !== 'ready') {
+      attack.phase = 'ready'
+      attack.phaseElapsed = 0
+      attack.queuedInput = false
+      attack.hitResolved = false
+    }
+
+    executeSkill(state, player, slot, world, emit)
+    return slot
+  }
+
+  return null
+}
+
+function executeSkill(
+  state: GameState,
+  player: PlayerEntityState,
+  slot: SkillActionSlot,
+  world: ArenaWorld,
+  emit: (event: CombatEvent) => void,
+): void {
+  const spec = getClassDefinition(player.classId).skills[slot]
   const pos = player.components.transform.position
+  const buffs = player.combat.buffs
+  const damage = scaleSkillDamage(player, spec.damage)
 
-  if (spec.id === 'sunderCleave') {
-    state.areaEffects.push({
-      id: allocateEffectId(state),
-      ownerId: player.id,
-      kind: 'sunderCleave',
-      x: pos.x,
-      z: pos.z,
-      radius: spec.radius,
-      damage,
-      delayRemaining: 0,
-      totalDelay: 0,
-      resolved: false,
-      visualRemaining: CLEAVE_VISUAL_SECONDS,
-      totalVisual: CLEAVE_VISUAL_SECONDS,
-    })
-    emit({ type: 'skillUsed', casterId: player.id, skillId: 'sunderCleave', audioCue: 'skill-cleave' })
-    return true
+  switch (spec.id) {
+    case 'sunderCleave':
+      state.areaEffects.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'sunderCleave',
+        x: pos.x,
+        z: pos.z,
+        radius: spec.radius,
+        damage,
+        slowDuration: 0,
+        delayRemaining: 0,
+        totalDelay: 0,
+        resolved: false,
+        visualRemaining: DEFAULT_AOE_VISUAL_SECONDS,
+        totalVisual: DEFAULT_AOE_VISUAL_SECONDS,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-cleave' })
+      return
+
+    case 'ironRoar':
+      gainResource(player, 35)
+      buffs.damageBonusRemaining = Math.max(buffs.damageBonusRemaining, 4.5)
+      buffs.damageBonusMultiplier = Math.max(buffs.damageBonusMultiplier, 1.25)
+      buffs.speedBonusRemaining = Math.max(buffs.speedBonusRemaining, 4.5)
+      buffs.speedBonusMultiplier = Math.max(buffs.speedBonusMultiplier, 1.2)
+      state.areaEffects.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'ironRoar',
+        x: pos.x,
+        z: pos.z,
+        radius: spec.radius,
+        damage: scaleSkillDamage(player, spec.damage),
+        slowDuration: 1.8,
+        delayRemaining: 0,
+        totalDelay: 0,
+        resolved: false,
+        visualRemaining: DEFAULT_AOE_VISUAL_SECONDS,
+        totalVisual: DEFAULT_AOE_VISUAL_SECONDS,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
+      return
+
+    case 'ruinSlam':
+      state.areaEffects.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'ruinSlam',
+        x: pos.x,
+        z: pos.z,
+        radius: spec.radius,
+        damage,
+        slowDuration: 2.0,
+        delayRemaining: SLAM_TELEGRAPH_SECONDS,
+        totalDelay: SLAM_TELEGRAPH_SECONDS,
+        resolved: false,
+        visualRemaining: DEFAULT_AOE_VISUAL_SECONDS,
+        totalVisual: DEFAULT_AOE_VISUAL_SECONDS,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-cleave' })
+      return
+
+    case 'bloodWard': {
+      const health = player.components.health
+      health.current = Math.min(health.maximum, health.current + Math.round(health.maximum * 0.28))
+      buffs.shieldAmount = Math.max(buffs.shieldAmount, 35)
+      buffs.shieldRemaining = Math.max(buffs.shieldRemaining, 5.0)
+      state.areaEffects.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'bloodWard',
+        x: pos.x,
+        z: pos.z,
+        radius: spec.radius,
+        damage,
+        slowDuration: 0,
+        delayRemaining: 0,
+        totalDelay: 0,
+        resolved: false,
+        visualRemaining: DEFAULT_AOE_VISUAL_SECONDS,
+        totalVisual: DEFAULT_AOE_VISUAL_SECONDS,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
+      return
+    }
+
+    case 'eclipseNova': {
+      const aim = findRangedAim(state, player, spec.range)
+      player.components.transform.rotationY = Math.atan2(aim.direction.x, aim.direction.z)
+      const rawX = aim.target
+        ? aim.target.components.transform.position.x
+        : pos.x + aim.direction.x * NOVA_DEFAULT_FORWARD
+      const rawZ = aim.target
+        ? aim.target.components.transform.position.z
+        : pos.z + aim.direction.z * NOVA_DEFAULT_FORWARD
+      const targetX = clamp(rawX, world.bounds.minX + 0.6, world.bounds.maxX - 0.6)
+      const targetZ = clamp(rawZ, world.bounds.minZ + 0.6, world.bounds.maxZ - 0.6)
+      state.areaEffects.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'eclipseNova',
+        x: targetX,
+        z: targetZ,
+        radius: spec.radius,
+        damage,
+        slowDuration: 0,
+        delayRemaining: NOVA_TELEGRAPH_SECONDS,
+        totalDelay: NOVA_TELEGRAPH_SECONDS,
+        resolved: false,
+        visualRemaining: NOVA_VISUAL_SECONDS,
+        totalVisual: NOVA_VISUAL_SECONDS,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-nova' })
+      return
+    }
+
+    case 'frostRing':
+      state.areaEffects.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'frostRing',
+        x: pos.x,
+        z: pos.z,
+        radius: spec.radius,
+        damage,
+        slowDuration: 3.0,
+        delayRemaining: 0,
+        totalDelay: 0,
+        resolved: false,
+        visualRemaining: 0.52,
+        totalVisual: 0.52,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-frost' })
+      return
+
+    case 'starlightLance': {
+      const aim = findRangedAim(state, player, spec.range)
+      player.components.transform.rotationY = Math.atan2(aim.direction.x, aim.direction.z)
+      state.projectiles.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'starlightLance',
+        x: pos.x + aim.direction.x * 0.55,
+        y: 1.08,
+        z: pos.z + aim.direction.z * 0.55,
+        vx: aim.direction.x * LANCE_SPEED,
+        vz: aim.direction.z * LANCE_SPEED,
+        radius: spec.radius,
+        damage,
+        distanceRemaining: spec.range,
+        pierce: true,
+        hitEntityIds: new Set(),
+        resourceGainOnHit: 0,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-lance' })
+      return
+    }
+
+    case 'aetherWard':
+      buffs.shieldAmount = Math.max(buffs.shieldAmount, 45)
+      buffs.shieldRemaining = Math.max(buffs.shieldRemaining, 6.0)
+      buffs.damageBonusRemaining = Math.max(buffs.damageBonusRemaining, 5.0)
+      buffs.damageBonusMultiplier = Math.max(buffs.damageBonusMultiplier, 1.25)
+      state.areaEffects.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'aetherWard',
+        x: pos.x,
+        z: pos.z,
+        radius: spec.radius,
+        damage: scaleSkillDamage(player, spec.damage),
+        slowDuration: 1.5,
+        delayRemaining: 0,
+        totalDelay: 0,
+        resolved: false,
+        visualRemaining: 0.5,
+        totalVisual: 0.5,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
+      return
+
+    case 'piercingVolley': {
+      const aim = findRangedAim(state, player, spec.range)
+      const baseAngle = Math.atan2(aim.direction.x, aim.direction.z)
+      player.components.transform.rotationY = baseAngle
+      for (const offset of [-VOLLEY_SPREAD_RADIANS, 0, VOLLEY_SPREAD_RADIANS]) {
+        const angle = baseAngle + offset
+        const dirX = Math.sin(angle)
+        const dirZ = Math.cos(angle)
+        state.projectiles.push({
+          id: allocateEffectId(state),
+          ownerId: player.id,
+          kind: 'piercingBolt',
+          x: pos.x + dirX * 0.55,
+          y: 1.05,
+          z: pos.z + dirZ * 0.55,
+          vx: dirX * VOLLEY_SPEED,
+          vz: dirZ * VOLLEY_SPEED,
+          radius: spec.radius,
+          damage,
+          distanceRemaining: spec.range,
+          pierce: true,
+          hitEntityIds: new Set(),
+          resourceGainOnHit: 0,
+        })
+      }
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-volley' })
+      return
+    }
+
+    case 'caltropSnare':
+      state.areaEffects.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'caltropSnare',
+        x: pos.x,
+        z: pos.z,
+        radius: spec.radius,
+        damage,
+        slowDuration: 3.2,
+        delayRemaining: 0,
+        totalDelay: 0,
+        resolved: false,
+        visualRemaining: 0.6,
+        totalVisual: 0.6,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-frost' })
+      return
+
+    case 'duskSnipe': {
+      const aim = findRangedAim(state, player, spec.range)
+      player.components.transform.rotationY = Math.atan2(aim.direction.x, aim.direction.z)
+      state.projectiles.push({
+        id: allocateEffectId(state),
+        ownerId: player.id,
+        kind: 'duskSnipe',
+        x: pos.x + aim.direction.x * 0.55,
+        y: 1.05,
+        z: pos.z + aim.direction.z * 0.55,
+        vx: aim.direction.x * SNIPE_SPEED,
+        vz: aim.direction.z * SNIPE_SPEED,
+        radius: spec.radius,
+        damage,
+        distanceRemaining: spec.range,
+        pierce: true,
+        hitEntityIds: new Set(),
+        resourceGainOnHit: 0,
+      })
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-lance' })
+      return
+    }
+
+    case 'shadowSurge': {
+      const health = player.components.health
+      health.current = Math.min(health.maximum, health.current + Math.round(health.maximum * 0.2))
+      buffs.speedBonusRemaining = Math.max(buffs.speedBonusRemaining, 5.0)
+      buffs.speedBonusMultiplier = Math.max(buffs.speedBonusMultiplier, 1.3)
+      buffs.damageBonusRemaining = Math.max(buffs.damageBonusRemaining, 5.0)
+      buffs.damageBonusMultiplier = Math.max(buffs.damageBonusMultiplier, 1.25)
+      player.combat.dodge.cooldownRemaining = 0
+      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
+      return
+    }
   }
-
-  if (spec.id === 'eclipseNova') {
-    const aim = findRangedAim(state, player, spec.range)
-    player.components.transform.rotationY = Math.atan2(aim.direction.x, aim.direction.z)
-    const rawX = aim.target
-      ? aim.target.components.transform.position.x
-      : pos.x + aim.direction.x * NOVA_DEFAULT_FORWARD
-    const rawZ = aim.target
-      ? aim.target.components.transform.position.z
-      : pos.z + aim.direction.z * NOVA_DEFAULT_FORWARD
-    const targetX = clamp(rawX, world.bounds.minX + 0.6, world.bounds.maxX - 0.6)
-    const targetZ = clamp(rawZ, world.bounds.minZ + 0.6, world.bounds.maxZ - 0.6)
-
-    state.areaEffects.push({
-      id: allocateEffectId(state),
-      ownerId: player.id,
-      kind: 'eclipseNova',
-      x: targetX,
-      z: targetZ,
-      radius: spec.radius,
-      damage,
-      delayRemaining: NOVA_TELEGRAPH_SECONDS,
-      totalDelay: NOVA_TELEGRAPH_SECONDS,
-      resolved: false,
-      visualRemaining: NOVA_VISUAL_SECONDS,
-      totalVisual: NOVA_VISUAL_SECONDS,
-    })
-    emit({ type: 'skillUsed', casterId: player.id, skillId: 'eclipseNova', audioCue: 'skill-nova' })
-    return true
-  }
-
-  // Demon Hunter: Piercing Volley (3-bolt fan)
-  const aim = findRangedAim(state, player, spec.range)
-  const baseAngle = Math.atan2(aim.direction.x, aim.direction.z)
-  player.components.transform.rotationY = baseAngle
-  const offsets = [-VOLLEY_SPREAD_RADIANS, 0, VOLLEY_SPREAD_RADIANS]
-  for (const offset of offsets) {
-    const angle = baseAngle + offset
-    const dirX = Math.sin(angle)
-    const dirZ = Math.cos(angle)
-    state.projectiles.push({
-      id: allocateEffectId(state),
-      ownerId: player.id,
-      kind: 'piercingBolt',
-      x: pos.x + dirX * 0.55,
-      y: 1.05,
-      z: pos.z + dirZ * 0.55,
-      vx: dirX * VOLLEY_SPEED,
-      vz: dirZ * VOLLEY_SPEED,
-      radius: spec.radius,
-      damage,
-      distanceRemaining: spec.range,
-      pierce: true,
-      hitEntityIds: new Set(),
-      resourceGainOnHit: 0,
-    })
-  }
-  emit({ type: 'skillUsed', casterId: player.id, skillId: 'piercingVolley', audioCue: 'skill-volley' })
-  return true
 }
 
 function clamp(value: number, min: number, max: number): number {

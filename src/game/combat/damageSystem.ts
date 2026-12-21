@@ -14,7 +14,23 @@ export function applyDamage(
     return 0
   }
 
-  const applied = applyHealthDamage(target.components.health, amount)
+  let remainingDamage = amount
+  if (
+    target.kind === 'player'
+    && target.combat.buffs.shieldRemaining > 0
+    && target.combat.buffs.shieldAmount > 0
+    && remainingDamage > 0
+  ) {
+    const absorbed = Math.min(target.combat.buffs.shieldAmount, remainingDamage)
+    target.combat.buffs.shieldAmount -= absorbed
+    remainingDamage -= absorbed
+    if (target.combat.buffs.shieldAmount <= 0) {
+      target.combat.buffs.shieldAmount = 0
+      target.combat.buffs.shieldRemaining = 0
+    }
+  }
+
+  const applied = applyHealthDamage(target.components.health, remainingDamage)
   if (applied > 0) target.combat.hitFlashRemaining = 0.16
 
   if (applied > 0 && target.components.health.isDead) {

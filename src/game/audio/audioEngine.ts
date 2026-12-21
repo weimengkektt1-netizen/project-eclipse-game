@@ -1,0 +1,302 @@
+import type { CombatAudioCue, CombatAudioSink } from '../combat/types'
+
+export type GameAudioCue =
+  | CombatAudioCue
+  | 'level-up'
+  | 'pickup'
+  | 'rare-drop'
+  | 'equip'
+  | 'victory'
+  | 'defeat'
+  | 'ui-click'
+
+export interface AudioSettings {
+  muted: boolean
+  masterVolume: number
+  sfxVolume: number
+}
+
+export const DEFAULT_AUDIO_SETTINGS: Readonly<AudioSettings> = {
+  muted: false,
+  masterVolume: 0.7,
+  sfxVolume: 0.8,
+}
+
+export type AudioEngineState = 'unavailable' | 'uninitialized' | 'suspended' | 'running' | 'muted'
+
+/**
+ * Original procedural Web Audio synthesizer for PROJECT ECLIPSE.
+ * Unlocks lazily on the first user gesture, suspends automatically when the tab hides,
+ * and requires zero external audio files or network requests.
+ */
+export class AudioEngine implements CombatAudioSink {
+  private context: AudioContext | null = null
+  private masterGain: GainNode | null = null
+  private noiseBuffer: AudioBuffer | null = null
+  private settings: AudioSettings
+  private unlocked = false
+  private disposed = false
+  private lastPlayedAt = new Map<GameAudioCue, number>()
+
+  constructor(initial?: Partial<AudioSettings>) {
+    this.settings = {
+      muted: Boolean(initial?.muted ?? DEFAULT_AUDIO_SETTINGS.muted),
+      masterVolume: clamp01(initial?.masterVolume ?? DEFAULT_AUDIO_SETTINGS.masterVolume),
+      sfxVolume: clamp01(initial?.sfxVolume ?? DEFAULT_AUDIO_SETTINGS.sfxVolume),
+    }
+
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      window.addEventListener('pointerdown', this.handleGesture, { passive: true })
+      window.addEventListener('keydown', this.handleGesture, { passive: true })
+      document.addEventListener('visibilitychange', this.handleVisibilityChange)
+    }
+  }
+
+  unlock(): void {
+    if (this.disposed || typeof window === 'undefined') return
+    const AudioCtx = window.AudioContext
+      ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return
+
+    if (!this.context) {
+      try {
+        this.context = new AudioCtx()
+        this.masterGain = this.context.createGain()
+        this.masterGain.connect(this.context.destination)
+        this.syncGain()
+        this.noiseBuffer = createNoiseBuffer(this.context)
+      } catch {
+        this.context = null
+        return
+      }
+    }
+
+    this.unlocked = true
+    if (this.context.state === 'suspended' && !this.settings.muted && document.visibilityState === 'visible') {
+      void this.context.resume().catch(() => {})
+    }
+  }
+
+  setSettings(next: Partial<AudioSettings>): void {
+    if (typeof next.muted === 'boolean') this.settings.muted = next.muted
+    if (typeof next.masterVolume === 'number') this.settings.masterVolume = clamp01(next.masterVolume)
+    if (typeof next.sfxVolume === 'number') this.settings.sfxVolume = clamp01(next.sfxVolume)
+    this.syncGain()
+    if (!this.settings.muted && this.unlocked && this.context?.state === 'suspended') {
+      void this.context.resume().catch(() => {})
+    }
+  }
+
+  getSettings(): Readonly<AudioSettings> {
+    return { ...this.settings }
+  }
+
+  getState(): AudioEngineState {
+    if (typeof window === 'undefined') return 'unavailable'
+    const hasApi = Boolean(
+      window.AudioContext
+      || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext,
+    )
+    if (!hasApi) return 'unavailable'
+    if (this.settings.muted) return 'muted'
+    if (!this.context) return 'uninitialized'
+    return this.context.state === 'running' ? 'running' : 'suspended'
+  }
+
+  play(cue: GameAudioCue): void {
+    if (this.disposed || this.settings.muted) return
+    if (this.settings.masterVolume <= 0 || this.settings.sfxVolume <= 0) return
+    if (!this.context || !this.masterGain || this.context.state !== 'running') return
+
+    const nowMs = performance.now()
+    const prev = this.lastPlayedAt.get(cue) ?? 0
+    if (nowMs - prev < 45) return
+    this.lastPlayedAt.set(cue, nowMs)
+
+    const t = this.context.currentTime
+    switch (cue) {
+      case 'attack-swing-light':
+        this.playNoise(t, 0.09, 950, 0.14)
+        this.playTone(t, 'triangle', 190, 95, 0.08, 0.14)
+        return
+      case 'attack-swing-heavy':
+        this.playNoise(t, 0.14, 620, 0.2)
+        this.playTone(t, 'sawtooth', 145, 58, 0.16, 0.18)
+        return
+      case 'bolt-cast':
+        this.playTone(t, 'triangle', 580, 260, 0.09, 0.14)
+        return
+      case 'attack-hit':
+        this.playNoise(t, 0.06, 1200, 0.16)
+        this.playTone(t, 'square', 170, 68, 0.07, 0.15)
+        return
+      case 'skill-cleave':
+        this.playNoise(t, 0.22, 480, 0.24)
+        this.playTone(t, 'sawtooth', 140, 46, 0.24, 0.22)
+        return
+      case 'skill-nova':
+        this.playTone(t, 'sine', 260, 520, 0.24, 0.16)
+        this.playTone(t + 0.04, 'triangle', 390, 180, 0.26, 0.14)
+        return
+      case 'skill-volley':
+        this.playTone(t, 'triangle', 740, 340, 0.08, 0.13)
+        this.playTone(t + 0.04, 'triangle', 820, 360, 0.08, 0.11)
+        return
+      case 'skill-frost':
+        this.playNoise(t, 0.2, 2400, 0.16)
+        this.playTone(t, 'sine', 880, 440, 0.22, 0.13)
+        return
+      case 'skill-lance':
+        this.playTone(t, 'sawtooth', 920, 280, 0.16, 0.15)
+        return
+      case 'skill-buff':
+        this.playTone(t, 'triangle', 220, 330, 0.16, 0.16)
+        this.playTone(t + 0.08, 'triangle', 330, 440, 0.18, 0.14)
+        return
+      case 'dodge':
+        this.playNoise(t, 0.11, 1450, 0.14)
+        this.playTone(t, 'sine', 310, 180, 0.1, 0.08)
+        return
+      case 'enemy-telegraph':
+        this.playTone(t, 'sawtooth', 165, 195, 0.14, 0.11)
+        return
+      case 'boss-telegraph':
+        this.playTone(t, 'sawtooth', 105, 82, 0.3, 0.18)
+        return
+      case 'enemy-hit':
+      case 'player-hit':
+        this.playTone(t, 'sawtooth', 135, 58, 0.12, 0.19)
+        return
+      case 'enemy-death':
+        this.playTone(t, 'triangle', 220, 72, 0.2, 0.15)
+        return
+      case 'boss-death':
+        this.playNoise(t, 0.45, 380, 0.24)
+        this.playTone(t, 'sawtooth', 130, 42, 0.5, 0.22)
+        return
+      case 'player-death':
+      case 'defeat':
+        this.playTone(t, 'triangle', 196, 130, 0.28, 0.18)
+        this.playTone(t + 0.22, 'triangle', 146, 98, 0.42, 0.18)
+        return
+      case 'pickup':
+        this.playTone(t, 'sine', 520, 740, 0.1, 0.12)
+        return
+      case 'rare-drop':
+        this.playTone(t, 'sine', 587, 880, 0.18, 0.16)
+        this.playTone(t + 0.1, 'triangle', 880, 1175, 0.24, 0.14)
+        return
+      case 'equip':
+        this.playTone(t, 'triangle', 340, 460, 0.08, 0.11)
+        return
+      case 'level-up':
+        this.playTone(t, 'triangle', 293, 440, 0.2, 0.16)
+        this.playTone(t + 0.12, 'triangle', 440, 587, 0.28, 0.16)
+        return
+      case 'victory':
+        this.playTone(t, 'triangle', 293, 293, 0.18, 0.16)
+        this.playTone(t + 0.15, 'triangle', 370, 370, 0.18, 0.16)
+        this.playTone(t + 0.3, 'triangle', 440, 587, 0.42, 0.18)
+        return
+      case 'ui-click':
+        this.playTone(t, 'sine', 420, 360, 0.045, 0.07)
+        return
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      window.removeEventListener('pointerdown', this.handleGesture)
+      window.removeEventListener('keydown', this.handleGesture)
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+    }
+    if (this.context) {
+      void this.context.close().catch(() => {})
+      this.context = null
+      this.masterGain = null
+      this.noiseBuffer = null
+    }
+  }
+
+  private handleGesture = (): void => {
+    this.unlock()
+  }
+
+  private handleVisibilityChange = (): void => {
+    if (!this.context) return
+    if (document.visibilityState === 'hidden') {
+      if (this.context.state === 'running') void this.context.suspend().catch(() => {})
+    } else if (this.unlocked && !this.settings.muted && this.context.state === 'suspended') {
+      void this.context.resume().catch(() => {})
+    }
+  }
+
+  private syncGain(): void {
+    if (!this.masterGain || !this.context) return
+    const level = this.settings.muted ? 0 : this.settings.masterVolume * this.settings.sfxVolume
+    this.masterGain.gain.setTargetAtTime(level, this.context.currentTime, 0.015)
+  }
+
+  private playTone(
+    startTime: number,
+    type: OscillatorType,
+    startFreq: number,
+    endFreq: number,
+    duration: number,
+    gainPeak: number,
+  ): void {
+    if (!this.context || !this.masterGain) return
+    const osc = this.context.createOscillator()
+    const gain = this.context.createGain()
+    osc.type = type
+    osc.frequency.setValueAtTime(startFreq, startTime)
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), startTime + duration)
+    gain.gain.setValueAtTime(0.0001, startTime)
+    gain.gain.linearRampToValueAtTime(gainPeak, startTime + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+    osc.connect(gain)
+    gain.connect(this.masterGain)
+    osc.start(startTime)
+    osc.stop(startTime + duration + 0.02)
+  }
+
+  private playNoise(
+    startTime: number,
+    duration: number,
+    cutoffHz: number,
+    gainPeak: number,
+  ): void {
+    if (!this.context || !this.masterGain || !this.noiseBuffer) return
+    const source = this.context.createBufferSource()
+    source.buffer = this.noiseBuffer
+    const filter = this.context.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.setValueAtTime(cutoffHz, startTime)
+    const gain = this.context.createGain()
+    gain.gain.setValueAtTime(gainPeak, startTime)
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+    source.connect(filter)
+    filter.connect(gain)
+    gain.connect(this.masterGain)
+    source.start(startTime)
+    source.stop(startTime + duration + 0.02)
+  }
+}
+
+function createNoiseBuffer(context: AudioContext): AudioBuffer {
+  const sampleRate = context.sampleRate
+  const length = Math.floor(sampleRate * 0.5)
+  const buffer = context.createBuffer(1, length, sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < length; i += 1) {
+    data[i] = Math.random() * 2 - 1
+  }
+  return buffer
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0.7
+  return Math.max(0, Math.min(1, value))
+}

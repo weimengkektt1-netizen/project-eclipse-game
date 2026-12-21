@@ -1864,3 +1864,311 @@ kbd {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Stage 8: 4-Skill Desktop Bar, Pause Menu, Shield/Buff HUD, Mobile Telemetry Polish */
+
+.pause-overlay[hidden],
+.hud-buffs[hidden] {
+  display: none;
+}
+
+.combat-health-track {
+  position: relative;
+}
+
+.combat-shield-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(122, 212, 240, 0.55), rgba(206, 242, 255, 0.88));
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+.hud-buffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.hud-buff-tag {
+  padding: 2px 5px;
+  border: 1px solid rgba(154, 212, 232, 0.45);
+  background: rgba(16, 30, 42, 0.88);
+  color: #bde8f7;
+  font: 7px Consolas, monospace;
+  letter-spacing: 0.08em;
+}
+
+.hud-buff-tag.is-damage {
+  border-color: rgba(240, 174, 96, 0.55);
+  color: #f6ce8e;
+}
+
+.hud-buff-tag.is-speed {
+  border-color: rgba(132, 214, 162, 0.55);
+  color: #a6e6bd;
+}
+
+.hud-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border: 1px solid rgba(204, 184, 152, 0.34);
+  background: rgba(20, 25, 34, 0.9);
+  color: #e6dccb;
+  font-family: Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 110ms ease, background 110ms ease;
+}
+
+.hud-menu-button:hover,
+.hud-menu-button:focus-visible {
+  border-color: #e5be84;
+  background: rgba(44, 38, 33, 0.94);
+  outline: none;
+}
+
+.desktop-skill-bar {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: repeat(4, minmax(96px, 118px));
+  gap: 7px;
+  transform: translateX(-50%);
+}
+
+.desktop-skill-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px 8px;
+  overflow: hidden;
+  border: 1px solid rgba(204, 184, 152, 0.32);
+  background: rgba(12, 16, 24, 0.9);
+  color: #efe3cf;
+  font-family: Consolas, monospace;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 100ms ease, opacity 100ms ease, transform 90ms ease;
+}
+
+.desktop-skill-tile[data-ready="true"] {
+  border-color: rgba(232, 192, 120, 0.68);
+}
+
+.desktop-skill-tile[data-ready="false"] {
+  opacity: 0.62;
+}
+
+.desktop-skill-tile:hover {
+  border-color: #f4d399;
+}
+
+.desktop-skill-tile:active {
+  transform: scale(0.97);
+}
+
+.desktop-skill-top,
+.desktop-skill-name {
+  position: relative;
+  z-index: 2;
+}
+
+.desktop-skill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 8px;
+}
+
+.desktop-skill-top strong {
+  color: #e5be84;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.desktop-skill-name {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.touch-skill {
+  border-color: rgba(224, 188, 128, 0.68);
+}
+
+.touch-skill .touch-action-label {
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+.touch-skill[data-available="false"] {
+  opacity: 0.54;
+}
+
+.pause-overlay {
+  position: absolute;
+  z-index: 23;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding:
+    calc(14px + env(safe-area-inset-top, 0px))
+    calc(14px + env(safe-area-inset-right, 0px))
+    calc(14px + env(safe-area-inset-bottom, 0px))
+    calc(14px + env(safe-area-inset-left, 0px));
+  background: rgba(6, 9, 14, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.pause-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(460px, 100%);
+  max-height: min(520px, 100%);
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid rgba(206, 186, 156, 0.32);
+  background: linear-gradient(180deg, rgba(16, 21, 30, 0.98), rgba(10, 14, 21, 0.98));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.pause-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(206, 186, 156, 0.16);
+}
+
+.pause-header h2 {
+  margin: 0;
+  color: #f0d7b5;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+.pause-subtitle {
+  display: block;
+  margin-top: 3px;
+  color: rgba(214, 206, 192, 0.62);
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+
+.pause-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.pause-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(196, 180, 156, 0.16);
+  background: rgba(8, 12, 18, 0.78);
+}
+
+.pause-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: rgba(214, 204, 188, 0.62);
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+
+.pause-section-heading em {
+  font-style: normal;
+  color: #84d6a2;
+}
+
+.pause-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #e6dfd3;
+  font: 10px Consolas, monospace;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.pause-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: rgba(214, 206, 194, 0.76);
+  font: 9px Consolas, monospace;
+  letter-spacing: 0.08em;
+}
+
+.pause-slider span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.pause-slider strong {
+  color: #e5be84;
+}
+
+.pause-slider input[type="range"] {
+  width: 100%;
+  accent-color: #d6a45c;
+}
+
+.pause-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(206, 186, 156, 0.14);
+  color: rgba(202, 196, 186, 0.52);
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+@media (min-width: 761px) {
+  .hud-notifications {
+    bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 760px) {
+  .desktop-skill-bar {
+    display: none;
+  }
+
+  .hud-menu-button kbd {
+    display: none;
+  }
+
+  .debug-panel {
+    width: 222px;
+  }
+
+  .debug-panel .metric strong {
+    font-size: 10px;
+  }
+}

@@ -38,8 +38,11 @@ export function updatePlayerMovement(
   }
 
   const classDef = getClassDefinition(player.classId)
+  const buffSpeed = player.combat.buffs.speedBonusRemaining > 0
+    ? player.combat.buffs.speedBonusMultiplier
+    : 1
   const speed = isMoving
-    ? classDef.movementSpeed * (keyboard.sprint ? classDef.sprintMultiplier : 1)
+    ? classDef.movementSpeed * (keyboard.sprint ? classDef.sprintMultiplier : 1) * buffSpeed
     : 0
   const delta = clamp(deltaSeconds, 0, MAX_DELTA_SECONDS)
   const transform = player.components.transform

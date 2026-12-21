@@ -8,7 +8,7 @@ The first playable vertical slice uses one original dungeon space, one Barbarian
 
 Dependencies below are actual prerequisites, not just sequence numbers. Stages may overlap only when their inputs and validation targets are stable.
 
-**Current status:** Stages 1-7 and the Mobile Controls Foundation are implemented and build cleanly with 0 new npm dependencies. Stage 7 adds Wizard and Demon Hunter alongside Barbarian, with distinct procedural silhouettes, mobile-friendly auto-assisted projectiles/AoE, class-specific resources (Rage/Mana/Focus), distinct Dodges, one active Skill 1 per class (`Sunder Cleave`, `Eclipse Nova`, `Piercing Volley`), a Hero Selection modal (`C` / `HERO`), and multi-class IndexedDB persistence (`v3`, migrating `v1` and `v2` saves). Nineteen automated unit tests pass via `npm test`, and live desktop (`1280x720`) and mobile-landscape (`720x450`) browser checks verified all three classes, projectiles/AoE telegraphs, class switching, and IndexedDB multi-class save/reload with 0 console errors. Physical Android device performance, native multitouch, and controlled 10-second encounter-active benchmarks remain unverified. Stage 8 has not started.
+**Current status:** Stages 1-8 and the Mobile Controls Foundation are implemented and build cleanly with 0 new npm dependencies. The complete offline single-player loop is in place: three playable classes (Barbarian, Wizard, Demon Hunter) each with distinct silhouettes, resources (Rage/Mana/Focus), Dodges, and **all 4 active skill slots** (12 tested skills with cooldown/resource feedback, buffs, shields, and enemy slow), XP/levels, randomized loot drops, 12-slot inventory & 3-slot equipment, Pause Menu, original procedural Web Audio with mute/volume controls, and versioned multi-class IndexedDB persistence (`v3`). Twenty-three automated unit tests pass via `npm test`, and live desktop (`1280x720`) and mobile-landscape (`720x450`) browser verification passed with 0 console errors. Stage 9 (physical Android device readiness, native multitouch, safe-area/cutout validation, and sustained on-device 30 FPS benchmarking) has not started.
 
 ## Stage 0 - Preproduction and scope approval
 
@@ -268,24 +268,30 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 
 - Note: the Stage 7 desktop browser automation session ran at lower host frame pacing (~22–26 FPS) than the earlier Stage 6 preview (~48–50 FPS) with similar draw/triangle counts (36–39 idle, 57–61 combat); treat this as a desktop observation only. Physical Android device performance, native multitouch, and controlled benchmarks remain unverified.
 
-## Stage 8 - Complete offline single-player loop and content polish
+## Stage 8 - Complete offline single-player loop and content polish — implemented and browser-validated
 
 **Deliverables**
 
-- Complete entry, dungeon exploration, combat, boss, randomized reward, progression/equipment, save/reload, and return-to-play flows without network access.
-- Populate all four skill slots for each class with approved class-specific skills incrementally; tune unavailable/cooldown/resource feedback and avoid adding untested abilities in bulk.
-- Add agreed additional dungeon/boss content only after the first route is stable. Keep the exact campaign length and content count as a scope decision rather than assuming an MMO-sized world.
-- Finalize responsive HUD, pause/menu, original audio cues, readability, accessibility basics, and asset/license records.
+- Populated all four active skill slots (`Digit1`–`Digit4`, clickable desktop 4-skill bar, and named mobile touch buttons `S1`–`S4`) for all three classes with live cooldown sweep, resource readiness, buffs, absorb shields, and enemy slow:
+  - **Barbarian:** `[1] Sunder Cleave`, `[2] Iron Roar` (free +35 Rage, +25% DMG / +20% SPD, radial slow), `[3] Ruin Slam` (delayed heavy slam + slow), `[4] Blood Ward` (28% heal + 35 HP absorb shield).
+  - **Wizard:** `[1] Eclipse Nova`, `[2] Frost Ring` (radial slow), `[3] Starlight Lance` (piercing arcane beam), `[4] Aether Ward` (45 HP absorb shield + +25% DMG + radial slow).
+  - **Demon Hunter:** `[1] Piercing Volley`, `[2] Caltrop Snare` (radial slow), `[3] Dusk Snipe` (high-velocity piercing bolt), `[4] Shadow Surge` (+30% SPD, +25% DMG, 20% heal, resets Vault Roll cooldown).
+- Added original procedural Web Audio synthesizer (`src/game/audio/audioEngine.ts`) with lazy first-gesture unlock, automatic background-tab suspend/resume, and persisted mute + master/SFX volume controls (zero external audio files or network calls).
+- Added Pause & Settings Menu (`src/game/ui/pauseMenu.ts`, `Escape` or HUD `MENU` button) with Resume, Inventory, Select Hero, Restart Dungeon, Audio controls, and Live Telemetry toggle.
+- Added Vitality shield bar overlay, active buff badges (`SHIELD`, `DMG`, `SPD`), dynamic telemetry resource label (`HP / RAGE|MANA|FOCUS`), mobile-landscape telemetry width polish, and updated `docs/ASSET_PLAN.md` with the Stage 1–8 asset & license record.
+- Kept campaign content bounded to the proven Gloam Sanctum route as an explicit scope decision until additional dungeons/bosses are separately approved.
 
 **Dependencies:** Stages 4-7 working; approved offline content scope and stable save schema.
 
-**Testing / acceptance**
+**Testing / acceptance completed**
 
-- Complete the intended offline route for each class, including victory, defeat/retry, loot, equipment, level-up, save, reload, and reset.
-- Test all four touch skill slots, attack, dodge, joystick movement, simultaneous multitouch, keyboard fallback, and background/resume behavior.
-- Review actual browser gameplay, not just screenshots; capture class, dungeon, boss, inventory, and restored-save states at 1280x720 and representative mobile ratios.
-- Play with audio on/muted and check mobile browser audio startup and background/resume behavior.
-- Re-test the full build after polish and record remaining issues by verified/build-only/unverified status.
+- `npm run build` passes with 0 TypeScript errors (`dist/assets/index-*.js` ~697 kB; existing Vite >500 kB chunk advisory remains; no npm dependencies added).
+- `npm test` passes 23/23 automated unit tests (`tests/stage6.test.ts`, `tests/stage7.test.ts`, `tests/stage8.test.ts`): all 12 skills across all 3 classes, absorb shields blocking damage before Vitality drops, buffs & enemy slow, Dodge cooldown reset, headless Web Audio safety, and audio mute/volume persistence.
+- Live browser verification at Vite localhost (`1280x720` desktop and `720x450` mobile landscape, WebGL 2 / Intel HD Graphics 4000) passed with 0 console/page errors:
+  - Verified Barbarian `Iron Roar` (0→35 Rage, `DMG +25%` / `SPD +20%` buff tags) & `Ruin Slam`; Wizard `Aether Ward` (cyan shield bar, `SHIELD 45`→`33` absorbing a real enemy hit at full 80/80 Vitality), `Frost Ring`, and `Starlight Lance` clearing the Ashen Court (44–50 FPS); Demon Hunter `Shadow Surge`, `Caltrop Snare`, and `Dusk Snipe` (49–50 FPS, 54 draw calls / 8,488 triangles).
+  - Verified Pause Menu (`Escape` / `MENU`), Web Audio `RUNNING` → `MUTED` toggle disabling sliders, real IndexedDB persistence of mute state across page reload, and `NEW CHARACTER` clean reset.
+  - Verified `720x450` mobile-landscape layout: all 4 named touch skill buttons (`CLEAVE/ROAR/SLAM/WARD`, `VOLLEY/SNARE/SNIPE/SURGE`), single-line `BAG 0 / 12` + `HERO` + `MENU` row clear of joystick, readable mobile Pause Menu, and untruncated telemetry coordinates.
+- Remaining unverified gates (carried into Stage 9): physical Android device testing (native multitouch, mobile browser Web Audio gesture/backgrounding on device, safe-area cutouts, and sustained 30 FPS/memory/thermal profiling).
 
 ## Stage 9 - Android readiness and distribution
 

@@ -61,10 +61,19 @@ export function createBarbarianEntity(id: EntityId): PlayerEntityState {
         invulnerabilityRemaining: 0,
         direction: { x: 0, z: 0 },
       },
-      skill1: {
-        cooldownRemaining: 0,
-        cooldownDuration: 3.5,
-        activeTimer: 0,
+      skills: {
+        skill1: { cooldownRemaining: 0, cooldownDuration: 3.5, activeTimer: 0 },
+        skill2: { cooldownRemaining: 0, cooldownDuration: 7.0, activeTimer: 0 },
+        skill3: { cooldownRemaining: 0, cooldownDuration: 5.5, activeTimer: 0 },
+        skill4: { cooldownRemaining: 0, cooldownDuration: 10.0, activeTimer: 0 },
+      },
+      buffs: {
+        damageBonusRemaining: 0,
+        damageBonusMultiplier: 1,
+        speedBonusRemaining: 0,
+        speedBonusMultiplier: 1,
+        shieldAmount: 0,
+        shieldRemaining: 0,
       },
       hitFlashRemaining: 0,
       deathElapsed: 0,

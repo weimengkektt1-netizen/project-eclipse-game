@@ -74,6 +74,7 @@ export function createEnemyEntity(
       attackDirection: { x: 0, z: -1 },
       strikeResolved: false,
       hitFlashRemaining: 0,
+      slowRemaining: 0,
       deathElapsed: 0,
     },
   }

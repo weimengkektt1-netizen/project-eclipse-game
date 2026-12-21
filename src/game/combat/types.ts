@@ -1,4 +1,5 @@
-import type { EntityId, PlanarDirection } from '../simulation/types'
+import type { ClassSkillId } from '../simulation/classes'
+import type { EntityId, PlanarDirection, SkillActionSlot } from '../simulation/types'
 
 export type CombatAudioCue =
   | 'attack-swing-light'
@@ -8,6 +9,9 @@ export type CombatAudioCue =
   | 'skill-cleave'
   | 'skill-nova'
   | 'skill-volley'
+  | 'skill-buff'
+  | 'skill-frost'
+  | 'skill-lance'
   | 'enemy-telegraph'
   | 'boss-telegraph'
   | 'enemy-hit'
@@ -31,8 +35,9 @@ export type CombatEvent =
   | {
     type: 'skillUsed'
     casterId: EntityId
-    skillId: 'sunderCleave' | 'eclipseNova' | 'piercingVolley'
-    audioCue: 'skill-cleave' | 'skill-nova' | 'skill-volley'
+    slot: SkillActionSlot
+    skillId: ClassSkillId
+    audioCue: 'skill-cleave' | 'skill-nova' | 'skill-volley' | 'skill-buff' | 'skill-frost' | 'skill-lance'
   }
   | {
     type: 'attackHit'

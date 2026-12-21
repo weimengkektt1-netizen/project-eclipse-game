@@ -1,3 +1,5 @@
+import { DEFAULT_AUDIO_SETTINGS } from '../audio/audioEngine'
+import type { AudioSettings } from '../audio/audioEngine'
 import { EQUIPMENT_SLOTS, ITEM_RARITIES, RARITY_AFFIX_COUNT, getAffix, getItemBase, getScaledRange } from '../loot/items'
 import type { EquipmentSlot, ItemInstance, ItemRarity, ItemStatRoll, StatKey } from '../loot/items'
 import { INVENTORY_CAPACITY } from '../loot/inventory'
@@ -125,6 +127,7 @@ export function validateRoster(raw: unknown): RosterState | string {
   const showTelemetry = typeof settingsRaw.showTelemetry === 'boolean'
     ? settingsRaw.showTelemetry
     : true
+  const audio = parseAudioSettings(settingsRaw.audio)
 
   const characters = {} as Record<PlayerClassId, CharacterProfile>
   for (const classId of PLAYER_CLASS_IDS) {
@@ -132,18 +135,20 @@ export function validateRoster(raw: unknown): RosterState | string {
     if (entry === undefined) {
       characters[classId] = createCharacterProfile(classId)
       characters[classId].settings.showTelemetry = showTelemetry
+      characters[classId].settings.audio = { ...audio }
       continue
     }
     const validated = validateProfile(entry, classId)
     if (typeof validated === 'string') return `${classId}: ${validated}`
     validated.settings.showTelemetry = showTelemetry
+    validated.settings.audio = { ...audio }
     characters[classId] = validated
   }
 
   return {
     selectedClass: raw.selectedClass,
     characters,
-    settings: { showTelemetry },
+    settings: { showTelemetry, audio },
   }
 }
 
@@ -215,6 +220,7 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
       showTelemetry: typeof settingsRaw.showTelemetry === 'boolean'
         ? settingsRaw.showTelemetry
         : defaults.settings.showTelemetry,
+      audio: parseAudioSettings(settingsRaw.audio),
     },
   }
 }
@@ -276,6 +282,20 @@ function validateRoll(raw: unknown): ItemStatRoll | string {
     roll.affixId = raw.affixId
   }
   return roll
+}
+
+function parseAudioSettings(raw: unknown): AudioSettings {
+  if (!isRecord(raw)) return { ...DEFAULT_AUDIO_SETTINGS }
+  return {
+    muted: typeof raw.muted === 'boolean' ? raw.muted : DEFAULT_AUDIO_SETTINGS.muted,
+    masterVolume: clampUnit(raw.masterVolume, DEFAULT_AUDIO_SETTINGS.masterVolume),
+    sfxVolume: clampUnit(raw.sfxVolume, DEFAULT_AUDIO_SETTINGS.sfxVolume),
+  }
+}
+
+function clampUnit(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  return Math.max(0, Math.min(1, value))
 }
 
 function isPlayerClassId(value: unknown): value is PlayerClassId {

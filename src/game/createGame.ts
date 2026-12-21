@@ -18,7 +18,9 @@ import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
 import { TouchControls } from './touchControls'
 import { createGameState, getPlayerEntity, resetGameState } from './simulation/gameState'
-import { getClassDefinition } from './simulation/classes'
+import { SKILL_SLOTS, getClassDefinition } from './simulation/classes'
+import { AudioEngine } from './audio/audioEngine'
+import type { AudioSettings } from './audio/audioEngine'
 import { CombatSystem } from './combat/combatSystem'
 import { getAttackTuning } from './combat/attackSystem'
 import { getDodgeCooldownSeconds } from './combat/dodgeSystem'
@@ -75,6 +77,7 @@ import { createNotifications } from './ui/notifications'
 import type { NotificationTone } from './ui/notifications'
 import { createInventoryPanel } from './ui/inventoryPanel'
 import { createClassSelectPanel } from './ui/classSelectPanel'
+import { createPauseMenu } from './ui/pauseMenu'
 import { createRunResultOverlay } from './ui/runResultOverlay'
 import type {
   EntityId,
@@ -121,6 +124,13 @@ interface DebugState {
     dodgeDirection: { x: number; z: number }
     skill1Cooldown: number
     skill1Active: boolean
+    skillCooldowns: Record<SkillActionSlot, number>
+    buffs: {
+      damageBonusRemaining: number
+      speedBonusRemaining: number
+      shieldAmount: number
+      shieldRemaining: number
+    }
     projectilesCount: number
     areaEffectsCount: number
   }
@@ -200,7 +210,14 @@ interface DebugState {
   ui: {
     inventoryOpen: boolean
     classSelectOpen: boolean
+    pauseMenuOpen: boolean
     runResultVisible: boolean
+  }
+  audio: {
+    state: string
+    muted: boolean
+    masterVolume: number
+    sfxVolume: number
   }
   roster: {
     selectedClass: PlayerClassId
@@ -230,6 +247,8 @@ interface EclipseDebugApi {
   discard(id: string): boolean
   toggleInventory(open?: boolean): void
   toggleClassSelect(open?: boolean): void
+  togglePause(open?: boolean): void
+  setAudio(settings: Partial<AudioSettings>): void
   switchClass(classId: PlayerClassId): void
   restartRun(): void
   newCharacter(): Promise<void>
@@ -297,13 +316,14 @@ function mergeActionInputs(
 }
 
 export function createGame(root: HTMLElement, options: CreateGameOptions = {}): RunningGame {
-  document.title = 'PROJECT ECLIPSE | Stage 07'
+  document.title = 'PROJECT ECLIPSE | Stage 08'
 
   const repository = options.repository ?? null
   const initialLoad = options.initialLoad ?? null
   let roster: RosterState = initialLoad?.roster ?? createRosterState()
   let profile: CharacterProfile = getActiveCharacter(roster)
   let randomSource: RandomSource = options.random ?? mathRandomSource
+  const audioEngine = new AudioEngine(roster.settings.audio)
 
   const shell = document.createElement('main')
   shell.className = 'game-shell'
@@ -323,7 +343,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
       <div class="brand-subtitle">A DARK FANTASY ACTION RPG</div>
     </div>
-    <div class="stage-label"><span class="stage-dot"></span> STAGE 07 / CLASSES</div>
+    <div class="stage-label"><span class="stage-dot"></span> STAGE 08 / OFFLINE LOOP</div>
   `
   shell.append(brand)
 
@@ -332,17 +352,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   combatHud.setAttribute('aria-label', 'Player class, vitality, resource, and experience')
   combatHud.innerHTML = `
     <div class="combat-hud-heading"><span>LVL <em data-level-value>1</em> · <em data-class-label>BARBARIAN</em></span><strong data-health-value>100 / 100</strong></div>
-    <div class="combat-health-track"><span data-health-fill></span></div>
+    <div class="combat-health-track"><span data-health-fill></span><span class="combat-shield-fill" data-shield-fill></span></div>
     <div class="combat-hud-heading combat-resource-heading"><span data-resource-label>RAGE</span><strong data-resource-value>0 / 100</strong></div>
     <div class="combat-resource-track"><span data-resource-fill></span></div>
     <div class="combat-hud-heading combat-xp-heading"><span>EXPERIENCE</span><strong data-xp-value>0 / 100</strong></div>
     <div class="combat-xp-track"><span data-xp-fill></span></div>
-    <button class="hud-skill-button" type="button" data-skill1-button aria-label="Cast Skill 1">
-      <kbd>1</kbd>
-      <span data-skill1-name>SUNDER CLEAVE</span>
-      <strong data-skill1-meta>25 RAGE</strong>
-      <span class="hud-skill-cooldown" data-skill1-fill aria-hidden="true"></span>
-    </button>
+    <div class="hud-buffs" data-hud-buffs hidden></div>
     <div class="hud-action-row">
       <button class="hud-bag-button" type="button" data-bag-toggle aria-label="Open inventory">
         <span>BAG</span>
@@ -353,9 +368,25 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         <span>HERO</span>
         <kbd>C</kbd>
       </button>
+      <button class="hud-menu-button" type="button" data-menu-toggle aria-label="Open pause menu">
+        <span>MENU</span>
+        <kbd>ESC</kbd>
+      </button>
     </div>
   `
   shell.append(combatHud)
+
+  const desktopSkillBar = document.createElement('section')
+  desktopSkillBar.className = 'desktop-skill-bar'
+  desktopSkillBar.setAttribute('aria-label', 'Class active skills')
+  desktopSkillBar.innerHTML = SKILL_SLOTS.map((slot, index) => `
+    <button class="desktop-skill-tile" type="button" data-skill-slot="${slot}" aria-label="Skill ${index + 1}">
+      <span class="desktop-skill-top"><kbd>${index + 1}</kbd><strong data-skill-meta="${slot}">--</strong></span>
+      <span class="desktop-skill-name" data-skill-name="${slot}">S${index + 1}</span>
+      <span class="hud-skill-cooldown" data-skill-fill="${slot}" aria-hidden="true"></span>
+    </button>
+  `).join('')
+  shell.append(desktopSkillBar)
   const dungeonHud: DungeonHud = createDungeonHud(shell)
 
   const debugPanel = document.createElement('section')
@@ -370,7 +401,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       <div class="metric metric-fps"><span>FRAME RATE</span><strong data-fps>--</strong></div>
       <div class="metric metric-position"><span>PLAYER XYZ</span><strong data-position>0.0 / 0.0 / 0.0</strong></div>
       <div class="metric metric-entity"><span>ENTITY / CLASS</span><strong data-entity>1 / BARBARIAN</strong></div>
-      <div class="metric metric-status"><span>HP / RAGE</span><strong data-status>100 / 0</strong></div>
+      <div class="metric metric-status"><span data-status-label>HP / RAGE</span><strong data-status>100 / 0</strong></div>
       <div class="metric metric-speed"><span>MOVE SPEED</span><strong data-speed>0.00 m/s</strong></div>
       <div class="metric metric-render"><span>DRAW / TRI</span><strong data-render>0 / 0</strong></div>
       <div class="metric metric-webgl"><span>RENDERER</span><strong data-webgl>WebGL</strong></div>
@@ -396,9 +427,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   controls.innerHTML = `
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
     <span><kbd>SPACE</kbd> DODGE</span>
-    <span><kbd>1</kbd> SKILL</span>
+    <span><kbd>1</kbd>–<kbd>4</kbd> SKILLS</span>
     <span><kbd>I</kbd> BAG</span>
     <span><kbd>C</kbd> HERO</span>
+    <span><kbd>ESC</kbd> PAUSE</span>
     <span>LEFT CLICK ATTACK</span>
   `
   shell.append(controls)
@@ -408,6 +440,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const fpsValue = debugPanel.querySelector<HTMLElement>('[data-fps]')
   const positionValue = debugPanel.querySelector<HTMLElement>('[data-position]')
   const entityValue = debugPanel.querySelector<HTMLElement>('[data-entity]')
+  const statusLabel = debugPanel.querySelector<HTMLElement>('[data-status-label]')
   const statusValue = debugPanel.querySelector<HTMLElement>('[data-status]')
   const speedValue = debugPanel.querySelector<HTMLElement>('[data-speed]')
   const renderValue = debugPanel.querySelector<HTMLElement>('[data-render]')
@@ -418,23 +451,23 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const classLabel = combatHud.querySelector<HTMLElement>('[data-class-label]')
   const healthValue = combatHud.querySelector<HTMLElement>('[data-health-value]')
   const healthFill = combatHud.querySelector<HTMLElement>('[data-health-fill]')
+  const shieldFill = combatHud.querySelector<HTMLElement>('[data-shield-fill]')
   const resourceLabel = combatHud.querySelector<HTMLElement>('[data-resource-label]')
   const resourceValue = combatHud.querySelector<HTMLElement>('[data-resource-value]')
   const resourceFill = combatHud.querySelector<HTMLElement>('[data-resource-fill]')
   const xpValue = combatHud.querySelector<HTMLElement>('[data-xp-value]')
   const xpFill = combatHud.querySelector<HTMLElement>('[data-xp-fill]')
-  const skill1Button = combatHud.querySelector<HTMLButtonElement>('[data-skill1-button]')
-  const skill1Name = combatHud.querySelector<HTMLElement>('[data-skill1-name]')
-  const skill1Meta = combatHud.querySelector<HTMLElement>('[data-skill1-meta]')
-  const skill1Fill = combatHud.querySelector<HTMLElement>('[data-skill1-fill]')
+  const hudBuffs = combatHud.querySelector<HTMLElement>('[data-hud-buffs]')
   const bagToggle = combatHud.querySelector<HTMLButtonElement>('[data-bag-toggle]')
   const bagCount = combatHud.querySelector<HTMLElement>('[data-bag-count]')
   const classToggle = combatHud.querySelector<HTMLButtonElement>('[data-class-toggle]')
+  const menuToggle = combatHud.querySelector<HTMLButtonElement>('[data-menu-toggle]')
 
   if (
     !fpsValue
     || !positionValue
     || !entityValue
+    || !statusLabel
     || !statusValue
     || !speedValue
     || !renderValue
@@ -445,20 +478,34 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     || !classLabel
     || !healthValue
     || !healthFill
+    || !shieldFill
     || !resourceLabel
     || !resourceValue
     || !resourceFill
     || !xpValue
     || !xpFill
-    || !skill1Button
-    || !skill1Name
-    || !skill1Meta
-    || !skill1Fill
+    || !hudBuffs
     || !bagToggle
     || !bagCount
     || !classToggle
+    || !menuToggle
   ) {
     throw new Error('The performance panel is missing a required field.')
+  }
+
+  const desktopSkillEls = new Map<SkillActionSlot, {
+    button: HTMLButtonElement
+    name: HTMLElement
+    meta: HTMLElement
+    fill: HTMLElement
+  }>()
+  for (const slot of SKILL_SLOTS) {
+    const button = desktopSkillBar.querySelector<HTMLButtonElement>(`[data-skill-slot="${slot}"]`)
+    const name = desktopSkillBar.querySelector<HTMLElement>(`[data-skill-name="${slot}"]`)
+    const meta = desktopSkillBar.querySelector<HTMLElement>(`[data-skill-meta="${slot}"]`)
+    const fill = desktopSkillBar.querySelector<HTMLElement>(`[data-skill-fill="${slot}"]`)
+    if (!button || !name || !meta || !fill) throw new Error(`Missing skill bar slot ${slot}`)
+    desktopSkillEls.set(slot, { button, name, meta, fill })
   }
 
   debugPanel.hidden = !roster.settings.showTelemetry
@@ -543,6 +590,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       stats: derivedStats,
       saveStatus: formatSaveStatus(),
     })
+    pauseMenu.render({
+      showTelemetry: roster.settings.showTelemetry,
+      audio: audioEngine.getSettings(),
+      audioState: audioEngine.getState(),
+      saveStatus: formatSaveStatus(),
+      className: getClassDefinition(roster.selectedClass).name,
+      level: profile.progression.level,
+      clears: profile.dungeon.clears,
+    })
   }
 
   const syncDerivedStats = (healToFull = false): void => {
@@ -585,6 +641,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
 
   const handleCombatEvent = (event: CombatEvent): void => {
+    audioEngine.play(event.audioCue)
     if (event.type !== 'attackHit' && event.type !== 'playerDamaged') return
     const target = gameState.entities.get(event.targetId)
     if (!target) return
@@ -605,6 +662,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       case 'levelUp':
         runLevelsGained += event.level - event.previousLevel
         syncDerivedStats(true)
+        audioEngine.play('level-up')
         notifications.notify(
           `LEVEL ${event.level}`,
           'level',
@@ -614,11 +672,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         return
       case 'lootDropped':
         if (event.drop.item.rarity === 'rare') {
+          audioEngine.play('rare-drop')
           notifications.notify('RARE DROP', 'rare', event.drop.item.name)
         }
         return
       case 'itemPickedUp':
         runItemsFound += 1
+        audioEngine.play(event.item.rarity === 'rare' ? 'rare-drop' : 'pickup')
         notifications.notify(
           'ITEM ACQUIRED',
           event.item.rarity as NotificationTone,
@@ -678,6 +738,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const restartRun = (): void => {
     inventoryPanel.close()
     classSelectPanel.close()
+    pauseMenu.close()
     runResultOverlay.hide()
     clearHostilePresentations()
     playerEntity = resetGameState(gameState, roster.selectedClass)
@@ -727,14 +788,30 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (repository) await repository.clear()
     roster = createRosterState()
     profile = getActiveCharacter(roster)
+    audioEngine.setSettings(roster.settings.audio)
     debugPanel.hidden = !roster.settings.showTelemetry
     rebuildPlayerPresentation(roster.selectedClass)
     restartRun()
     notifications.notify('NEW CHARACTER', 'info', 'Local save cleared · Level 1 Barbarian')
   }
 
+  const applyAudioSettings = (next: Partial<AudioSettings>): void => {
+    audioEngine.setSettings(next)
+    const updated = audioEngine.getSettings()
+    roster.settings.audio = { ...updated }
+    for (const char of Object.values(roster.characters)) char.settings.audio = { ...updated }
+    requestSave('settings')
+  }
+
+  const applyTelemetrySetting = (show: boolean): void => {
+    roster.settings.showTelemetry = show
+    for (const char of Object.values(roster.characters)) char.settings.showTelemetry = show
+    debugPanel.hidden = !show
+    requestSave('settings')
+  }
+
   const syncModalPause = (): void => {
-    const modalOpen = inventoryPanel.isOpen || classSelectPanel.isOpen
+    const modalOpen = inventoryPanel.isOpen || classSelectPanel.isOpen || pauseMenu.isOpen
     if (modalOpen) {
       input.clear()
       touchControls.clear()
@@ -751,11 +828,37 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
   }
 
-  const classSelectPanel = createClassSelectPanel(shell, {
-    onSelectClass: switchClass,
+  const pauseMenu = createPauseMenu(shell, {
+    onResume: () => audioEngine.play('ui-click'),
+    onRestartRun: () => {
+      audioEngine.play('ui-click')
+      restartRun()
+    },
+    onOpenInventory: () => inventoryPanel.open(),
+    onOpenClassSelect: () => classSelectPanel.open(),
+    onToggleTelemetry: applyTelemetrySetting,
+    onAudioChange: applyAudioSettings,
     onOpenChange(open) {
       if (open) {
+        audioEngine.play('ui-click')
         if (inventoryPanel.isOpen) inventoryPanel.close()
+        if (classSelectPanel.isOpen) classSelectPanel.close()
+        refreshInventoryPanel()
+      }
+      syncModalPause()
+    },
+  })
+
+  const classSelectPanel = createClassSelectPanel(shell, {
+    onSelectClass: (id) => {
+      audioEngine.play('ui-click')
+      switchClass(id)
+    },
+    onOpenChange(open) {
+      if (open) {
+        audioEngine.play('ui-click')
+        if (inventoryPanel.isOpen) inventoryPanel.close()
+        if (pauseMenu.isOpen) pauseMenu.close()
         classSelectPanel.render(roster)
       }
       syncModalPause()
@@ -766,6 +869,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     onEquip(id) {
       const result = equipItem(profile.inventory, id)
       if (!result.ok) return
+      audioEngine.play('equip')
       syncDerivedStats(false)
       requestSave('equipment')
       lastPanelUpdate = 0
@@ -777,6 +881,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         if (result.reason === 'full') notifications.notify('INVENTORY FULL', 'warning', 'Discard an item to unequip')
         return
       }
+      audioEngine.play('equip')
       syncDerivedStats(false)
       requestSave('equipment')
       lastPanelUpdate = 0
@@ -784,22 +889,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     },
     onDiscard(id) {
       if (!removeItem(profile.inventory, id)) return
+      audioEngine.play('ui-click')
       requestSave('discard')
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
-    onToggleTelemetry(show) {
-      roster.settings.showTelemetry = show
-      for (const char of Object.values(roster.characters)) char.settings.showTelemetry = show
-      debugPanel.hidden = !show
-      requestSave('settings')
-    },
+    onToggleTelemetry: applyTelemetrySetting,
     onNewCharacter() {
       void startNewCharacter()
     },
     onOpenChange(open) {
       if (open) {
+        audioEngine.play('ui-click')
         if (classSelectPanel.isOpen) classSelectPanel.close()
+        if (pauseMenu.isOpen) pauseMenu.close()
         refreshInventoryPanel()
       }
       syncModalPause()
@@ -823,13 +926,23 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (runResultOverlay.isVisible) return
     classSelectPanel.toggle()
   }
-  const handleSkill1Click = (): void => {
+  const handleMenuToggle = (): void => {
+    if (runResultOverlay.isVisible) return
+    pauseMenu.toggle()
+  }
+  const handleDesktopSkillClick = (event: MouseEvent): void => {
     if (gameState.mode !== 'playing') return
-    debugActionPresses.skill1 = true
+    const button = event.target instanceof Element
+      ? event.target.closest<HTMLButtonElement>('[data-skill-slot]')
+      : null
+    if (!button) return
+    const slot = button.dataset.skillSlot as SkillActionSlot
+    if (SKILL_SLOTS.includes(slot)) debugActionPresses[slot] = true
   }
   bagToggle.addEventListener('click', handleBagToggle)
   classToggle.addEventListener('click', handleClassToggle)
-  skill1Button.addEventListener('click', handleSkill1Click)
+  menuToggle.addEventListener('click', handleMenuToggle)
+  desktopSkillBar.addEventListener('click', handleDesktopSkillClick)
 
   const handleShortcutKeyDown = (event: KeyboardEvent): void => {
     if (event.isComposing || event.metaKey || event.altKey || event.ctrlKey || event.repeat) return
@@ -842,13 +955,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       event.preventDefault()
       classSelectPanel.toggle()
     } else if (event.code === 'Escape') {
-      if (inventoryPanel.isOpen) {
-        event.preventDefault()
-        inventoryPanel.close()
-      } else if (classSelectPanel.isOpen) {
-        event.preventDefault()
-        classSelectPanel.close()
-      }
+      if (runResultOverlay.isVisible) return
+      event.preventDefault()
+      if (inventoryPanel.isOpen) inventoryPanel.close()
+      else if (classSelectPanel.isOpen) classSelectPanel.close()
+      else pauseMenu.toggle()
     } else if (event.code === 'KeyR' && runResultOverlay.isVisible) {
       event.preventDefault()
       restartRun()
@@ -937,9 +1048,16 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     const direction = stage === 2 ? -1 : 1
     const strength = stage === 3 ? 1.28 : 0.92
 
+    const anySkillTimer = Math.max(
+      combat.skills.skill1.activeTimer,
+      combat.skills.skill2.activeTimer,
+      combat.skills.skill3.activeTimer,
+      combat.skills.skill4.activeTimer,
+    )
+
     if (playerEntity.classId === 'barbarian') {
-      if (combat.skill1.activeTimer > 0) {
-        player.weapon.rotation.z = Math.sin((combat.skill1.activeTimer / 0.28) * Math.PI) * 1.6
+      if (anySkillTimer > 0) {
+        player.weapon.rotation.z = Math.sin((anySkillTimer / 0.28) * Math.PI) * 1.6
       } else if (attack.phase === 'windup') {
         const progress = Math.min(1, attack.phaseElapsed / tuning.windup)
         player.weapon.rotation.z = -direction * strength * progress
@@ -953,7 +1071,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         player.weapon.rotation.z = 0
       }
     } else if (playerEntity.classId === 'wizard') {
-      const castLift = combat.skill1.activeTimer > 0
+      const castLift = anySkillTimer > 0
         ? 0.55
         : attack.phase === 'windup'
           ? -0.25
@@ -962,7 +1080,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
             : 0
       player.weapon.rotation.x = castLift
     } else {
-      const recoil = combat.skill1.activeTimer > 0
+      const recoil = anySkillTimer > 0
         ? -0.18
         : attack.phase === 'active'
           ? -0.14
@@ -1048,6 +1166,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         skill1Pressed: keyboardPresses.skill1
           || touchPresses.skill1
           || debugActionPresses.skill1,
+        skill2Pressed: keyboardPresses.skill2
+          || touchPresses.skill2
+          || debugActionPresses.skill2,
+        skill3Pressed: keyboardPresses.skill3
+          || touchPresses.skill3
+          || debugActionPresses.skill3,
+        skill4Pressed: keyboardPresses.skill4
+          || touchPresses.skill4
+          || debugActionPresses.skill4,
         keyboard: inputState,
         touch: touchMovement,
         lastTouch: touchControls.getLastMovement(),
@@ -1069,14 +1196,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         if (gameState.mode === 'victory') {
           profile.dungeon.clears += 1
           recordCheckpoint(profile, 'cleared')
+          audioEngine.play('victory')
         } else {
           profile.dungeon.defeats += 1
+          audioEngine.play('defeat')
         }
         requestSave('runEnd')
         void flushSave()
         input.clear()
         touchControls.clear()
         if (inventoryPanel.isOpen) inventoryPanel.close()
+        if (classSelectPanel.isOpen) classSelectPanel.close()
+        if (pauseMenu.isOpen) pauseMenu.close()
         runResultOverlay.show({
           outcome: gameState.mode,
           xpGained: runXpGained,
@@ -1107,24 +1238,22 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     const position = playerEntity.components.transform.position
     const classDef = getClassDefinition(playerEntity.classId)
     const resource = playerEntity.components.resource
-    const skill1 = playerEntity.combat.skill1
-    const skill1Spec = classDef.skill1
-    const skill1CooldownFraction = skill1.cooldownDuration > 0
-      ? skill1.cooldownRemaining / skill1.cooldownDuration
-      : 0
-    const skill1Ready = skill1.cooldownRemaining <= 0
-      && resource.current >= skill1Spec.cost
-      && !playerEntity.components.health.isDead
+    const buffs = playerEntity.combat.buffs
 
     fpsValue.textContent = currentFps > 0 ? `${currentFps.toFixed(0)} FPS` : 'WARMING'
     positionValue.textContent = `${position.x.toFixed(1)} / ${position.y.toFixed(1)} / ${position.z.toFixed(1)}`
     entityValue.textContent = `${playerEntity.id} / ${classDef.name.toUpperCase()}`
+    statusLabel.textContent = `HP / ${classDef.resource.label}`
     statusValue.textContent = `${playerEntity.components.health.current} / ${Math.floor(resource.current)}`
     levelValue.textContent = String(profile.progression.level)
     classLabel.textContent = classDef.name.toUpperCase()
     combatHud.dataset.resourceKind = resource.kind
     healthValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.health.maximum}`
     healthFill.style.transform = `scaleX(${playerEntity.components.health.current / playerEntity.components.health.maximum})`
+    const shieldFraction = buffs.shieldRemaining > 0 && buffs.shieldAmount > 0
+      ? Math.min(1, buffs.shieldAmount / playerEntity.components.health.maximum)
+      : 0
+    shieldFill.style.transform = `scaleX(${shieldFraction})`
     resourceLabel.textContent = classDef.resource.label
     resourceValue.textContent = `${Math.floor(resource.current)} / ${resource.maximum}`
     resourceFill.style.transform = `scaleX(${resource.current / resource.maximum})`
@@ -1133,18 +1262,49 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       ? 'MAX'
       : `${xpProgress.current} / ${xpProgress.required}`
     xpFill.style.transform = `scaleX(${xpProgress.fraction})`
-    skill1Name.textContent = skill1Spec.name.toUpperCase()
-    skill1Meta.textContent = skill1.cooldownRemaining > 0
-      ? `${skill1.cooldownRemaining.toFixed(1)}s`
-      : `${skill1Spec.cost} ${classDef.resource.label}`
-    skill1Fill.style.transform = `scaleX(${skill1CooldownFraction})`
-    skill1Button.dataset.ready = String(skill1Ready)
+
+    const buffTags: HTMLElement[] = []
+    if (buffs.shieldRemaining > 0 && buffs.shieldAmount > 0) {
+      const tag = document.createElement('span')
+      tag.className = 'hud-buff-tag'
+      tag.textContent = `SHIELD ${Math.round(buffs.shieldAmount)}`
+      buffTags.push(tag)
+    }
+    if (buffs.damageBonusRemaining > 0) {
+      const tag = document.createElement('span')
+      tag.className = 'hud-buff-tag is-damage'
+      tag.textContent = `DMG +${Math.round((buffs.damageBonusMultiplier - 1) * 100)}%`
+      buffTags.push(tag)
+    }
+    if (buffs.speedBonusRemaining > 0) {
+      const tag = document.createElement('span')
+      tag.className = 'hud-buff-tag is-speed'
+      tag.textContent = `SPD +${Math.round((buffs.speedBonusMultiplier - 1) * 100)}%`
+      buffTags.push(tag)
+    }
+    hudBuffs.hidden = buffTags.length === 0
+    hudBuffs.replaceChildren(...buffTags)
+
+    for (const slot of SKILL_SLOTS) {
+      const spec = classDef.skills[slot]
+      const slotState = playerEntity.combat.skills[slot]
+      const cdFraction = slotState.cooldownDuration > 0
+        ? slotState.cooldownRemaining / slotState.cooldownDuration
+        : 0
+      const hasResource = resource.current >= spec.cost
+      const ready = slotState.cooldownRemaining <= 0 && hasResource && !playerEntity.components.health.isDead
+      const ui = desktopSkillEls.get(slot)!
+      ui.name.textContent = spec.shortLabel
+      ui.meta.textContent = slotState.cooldownRemaining > 0
+        ? `${slotState.cooldownRemaining.toFixed(1)}s`
+        : spec.cost > 0 ? `${spec.cost} ${classDef.resource.label.slice(0, 3)}` : 'FREE'
+      ui.fill.style.transform = `scaleX(${cdFraction})`
+      ui.button.dataset.ready = String(ready)
+      ui.button.title = `${spec.name}: ${spec.description}`
+      touchControls.setSkillState(slot, spec.shortLabel, hasResource, cdFraction)
+    }
+    touchControls.setClassNote(`${classDef.name.toUpperCase()} · ${classDef.resource.label}`)
     bagCount.textContent = `${profile.inventory.items.length} / ${INVENTORY_CAPACITY}`
-    touchControls.setSkill1State(
-      skill1Spec.shortLabel,
-      resource.current >= skill1Spec.cost,
-      skill1CooldownFraction,
-    )
     touchControls.setDodgeCooldown(
       playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId),
     )
@@ -1267,8 +1427,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           x: playerEntity.combat.dodge.direction.x,
           z: playerEntity.combat.dodge.direction.z,
         },
-        skill1Cooldown: playerEntity.combat.skill1.cooldownRemaining,
-        skill1Active: playerEntity.combat.skill1.activeTimer > 0,
+        skill1Cooldown: playerEntity.combat.skills.skill1.cooldownRemaining,
+        skill1Active: playerEntity.combat.skills.skill1.activeTimer > 0,
+        skillCooldowns: {
+          skill1: playerEntity.combat.skills.skill1.cooldownRemaining,
+          skill2: playerEntity.combat.skills.skill2.cooldownRemaining,
+          skill3: playerEntity.combat.skills.skill3.cooldownRemaining,
+          skill4: playerEntity.combat.skills.skill4.cooldownRemaining,
+        },
+        buffs: {
+          damageBonusRemaining: playerEntity.combat.buffs.damageBonusRemaining,
+          speedBonusRemaining: playerEntity.combat.buffs.speedBonusRemaining,
+          shieldAmount: playerEntity.combat.buffs.shieldAmount,
+          shieldRemaining: playerEntity.combat.buffs.shieldRemaining,
+        },
         projectilesCount: gameState.projectiles.length,
         areaEffectsCount: gameState.areaEffects.length,
       },
@@ -1338,7 +1510,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       ui: {
         inventoryOpen: inventoryPanel.isOpen,
         classSelectOpen: classSelectPanel.isOpen,
+        pauseMenuOpen: pauseMenu.isOpen,
         runResultVisible: runResultOverlay.isVisible,
+      },
+      audio: {
+        state: audioEngine.getState(),
+        ...audioEngine.getSettings(),
       },
       roster: {
         selectedClass: roster.selectedClass,
@@ -1473,6 +1650,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       else if (open) classSelectPanel.open()
       else classSelectPanel.close()
     },
+    togglePause(open) {
+      if (open === undefined) pauseMenu.toggle()
+      else if (open) pauseMenu.open()
+      else pauseMenu.close()
+    },
+    setAudio: applyAudioSettings,
     switchClass,
     restartRun,
     newCharacter: startNewCharacter,
@@ -1503,8 +1686,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       document.removeEventListener('visibilitychange', resetTimingOnVisibilityChange)
       bagToggle.removeEventListener('click', handleBagToggle)
       classToggle.removeEventListener('click', handleClassToggle)
-      skill1Button.removeEventListener('click', handleSkill1Click)
+      menuToggle.removeEventListener('click', handleMenuToggle)
+      desktopSkillBar.removeEventListener('click', handleDesktopSkillClick)
       saveScheduler?.dispose()
+      audioEngine.dispose()
+      pauseMenu.dispose()
       inventoryPanel.dispose()
       classSelectPanel.dispose()
       runResultOverlay.dispose()

@@ -20,6 +20,7 @@ export function updateBoss(
   const delta = Math.max(0, deltaSeconds)
   const definition = ASHEN_WARDEN_DEFINITION
   combat.hitFlashRemaining = Math.max(0, combat.hitFlashRemaining - delta)
+  combat.slowRemaining = Math.max(0, combat.slowRemaining - delta)
 
   if (boss.components.health.isDead || combat.state === 'dead') {
     combat.state = 'dead'
@@ -81,10 +82,11 @@ export function updateBoss(
     moveDirection.z = dzHome / distanceHome
     boss.components.transform.rotationY = Math.atan2(moveDirection.x, moveDirection.z)
     world.playerRadius = boss.components.collider.radius
+    const slowMult = combat.slowRemaining > 0 ? 0.58 : 1
     movePlayerWithinArena(
       bossPosition,
       moveDirection,
-      (combat.enraged ? definition.enragedMovementSpeed : definition.movementSpeed) * delta,
+      (combat.enraged ? definition.enragedMovementSpeed : definition.movementSpeed) * slowMult * delta,
       world,
     )
     return
@@ -188,10 +190,11 @@ export function updateBoss(
     moveDirection.z = distance > 1e-6 ? dz / distance : 0
     boss.components.transform.rotationY = Math.atan2(moveDirection.x, moveDirection.z)
     world.playerRadius = boss.components.collider.radius
+    const slowMult = combat.slowRemaining > 0 ? 0.58 : 1
     movePlayerWithinArena(
       bossPosition,
       moveDirection,
-      (combat.enraged ? definition.enragedMovementSpeed : definition.movementSpeed) * delta,
+      (combat.enraged ? definition.enragedMovementSpeed : definition.movementSpeed) * slowMult * delta,
       world,
     )
   }

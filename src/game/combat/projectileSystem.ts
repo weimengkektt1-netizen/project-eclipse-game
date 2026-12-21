@@ -52,7 +52,9 @@ export function updateProjectiles(
             targetId: hit.id,
             amount: damage,
             comboStage: 1,
-            isHeavy: projectile.kind === 'piercingBolt',
+            isHeavy: projectile.kind === 'piercingBolt'
+              || projectile.kind === 'starlightLance'
+              || projectile.kind === 'duskSnipe',
             audioCue: 'attack-hit',
           })
           if (hit.components.health.isDead) {
@@ -102,7 +104,11 @@ export function updateAreaEffects(
           const reach = effect.radius + entity.components.collider.radius
           if (dx * dx + dz * dz > reach * reach) continue
 
-          const damage = applyDamage(player, entity, effect.damage)
+          if (effect.slowDuration > 0) {
+            entity.combat.slowRemaining = Math.max(entity.combat.slowRemaining, effect.slowDuration)
+          }
+
+          const damage = effect.damage > 0 ? applyDamage(player, entity, effect.damage) : 0
           if (damage > 0) {
             emit({
               type: 'attackHit',

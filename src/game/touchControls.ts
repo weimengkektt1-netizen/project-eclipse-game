@@ -62,18 +62,18 @@ export class TouchControls {
         <span class="touch-joystick-label">MOVE</span>
       </div>
       <div class="touch-actions" role="group" aria-label="Combat action inputs">
-        <span class="touch-actions-note">S2–S4 RESERVED</span>
+        <span class="touch-actions-note" data-touch-class-note>4 SKILLS ACTIVE</span>
         <button class="touch-action-button touch-skill touch-skill-1" type="button" data-action="skill1" aria-label="Skill 1" aria-pressed="false">
-          <span class="touch-action-label" data-skill1-label>S1</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
+          <span class="touch-action-label" data-skill-label="skill1">S1</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
-        <button class="touch-action-button touch-skill touch-skill-2" type="button" data-action="skill2" aria-label="Skill 2, effect not implemented" aria-pressed="false">
-          <span class="touch-action-label">S2</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
+        <button class="touch-action-button touch-skill touch-skill-2" type="button" data-action="skill2" aria-label="Skill 2" aria-pressed="false">
+          <span class="touch-action-label" data-skill-label="skill2">S2</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
-        <button class="touch-action-button touch-skill touch-skill-3" type="button" data-action="skill3" aria-label="Skill 3, effect not implemented" aria-pressed="false">
-          <span class="touch-action-label">S3</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
+        <button class="touch-action-button touch-skill touch-skill-3" type="button" data-action="skill3" aria-label="Skill 3" aria-pressed="false">
+          <span class="touch-action-label" data-skill-label="skill3">S3</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
-        <button class="touch-action-button touch-skill touch-skill-4" type="button" data-action="skill4" aria-label="Skill 4, effect not implemented" aria-pressed="false">
-          <span class="touch-action-label">S4</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
+        <button class="touch-action-button touch-skill touch-skill-4" type="button" data-action="skill4" aria-label="Skill 4" aria-pressed="false">
+          <span class="touch-action-label" data-skill-label="skill4">S4</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
         <button class="touch-action-button touch-dodge" type="button" data-action="dodge" aria-label="Dodge" aria-pressed="false">
           <span class="touch-action-label">DODGE</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
@@ -144,15 +144,25 @@ export class TouchControls {
     this.setCooldown(slot, remainingFraction)
   }
 
-  setSkill1State(label: string, available: boolean, cooldownFraction: number): void {
-    const button = this.actionButtons.get('skill1')
+  setSkillState(
+    slot: SkillActionSlot,
+    label: string,
+    available: boolean,
+    cooldownFraction: number,
+  ): void {
+    const button = this.actionButtons.get(slot)
     if (button) {
-      const text = button.querySelector<HTMLElement>('[data-skill1-label]')
+      const text = button.querySelector<HTMLElement>(`[data-skill-label="${slot}"]`)
       if (text) text.textContent = label
       button.dataset.available = String(available)
-      button.setAttribute('aria-label', `Skill 1: ${label}`)
+      button.setAttribute('aria-label', `${slot.toUpperCase()}: ${label}`)
     }
-    this.setCooldown('skill1', cooldownFraction)
+    this.setCooldown(slot, cooldownFraction)
+  }
+
+  setClassNote(note: string): void {
+    const el = this.root.querySelector<HTMLElement>('[data-touch-class-note]')
+    if (el) el.textContent = note
   }
 
   setDodgeCooldown(remainingFraction: number): void {

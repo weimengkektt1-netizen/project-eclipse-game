@@ -69,6 +69,18 @@ export class EffectPresentation {
         emissiveIntensity: 1.25,
         roughness: 0.2,
       }),
+      starlightLance: new MeshStandardMaterial({
+        color: 0xbfe8ff,
+        emissive: 0x62b7ff,
+        emissiveIntensity: 1.4,
+        roughness: 0.15,
+      }),
+      duskSnipe: new MeshStandardMaterial({
+        color: 0xffd785,
+        emissive: 0xf26430,
+        emissiveIntensity: 1.4,
+        roughness: 0.15,
+      }),
     }
   }
 
@@ -154,7 +166,13 @@ export class EffectPresentation {
     orb.material = mat
     tail.material = mat
     bolt.material = mat
-    bolt.scale.setScalar(kind === 'piercingBolt' ? 1.38 : 1)
+    if (kind === 'starlightLance' || kind === 'duskSnipe') {
+      bolt.scale.set(1.35, 1.35, 2.3)
+    } else if (kind === 'piercingBolt') {
+      bolt.scale.set(1.35, 1.35, 1.35)
+    } else {
+      bolt.scale.set(1, 1, 1)
+    }
     group.visible = true
     this.scene.add(group)
     return group
@@ -179,7 +197,17 @@ export class EffectPresentation {
 
   private acquireArea(kind: AreaEffectKind): AreaVisual {
     const visual = this.areaPool.pop() ?? this.createAreaVisual()
-    const color = kind === 'eclipseNova' ? 0x7cb6ff : 0xf0a65a
+    const AREA_COLORS: Readonly<Record<AreaEffectKind, number>> = {
+      sunderCleave: 0xf0a65a,
+      ironRoar: 0xe66a4e,
+      ruinSlam: 0xf27d3b,
+      bloodWard: 0xe0586d,
+      eclipseNova: 0x7cb6ff,
+      frostRing: 0x7ee6f5,
+      aetherWard: 0xa68cff,
+      caltropSnare: 0xe6844e,
+    }
+    const color = AREA_COLORS[kind]
     visual.ringMaterial.color.setHex(color)
     visual.fillMaterial.color.setHex(color)
     visual.pillarMaterial.color.setHex(color)
@@ -246,15 +274,15 @@ export class EffectPresentation {
       ? 1 - area.visualRemaining / area.totalVisual
       : 1
     const fade = Math.max(0, 1 - progress)
-    const expand = area.kind === 'sunderCleave'
-      ? (0.45 + 0.65 * progress) * area.radius
-      : (0.9 + 0.28 * progress) * area.radius
+    const expand = area.kind === 'eclipseNova'
+      ? (0.9 + 0.28 * progress) * area.radius
+      : (0.45 + 0.65 * progress) * area.radius
     visual.outerRing.scale.setScalar(expand)
     visual.ringMaterial.opacity = fade * 0.9
     visual.fillDisc.visible = true
     visual.fillDisc.scale.setScalar(expand * 0.95)
     visual.fillMaterial.opacity = fade * 0.34
-    visual.pillar.visible = area.kind === 'eclipseNova'
+    visual.pillar.visible = area.kind === 'eclipseNova' || area.kind === 'ruinSlam' || area.kind === 'aetherWard'
     if (visual.pillar.visible) {
       visual.pillar.scale.set(area.radius * (0.75 + 0.35 * progress), 1 + progress * 0.5, area.radius * (0.75 + 0.35 * progress))
       visual.pillarMaterial.opacity = fade * 0.52
