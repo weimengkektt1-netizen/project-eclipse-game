@@ -27,8 +27,15 @@ export interface RewardState {
   nextDropId: number
 }
 
+export const GOLD_REWARDS: Readonly<Record<LootSource, number>> = {
+  ashenReaver: 12,
+  ashenReaverElite: 38,
+  ashenWarden: 120,
+}
+
 export type RewardEvent =
   | { type: 'xpGained'; source: LootSource; amount: number; x: number; z: number }
+  | { type: 'goldGained'; source: LootSource; amount: number }
   | { type: 'levelUp'; level: number; previousLevel: number }
   | { type: 'lootDropped'; drop: WorldDrop }
   | { type: 'itemPickedUp'; item: ItemInstance; dropId: number }
@@ -120,6 +127,9 @@ function grantEntityRewards(
   const xpAmount = Math.round(XP_REWARDS[source] * (modifiers.xpMultiplier ?? 1))
   const xp = grantXp(profile.progression, xpAmount)
   emit({ type: 'xpGained', source, amount: xp.granted, x: position.x, z: position.z })
+  const goldAmount = Math.round(GOLD_REWARDS[source] * (modifiers.xpMultiplier ?? 1))
+  profile.gold += goldAmount
+  emit({ type: 'goldGained', source, amount: goldAmount })
   if (xp.levelsGained > 0) {
     emit({ type: 'levelUp', level: xp.level, previousLevel: xp.previousLevel })
   }

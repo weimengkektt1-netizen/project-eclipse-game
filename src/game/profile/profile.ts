@@ -38,10 +38,13 @@ export interface CharacterProfile {
   inventory: InventoryState
   /** Monotonic counter guaranteeing unique item instance IDs across saves. */
   nextItemSeq: number
+  /** Gold earned from kills and salvaging items; spent on Blacksmith upgrades. */
+  gold: number
   dungeon: {
     clears: number
     defeats: number
     furthestCheckpoint: DungeonCheckpoint
+    fastestClearSeconds: number | null
   }
   settings: ProfileSettings
 }
@@ -59,7 +62,8 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     progression: createProgressionState(),
     inventory: createInventoryState(),
     nextItemSeq: 1,
-    dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none' },
+    gold: 0,
+    dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null },
     settings: { showTelemetry: true, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }
 }

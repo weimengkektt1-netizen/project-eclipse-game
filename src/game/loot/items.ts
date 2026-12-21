@@ -77,6 +77,9 @@ export interface ItemStatRoll {
   affixId?: string
 }
 
+export const MAX_ITEM_UPGRADE_LEVEL = 5
+export const UPGRADE_BONUS_PER_LEVEL = 0.15
+
 export interface ItemInstance {
   /** Unique per character profile, e.g. "itm-42". */
   id: string
@@ -84,6 +87,8 @@ export interface ItemInstance {
   slot: EquipmentSlot
   rarity: ItemRarity
   itemLevel: number
+  /** Blacksmith enhancement tier (0..5). Each tier adds +15% to item stats. */
+  upgradeLevel?: number
   name: string
   implicit: ItemStatRoll
   affixes: ItemStatRoll[]
@@ -110,10 +115,37 @@ export function getScaledRange(range: Readonly<StatRange>, itemLevel: number): {
   }
 }
 
+export function getItemUpgradeLevel(item: Readonly<ItemInstance>): number {
+  return Math.max(0, Math.min(MAX_ITEM_UPGRADE_LEVEL, item.upgradeLevel ?? 0))
+}
+
+export function getItemDisplayName(item: Readonly<ItemInstance>): string {
+  const level = getItemUpgradeLevel(item)
+  return level > 0 ? `${item.name} +${level}` : item.name
+}
+
+export function getUpgradeCost(item: Readonly<ItemInstance>): number | null {
+  const level = getItemUpgradeLevel(item)
+  if (level >= MAX_ITEM_UPGRADE_LEVEL) return null
+  return 50 * (level + 1)
+}
+
+export function getSalvageGoldValue(item: Readonly<ItemInstance>): number {
+  const baseByRarity: Readonly<Record<ItemRarity, number>> = {
+    common: 15 + item.itemLevel * 5,
+    magic: 35 + item.itemLevel * 10,
+    rare: 75 + item.itemLevel * 18,
+  }
+  return baseByRarity[item.rarity] + getItemUpgradeLevel(item) * 25
+}
+
 export function getItemStatTotals(item: Readonly<ItemInstance>): Record<StatKey, number> {
   const totals: Record<StatKey, number> = { attackPower: 0, maxHealth: 0, damagePercent: 0 }
-  totals[item.implicit.stat] += item.implicit.value
-  for (const affix of item.affixes) totals[affix.stat] += affix.value
+  const mult = 1 + UPGRADE_BONUS_PER_LEVEL * getItemUpgradeLevel(item)
+  totals[item.implicit.stat] += Math.round(item.implicit.value * mult)
+  for (const affix of item.affixes) {
+    totals[affix.stat] += Math.round(affix.value * mult)
+  }
   return totals
 }
 

@@ -355,6 +355,11 @@ export function createPlayerEntity(id: EntityId, classId: PlayerClassId = 'barba
         shieldAmount: 0,
         shieldRemaining: 0,
       },
+      flask: {
+        charges: 3,
+        maxCharges: 3,
+        cooldownRemaining: 0,
+      },
       hitFlashRemaining: 0,
       deathElapsed: 0,
     },

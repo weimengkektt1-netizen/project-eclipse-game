@@ -311,6 +311,28 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - Live production-preview verification (`npm run preview` at `http://localhost:4173/project-eclipse-game/`, `1280x720` and `390x844`) passed with 0 console/page errors and 0 failed network requests: verified code-split bundle loading, Cinder Vault atmosphere shift & 4-enemy Cinder Hall wave, `LOW (0.65×)` render quality + Cinder Vault + Wizard `HP / MANA` persistence across reload, dismissible portrait banner, and clean `NEW CHARACTER` reset.
 - **Remaining physical-device acceptance gate (unverified):** replay on agreed low-end and mid-range physical Android devices in landscape (installable PWA / Chrome offline launch, real multitouch, display cutout safe areas, background/resume Web Audio, and sustained ≥30 FPS / memory / thermal measurements).
 
+## Stage 10 (User-Approved Cloud Accounts & Progression Polish) — Supabase Auth, Character Lobby, Hall of Fame Leaderboard, Forge & Flask — implemented and browser-validated
+
+**Deliverables**
+
+- **Supabase Cloud Accounts & Character Lobby (`src/game/cloud/supabaseClient.ts`, `src/game/ui/authLobby.ts`, `supabase/schema.sql`):**
+  - Integrated zero-dependency REST client targeting Supabase project `plkjtvkrutnivlhtvbre` (using only the public publishable key, backed by strict Postgres RLS on `public.characters` and `public.leaderboard` with `security invoker` + `search_path = ''` triggers; 0 Supabase security advisor lints).
+  - Added startup Sign In / Sign Up screen, multi-character Cloud Character Creation & Selection Lobby (per-hero Barbarian/Wizard/Demon Hunter selection, delete confirmation, and offline fallback), and `PauseMenu` return-to-lobby flow.
+  - Added live **Hall of Fame (`排行榜 · HALL OF FAME`)** tab querying `public.leaderboard` sorted by best dungeon tier, Combat Power score, and fastest clear time, automatically upserted whenever a cloud character saves.
+- **Gold Economy, Salvage & Blacksmith Forge (`src/game/progression/forge.ts`, `src/game/loot/items.ts`, `src/game/ui/inventoryPanel.ts`):**
+  - Enemies, Elites, and Bosses award Gold (`12 / 38 / 120` scaled by dungeon tier multiplier); bag items can be salvaged with two-step confirmation for rarity/ilvl/upgrade-scaled Gold.
+  - Any equipped or bag item can be forged from `+1` to `+5` (`50 × (level + 1)` Gold per tier), granting `+15%` to all item stats per tier and increasing live derived stats and Combat Power score.
+- **Vitality Flask, Run Timer & Micro Camera Shake (`src/game/combat/flaskSystem.ts`, `src/game/dungeon/createDungeonHud.ts`, `src/game/createGame.ts`):**
+  - Added `[Q]` / HUD clickable **Vitality Flask** (`3 / 3` charges, 2.5s cooldown, heals 45% Max Vitality, refills `+1` charge on Elite defeat, resets on dungeon restart).
+  - Added live `MM:SS` dungeon speedrun timer with persisted `fastestClearSeconds` on Victory and subtle camera shake on heavy hits, skills, and player damage.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (`index` 184.39 kB / 55.21 kB gzip, `vendor-three` 545.90 kB / 135.17 kB gzip; 0 new npm dependencies).
+- `npm test` passes 32/32 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, and `forgeAndLeaderboard.test.ts`).
+- Live E2E browser verification against real Supabase (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors: verified Sign Up / Sign In, Cloud Hero creation, `Q` Flask heal + Elite charge refill, live `MM:SS` timer, Gold drops, Equip + Blacksmith Forge `+1` (`Ashen Hauberk +1`, Power `120`→`149`), two-step Salvage (`+45G`), mobile-landscape HUD fit, cloud save persistence across reload, and live `排行榜 · HALL OF FAME` rendering (temporary QA account cleaned up from Supabase afterward).
+- Physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

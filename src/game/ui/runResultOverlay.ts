@@ -3,10 +3,13 @@ export type RunOutcome = 'victory' | 'defeat'
 export interface RunSummary {
   outcome: RunOutcome
   xpGained: number
+  goldGained?: number
   itemsFound: number
   level: number
   levelsGained: number
   clears: number
+  durationSeconds?: number
+  bestSeconds?: number | null
 }
 
 export interface RunResultOverlay {
@@ -34,9 +37,9 @@ export function createRunResultOverlay(
       <p class="run-result-flavor" data-flavor></p>
       <dl class="run-result-stats">
         <div><dt>XP GAINED</dt><dd data-xp>0</dd></div>
-        <div><dt>ITEMS FOUND</dt><dd data-items>0</dd></div>
+        <div><dt>GOLD / ITEMS</dt><dd data-items>0</dd></div>
         <div><dt>LEVEL</dt><dd data-level>1</dd></div>
-        <div><dt>CLEARS</dt><dd data-clears>0</dd></div>
+        <div><dt>TIME / CLEARS</dt><dd data-clears>0</dd></div>
       </dl>
       <div class="run-result-actions">
         <button class="run-result-button" type="button" data-restart>RUN AGAIN <kbd>R</kbd></button>
@@ -79,11 +82,15 @@ export function createRunResultOverlay(
         ? 'The Ashen Warden is broken. The gloam recedes — for now.'
         : 'The ash claims another. Rise, and descend again.'
       xp.textContent = `+${summary.xpGained}`
-      items.textContent = String(summary.itemsFound)
+      const goldPart = summary.goldGained ? `+${summary.goldGained}G · ` : ''
+      items.textContent = `${goldPart}${summary.itemsFound} ITEMS`
       level.textContent = summary.levelsGained > 0
         ? `${summary.level} (+${summary.levelsGained})`
         : String(summary.level)
-      clears.textContent = String(summary.clears)
+      const timePart = typeof summary.durationSeconds === 'number'
+        ? `${summary.durationSeconds.toFixed(1)}s · `
+        : ''
+      clears.textContent = `${timePart}${summary.clears}`
       element.hidden = false
       visible = true
       button.focus({ preventScroll: true })

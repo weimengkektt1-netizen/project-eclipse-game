@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview --base /project-eclipse-game/",
-    "test": "node --import ./tests/ts-loader.mjs --test tests/stage6.test.ts tests/stage7.test.ts tests/stage8.test.ts tests/stage9.test.ts tests/cloudAuth.test.ts"
+    "test": "node --import ./tests/ts-loader.mjs --test tests/stage6.test.ts tests/stage7.test.ts tests/stage8.test.ts tests/stage9.test.ts tests/cloudAuth.test.ts tests/forgeAndLeaderboard.test.ts"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",

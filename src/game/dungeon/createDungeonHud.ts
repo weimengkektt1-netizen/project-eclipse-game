@@ -4,7 +4,7 @@ import type { DungeonState } from './types'
 
 export interface DungeonHud {
   element: HTMLElement
-  update(game: GameState, dungeon: Readonly<DungeonState>): void
+  update(game: GameState, dungeon: Readonly<DungeonState>, runElapsedSeconds?: number): void
 }
 
 export function createDungeonHud(container: HTMLElement): DungeonHud {
@@ -14,6 +14,7 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   element.innerHTML = `
     <div class="dungeon-hud-heading">
       <span data-dungeon-name>THE GLOAM SANCTUM</span>
+      <span class="dungeon-hud-timer" data-dungeon-timer>00:00</span>
       <span class="dungeon-hud-marker" aria-hidden="true"></span>
     </div>
     <strong class="dungeon-hud-room" data-dungeon-room>THE SUNKEN GATE</strong>
@@ -30,6 +31,7 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   container.append(element)
 
   const name = requireElement<HTMLElement>(element, '[data-dungeon-name]')
+  const timer = requireElement<HTMLElement>(element, '[data-dungeon-timer]')
   const room = requireElement<HTMLElement>(element, '[data-dungeon-room]')
   const objective = requireElement<HTMLElement>(element, '[data-dungeon-objective]')
   const bossHud = requireElement<HTMLElement>(element, '[data-boss-hud]')
@@ -40,9 +42,10 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
 
   return {
     element,
-    update(game, dungeon) {
+    update(game, dungeon, runElapsedSeconds = 0) {
       const route = getDungeonRoute(dungeon.id)
       name.textContent = route.name
+      timer.textContent = formatRunTime(runElapsedSeconds)
       room.textContent = route.rooms[dungeon.phase]
       objective.textContent = getObjective(game, dungeon)
       const boss = dungeon.bossEntityId === null
@@ -94,6 +97,13 @@ function getBossObjective(
   return boss?.kind === 'boss' && boss.combat.enraged
     ? `${bossLabel} · ENRAGED`
     : `DEFEAT THE ${bossLabel}`
+}
+
+function formatRunTime(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds))
+  const mins = Math.floor(safe / 60)
+  const secs = safe % 60
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
 function requireElement<T extends HTMLElement>(parent: ParentNode, selector: string): T {

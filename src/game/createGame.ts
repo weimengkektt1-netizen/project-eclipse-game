@@ -25,6 +25,7 @@ import { CombatSystem } from './combat/combatSystem'
 import { getAttackTuning } from './combat/attackSystem'
 import { getDodgeCooldownSeconds } from './combat/dodgeSystem'
 import { applyDamage } from './combat/damageSystem'
+import { FLASK_COOLDOWN_SECONDS, refillFlaskCharge } from './combat/flaskSystem'
 import { DamageNumberPool } from './combat/damageNumberPool'
 import { EffectPresentation } from './combat/createEffectPresentation'
 import {
@@ -64,6 +65,7 @@ import {
 import type { RewardEvent } from './progression/rewardSystem'
 import { applyDerivedStats, computeDerivedStats } from './progression/stats'
 import type { DerivedStats } from './progression/stats'
+import { salvageBagItem, upgradeCharacterItem } from './progression/forge'
 import {
   RENDER_QUALITY_PIXEL_RATIO,
   allocateItemId,
@@ -369,6 +371,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     <div class="combat-hud-heading combat-xp-heading"><span>EXPERIENCE</span><strong data-xp-value>0 / 100</strong></div>
     <div class="combat-xp-track"><span data-xp-fill></span></div>
     <div class="hud-buffs" data-hud-buffs hidden></div>
+    <div class="hud-utility-row">
+      <button class="hud-flask-button" type="button" data-flask-button aria-label="Drink vitality flask">
+        <kbd>Q</kbd>
+        <span>FLASK</span>
+        <strong data-flask-charges>3 / 3</strong>
+        <span class="hud-skill-cooldown" data-flask-fill aria-hidden="true"></span>
+      </button>
+      <div class="hud-gold-pill" data-hud-gold>0 G</div>
+    </div>
     <div class="hud-action-row">
       <button class="hud-bag-button" type="button" data-bag-toggle aria-label="Open inventory">
         <span>BAG</span>
@@ -447,6 +458,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   controls.innerHTML = `
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
     <span><kbd>SPACE</kbd> DODGE</span>
+    <span><kbd>Q</kbd> FLASK</span>
     <span><kbd>1</kbd>–<kbd>4</kbd> SKILLS</span>
     <span><kbd>I</kbd> BAG</span>
     <span><kbd>C</kbd> HERO</span>
@@ -478,6 +490,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const xpValue = combatHud.querySelector<HTMLElement>('[data-xp-value]')
   const xpFill = combatHud.querySelector<HTMLElement>('[data-xp-fill]')
   const hudBuffs = combatHud.querySelector<HTMLElement>('[data-hud-buffs]')
+  const flaskButton = combatHud.querySelector<HTMLButtonElement>('[data-flask-button]')
+  const flaskCharges = combatHud.querySelector<HTMLElement>('[data-flask-charges]')
+  const flaskFill = combatHud.querySelector<HTMLElement>('[data-flask-fill]')
+  const hudGold = combatHud.querySelector<HTMLElement>('[data-hud-gold]')
   const bagToggle = combatHud.querySelector<HTMLButtonElement>('[data-bag-toggle]')
   const bagCount = combatHud.querySelector<HTMLElement>('[data-bag-count]')
   const classToggle = combatHud.querySelector<HTMLButtonElement>('[data-class-toggle]')
@@ -508,6 +524,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     || !xpValue
     || !xpFill
     || !hudBuffs
+    || !flaskButton
+    || !flaskCharges
+    || !flaskFill
+    || !hudGold
     || !bagToggle
     || !bagCount
     || !classToggle
@@ -614,8 +634,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const notifications = createNotifications(shell)
   let runXpGained = 0
+  let runGoldGained = 0
   let runItemsFound = 0
   let runLevelsGained = 0
+  let runElapsedSeconds = 0
+  let cameraShake = 0
+  let pendingFlaskClick = false
   let runEnded = false
   let pausedByInventory = false
 
@@ -693,6 +717,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const handleCombatEvent = (event: CombatEvent): void => {
     audioEngine.play(event.audioCue)
+    if (event.type === 'skillUsed') {
+      cameraShake = Math.max(cameraShake, 0.14)
+    } else if (event.type === 'attackHit' && event.isHeavy) {
+      cameraShake = Math.max(cameraShake, 0.16)
+    } else if (event.type === 'playerDamaged') {
+      cameraShake = Math.max(cameraShake, 0.22)
+    }
     if (event.type !== 'attackHit' && event.type !== 'playerDamaged') return
     const target = gameState.entities.get(event.targetId)
     if (!target) return
@@ -708,7 +739,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     switch (event.type) {
       case 'xpGained':
         runXpGained += event.amount
+        if (event.source === 'ashenReaverElite' && refillFlaskCharge(playerEntity, 1)) {
+          notifications.notify('FLASK REFILLED', 'info', '+1 Vitality Flask charge')
+        }
         if (event.amount > 0) requestSave('checkpoint')
+        return
+      case 'goldGained':
+        runGoldGained += event.amount
         return
       case 'levelUp':
         runLevelsGained += event.level - event.previousLevel
@@ -804,8 +841,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     effectPresentation.clear()
     damageNumbers.clear()
     runXpGained = 0
+    runGoldGained = 0
     runItemsFound = 0
     runLevelsGained = 0
+    runElapsedSeconds = 0
+    cameraShake = 0
+    pendingFlaskClick = false
     runEnded = false
     pausedByInventory = false
     currentSpeed = 0
@@ -979,9 +1020,26 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
-    onDiscard(id) {
-      if (!removeItem(profile.inventory, id)) return
-      audioEngine.play('ui-click')
+    onUpgrade(id) {
+      const result = upgradeCharacterItem(profile, id)
+      if (!result.ok) {
+        if (result.reason === 'insufficientGold') {
+          notifications.notify('INSUFFICIENT GOLD', 'warning', `Requires ${result.cost} Gold`)
+        }
+        return
+      }
+      audioEngine.play('equip')
+      syncDerivedStats(false)
+      notifications.notify('FORGE UPGRADE', 'level', `Enhanced to +${result.newLevel} (-${result.goldSpent}G)`)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onSalvage(id) {
+      const result = salvageBagItem(profile, id)
+      if (!result.ok) return
+      audioEngine.play('pickup')
+      notifications.notify('ITEM SALVAGED', 'info', `${result.itemName} → +${result.goldEarned} Gold`)
       requestSave('discard')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -1026,6 +1084,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (runResultOverlay.isVisible) return
     pauseMenu.toggle()
   }
+  const handleFlaskClick = (): void => {
+    if (gameState.mode !== 'playing') return
+    pendingFlaskClick = true
+  }
   const handleDesktopSkillClick = (event: MouseEvent): void => {
     if (gameState.mode !== 'playing') return
     const button = event.target instanceof Element
@@ -1038,6 +1100,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   bagToggle.addEventListener('click', handleBagToggle)
   classToggle.addEventListener('click', handleClassToggle)
   menuToggle.addEventListener('click', handleMenuToggle)
+  flaskButton.addEventListener('click', handleFlaskClick)
   desktopSkillBar.addEventListener('click', handleDesktopSkillClick)
 
   const handleShortcutKeyDown = (event: KeyboardEvent): void => {
@@ -1249,6 +1312,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     movementBasis.rightZ = cameraRight.z
     movementBasis.forwardX = cameraForward.x
     movementBasis.forwardZ = cameraForward.z
+    const flaskPressed = input.consumePendingFlaskPress() || pendingFlaskClick
+    pendingFlaskClick = false
     currentSpeed = combatSystem.update(
       gameState,
       {
@@ -1259,6 +1324,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         dodgePressed: keyboardPresses.dodge
           || touchPresses.dodge
           || debugActionPresses.dodge,
+        flaskPressed,
         skill1Pressed: keyboardPresses.skill1
           || touchPresses.skill1
           || debugActionPresses.skill1,
@@ -1279,6 +1345,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       delta,
       handleCombatEvent,
     )
+    if (gameState.mode === 'playing') {
+      runElapsedSeconds += delta
+    }
     if (gameState.mode !== 'paused') {
       updateDungeonFlow(gameState, dungeonState, dungeonWorld)
       const checkpoint = checkpointForPhase(dungeonState.phase)
@@ -1296,6 +1365,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         runEnded = true
         if (gameState.mode === 'victory') {
           profile.dungeon.clears += 1
+          const finished = Math.round(runElapsedSeconds * 100) / 100
+          if (
+            finished > 0
+            && (profile.dungeon.fastestClearSeconds === null
+              || finished < profile.dungeon.fastestClearSeconds)
+          ) {
+            profile.dungeon.fastestClearSeconds = finished
+          }
           recordCheckpoint(profile, 'cleared')
           audioEngine.play('victory')
         } else {
@@ -1312,10 +1389,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         runResultOverlay.show({
           outcome: gameState.mode,
           xpGained: runXpGained,
+          goldGained: runGoldGained,
           itemsFound: runItemsFound,
           level: profile.progression.level,
           levelsGained: runLevelsGained,
           clears: profile.dungeon.clears,
+          durationSeconds: runElapsedSeconds,
+          bestSeconds: profile.dungeon.fastestClearSeconds,
         })
       }
     }
@@ -1329,6 +1409,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     desiredCameraPosition.copy(player.root.position).add(cameraOffset)
     const followBlend = 1 - Math.exp(-5.5 * delta)
     camera.position.lerp(desiredCameraPosition, followBlend)
+    if (cameraShake > 0.004) {
+      cameraShake = Math.max(0, cameraShake - delta * 1.35)
+      const jitterX = Math.sin(elapsedTime * 55) * cameraShake
+      const jitterY = Math.cos(elapsedTime * 68) * cameraShake * 0.65
+      camera.position.x += jitterX
+      camera.position.y += jitterY
+    }
     camera.lookAt(cameraTarget)
   }
 
@@ -1407,11 +1494,23 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       touchControls.setSkillState(slot, spec.shortLabel, hasResource, cdFraction)
     }
     touchControls.setClassNote(`${classDef.name.toUpperCase()} · ${classDef.resource.label}`)
+    const flask = playerEntity.combat.flask
+    const flaskCdFraction = flask.cooldownRemaining / FLASK_COOLDOWN_SECONDS
+    const flaskUsable = flask.charges > 0
+      && flask.cooldownRemaining <= 0
+      && !playerEntity.components.health.isDead
+      && playerEntity.components.health.current < playerEntity.components.health.maximum
+    flaskCharges.textContent = flask.cooldownRemaining > 0
+      ? `${flask.cooldownRemaining.toFixed(1)}s`
+      : `${flask.charges} / ${flask.maxCharges}`
+    flaskFill.style.transform = `scaleX(${flaskCdFraction})`
+    flaskButton.dataset.ready = String(flaskUsable)
+    hudGold.textContent = `${profile.gold.toLocaleString()} G`
     bagCount.textContent = `${profile.inventory.items.length} / ${INVENTORY_CAPACITY}`
     touchControls.setDodgeCooldown(
       playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId),
     )
-    dungeonHud.update(gameState, dungeonState)
+    dungeonHud.update(gameState, dungeonState, runElapsedSeconds)
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`
     renderValue.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`
     heldValue.textContent = input.getHeldCodes().join(' ') || 'NONE'
@@ -1794,6 +1893,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       bagToggle.removeEventListener('click', handleBagToggle)
       classToggle.removeEventListener('click', handleClassToggle)
       menuToggle.removeEventListener('click', handleMenuToggle)
+      flaskButton.removeEventListener('click', handleFlaskClick)
       dismissPortrait.removeEventListener('click', handleDismissPortrait)
       desktopSkillBar.removeEventListener('click', handleDesktopSkillClick)
       saveScheduler?.dispose()

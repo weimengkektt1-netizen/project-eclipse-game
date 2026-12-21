@@ -8,6 +8,7 @@ import {
 } from '../profile/profile'
 import type { CharacterProfile, RosterState } from '../profile/profile'
 import type { LoadResult, SaveRepository } from '../persistence/saveRepository'
+import { computeHeroPowerScore } from '../progression/forge'
 import type { PlayerClassId } from '../simulation/types'
 
 export const DEFAULT_SUPABASE_URL = 'https://plkjtvkrutnivlhtvbre.supabase.co'
@@ -37,6 +38,18 @@ export interface CloudCharacterRecord {
   selectedDungeon: DungeonId
   profile: CharacterProfile
   createdAt: string
+  updatedAt: string
+}
+
+export interface LeaderboardEntry {
+  characterId: string
+  heroName: string
+  classId: PlayerClassId
+  level: number
+  clears: number
+  bestTier: 1 | 2
+  fastestClearSeconds: number | null
+  powerScore: number
   updatedAt: string
 }
 
@@ -247,6 +260,50 @@ export class SupabaseCloudClient {
     }
   }
 
+  async listLeaderboard(limit = 10): Promise<LeaderboardEntry[]> {
+    if (!this.isConfigured()) return []
+    const clamped = Math.max(1, Math.min(50, Math.floor(limit)))
+    const response = await this.fetchFn(
+      `${this.url}/rest/v1/leaderboard?select=character_id,hero_name,class_id,level,clears,best_tier,fastest_clear_seconds,power_score,updated_at&order=best_tier.desc,power_score.desc,fastest_clear_seconds.asc.nullslast&limit=${clamped}`,
+      { method: 'GET', headers: this.baseHeaders() },
+    )
+    if (!response.ok) return []
+    const payload = await safeJson(response)
+    if (!Array.isArray(payload)) return []
+    return payload.map(parseLeaderboardRow).filter((row): row is LeaderboardEntry => row !== null)
+  }
+
+  async upsertLeaderboardEntry(
+    characterId: string,
+    heroName: string,
+    profile: CharacterProfile,
+    bestTier: 1 | 2,
+  ): Promise<void> {
+    const session = this.session
+    if (!session || !this.isConfigured()) return
+    const response = await this.authedFetch(
+      `${this.url}/rest/v1/leaderboard?on_conflict=character_id`,
+      {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          character_id: characterId,
+          user_id: session.user.id,
+          hero_name: heroName,
+          class_id: profile.classId,
+          level: profile.progression.level,
+          clears: profile.dungeon.clears,
+          best_tier: bestTier,
+          fastest_clear_seconds: profile.dungeon.fastestClearSeconds,
+          power_score: computeHeroPowerScore(profile),
+        }),
+      },
+    )
+    if (!response.ok) {
+      // Non-fatal: leaderboard update should never block saving character progress.
+    }
+  }
+
   private async refreshSession(): Promise<boolean> {
     if (!this.session?.refreshToken) return false
     const response = await this.fetchFn(`${this.url}/auth/v1/token?grant_type=refresh_token`, {
@@ -359,6 +416,8 @@ export function createCloudCharacterRepository(
       const active = nextRoster.characters[character.classId] ?? getActiveCharacter(nextRoster)
       active.settings = structuredClone(nextRoster.settings)
       await client.saveCharacter(character.id, active, nextRoster.selectedDungeon)
+      const bestTier: 1 | 2 = nextRoster.selectedDungeon === 'cinderVault' && active.dungeon.clears > 0 ? 2 : 1
+      await client.upsertLeaderboardEntry(character.id, character.name, active, bestTier)
     },
     async clear() {
       const fresh = createCharacterProfile(character.classId)
@@ -411,6 +470,28 @@ function parseCharacterRow(raw: unknown): CloudCharacterRecord | null {
     selectedDungeon,
     profile,
     createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
+    updatedAt: typeof raw.updated_at === 'string' ? raw.updated_at : '',
+  }
+}
+
+function parseLeaderboardRow(raw: unknown): LeaderboardEntry | null {
+  if (!isRecord(raw)) return null
+  if (typeof raw.character_id !== 'string' || typeof raw.hero_name !== 'string') return null
+  const classId = raw.class_id
+  if (classId !== 'barbarian' && classId !== 'wizard' && classId !== 'demonHunter') return null
+  return {
+    characterId: raw.character_id,
+    heroName: raw.hero_name,
+    classId,
+    level: typeof raw.level === 'number' ? raw.level : 1,
+    clears: typeof raw.clears === 'number' ? raw.clears : 0,
+    bestTier: raw.best_tier === 2 ? 2 : 1,
+    fastestClearSeconds: typeof raw.fastest_clear_seconds === 'number'
+      ? raw.fastest_clear_seconds
+      : typeof raw.fastest_clear_seconds === 'string' && Number.isFinite(Number(raw.fastest_clear_seconds))
+        ? Number(raw.fastest_clear_seconds)
+        : null,
+    powerScore: typeof raw.power_score === 'number' ? raw.power_score : 0,
     updatedAt: typeof raw.updated_at === 'string' ? raw.updated_at : '',
   }
 }

@@ -1,6 +1,14 @@
 import { DEFAULT_AUDIO_SETTINGS } from '../audio/audioEngine'
 import type { AudioSettings } from '../audio/audioEngine'
-import { EQUIPMENT_SLOTS, ITEM_RARITIES, RARITY_AFFIX_COUNT, getAffix, getItemBase, getScaledRange } from '../loot/items'
+import {
+  EQUIPMENT_SLOTS,
+  ITEM_RARITIES,
+  MAX_ITEM_UPGRADE_LEVEL,
+  RARITY_AFFIX_COUNT,
+  getAffix,
+  getItemBase,
+  getScaledRange,
+} from '../loot/items'
 import type { EquipmentSlot, ItemInstance, ItemRarity, ItemStatRoll, StatKey } from '../loot/items'
 import { INVENTORY_CAPACITY } from '../loot/inventory'
 import { MAX_LEVEL, getMaxXp, levelForXp } from '../progression/progression'
@@ -215,15 +223,22 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
   const defaults = createCharacterProfile(raw.classId)
   const settingsRaw = isRecord(raw.settings) ? raw.settings : {}
 
+  const fastestRaw = dungeonRaw.fastestClearSeconds
+  const fastestClearSeconds = typeof fastestRaw === 'number' && Number.isFinite(fastestRaw) && fastestRaw > 0
+    ? Math.round(fastestRaw * 100) / 100
+    : null
+
   return {
     classId: raw.classId,
     progression: { level, xp },
     inventory: { items, equipment },
     nextItemSeq,
+    gold: isNonNegativeInteger(raw.gold) ? raw.gold : 0,
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,
       furthestCheckpoint: checkpoint,
+      fastestClearSeconds,
     },
     settings: {
       showTelemetry: typeof settingsRaw.showTelemetry === 'boolean'
@@ -269,12 +284,21 @@ export function validateItem(raw: unknown): ItemInstance | string {
     affixes.push(roll)
   }
 
+  let upgradeLevel = 0
+  if (raw.upgradeLevel !== undefined) {
+    if (!isNonNegativeInteger(raw.upgradeLevel) || raw.upgradeLevel > MAX_ITEM_UPGRADE_LEVEL) {
+      return 'upgradeLevel out of range'
+    }
+    upgradeLevel = raw.upgradeLevel
+  }
+
   return {
     id: raw.id,
     baseId: base.id,
     slot: base.slot,
     rarity,
     itemLevel,
+    ...(upgradeLevel > 0 ? { upgradeLevel } : {}),
     name: raw.name,
     implicit,
     affixes,

@@ -4,9 +4,15 @@ import {
   SLOT_LABELS,
   STAT_KEYS,
   formatStat,
+  getItemDisplayName,
+  getItemStatTotals,
+  getItemUpgradeLevel,
+  getSalvageGoldValue,
+  getUpgradeCost,
 } from '../loot/items'
 import type { EquipmentSlot, ItemInstance } from '../loot/items'
 import { getXpProgress } from '../progression/progression'
+import { computeHeroPowerScore } from '../progression/forge'
 import { compareWithEquipped } from '../progression/stats'
 import type { DerivedStats } from '../progression/stats'
 import { getClassDefinition } from '../simulation/classes'
@@ -15,7 +21,8 @@ import type { CharacterProfile } from '../profile/profile'
 export interface InventoryPanelCallbacks {
   onEquip(id: string): void
   onUnequip(slot: EquipmentSlot): void
-  onDiscard(id: string): void
+  onUpgrade(id: string): void
+  onSalvage(id: string): void
   onToggleTelemetry(show: boolean): void
   onNewCharacter(): void
   onOpenChange(open: boolean): void
@@ -62,6 +69,7 @@ export function createInventoryPanel(
           <span class="inventory-level" data-level>LEVEL 1</span>
         </div>
         <div class="inventory-xp"><span data-xp-label>0 / 100 XP</span><div class="inventory-xp-track"><span data-xp-fill></span></div></div>
+        <div class="inventory-gold" data-gold-display>0 GOLD</div>
         <button class="inventory-close" type="button" data-close aria-label="Close inventory">✕ <kbd>I</kbd></button>
       </header>
       <div class="inventory-body">
@@ -94,6 +102,7 @@ export function createInventoryPanel(
   const levelLabel = query('[data-level]')
   const xpLabel = query('[data-xp-label]')
   const xpFill = query('[data-xp-fill]')
+  const goldDisplay = query('[data-gold-display]')
   const slotsRoot = query('[data-slots]')
   const statsRoot = query('[data-stats]')
   const capacity = query('[data-capacity]')
@@ -147,12 +156,15 @@ export function createInventoryPanel(
       case 'unequip':
         if (target.dataset.slot) callbacks.onUnequip(target.dataset.slot as EquipmentSlot)
         break
-      case 'discard':
+      case 'upgrade':
+        if (id) callbacks.onUpgrade(id)
+        break
+      case 'salvage':
         if (!id) break
         if (pendingDiscardId === id) {
           pendingDiscardId = null
           if (selectedId === id) selectedId = null
-          callbacks.onDiscard(id)
+          callbacks.onSalvage(id)
         } else {
           pendingDiscardId = id
           rerender()
@@ -189,9 +201,10 @@ export function createInventoryPanel(
 
     const progress = getXpProgress(profile.progression)
     const className = getClassDefinition(profile.classId).name.toUpperCase()
-    levelLabel.textContent = `LEVEL ${profile.progression.level} · ${className}`
+    levelLabel.textContent = `LEVEL ${profile.progression.level} · ${className} · POWER ${computeHeroPowerScore(profile)}`
     xpLabel.textContent = progress.isMaxLevel ? 'MAX LEVEL' : `${progress.current} / ${progress.required} XP`
     xpFill.style.transform = `scaleX(${progress.fraction})`
+    goldDisplay.textContent = `${profile.gold.toLocaleString()} GOLD`
 
     slotsRoot.replaceChildren(...EQUIPMENT_SLOTS.map((slot) => {
       const item = inventory.equipment[slot]
@@ -208,9 +221,9 @@ export function createInventoryPanel(
       label.className = 'equipment-slot-label'
       label.textContent = SLOT_LABELS[slot].toUpperCase()
       const name = document.createElement('strong')
-      name.textContent = item ? item.name : 'EMPTY'
+      name.textContent = item ? getItemDisplayName(item) : 'EMPTY'
       button.append(label, name)
-      button.setAttribute('aria-label', `${SLOT_LABELS[slot]}: ${item ? item.name : 'empty'}`)
+      button.setAttribute('aria-label', `${SLOT_LABELS[slot]}: ${item ? getItemDisplayName(item) : 'empty'}`)
       return button
     }))
 
@@ -235,7 +248,8 @@ export function createInventoryPanel(
         const slot = document.createElement('span')
         slot.textContent = SLOT_SHORT[item.slot]
         const level = document.createElement('em')
-        level.textContent = `i${item.itemLevel}`
+        const upg = getItemUpgradeLevel(item)
+        level.textContent = upg > 0 ? `+${upg} i${item.itemLevel}` : `i${item.itemLevel}`
         cell.append(slot, level)
         const delta = compareWithEquipped(item, inventory.equipment[item.slot])
         const score = delta.attackPower * 2 + delta.maxHealth * 0.5 + delta.damagePercent * 1.5
@@ -270,24 +284,33 @@ export function createInventoryPanel(
     const name = document.createElement('strong')
     name.className = 'inventory-item-name'
     name.dataset.rarity = item.rarity
-    name.textContent = item.name
+    name.textContent = getItemDisplayName(item)
     nodes.push(name)
 
     const meta = document.createElement('span')
     meta.className = 'inventory-item-meta'
-    meta.textContent = `${item.rarity.toUpperCase()} ${SLOT_LABELS[item.slot].toUpperCase()} · ITEM LEVEL ${item.itemLevel}${isEquipped ? ' · EQUIPPED' : ''}`
+    const upg = getItemUpgradeLevel(item)
+    meta.textContent = `${item.rarity.toUpperCase()} ${SLOT_LABELS[item.slot].toUpperCase()} · iLVL ${item.itemLevel}${upg > 0 ? ` · FORGE +${upg}` : ''}${isEquipped ? ' · EQUIPPED' : ''}`
     nodes.push(meta)
 
     const lines = document.createElement('ul')
     lines.className = 'inventory-item-stats'
+    const totals = getItemStatTotals(item)
+    const implicitMult = 1 + 0.15 * upg
     const implicit = document.createElement('li')
-    implicit.textContent = formatStat(item.implicit.stat, item.implicit.value)
+    implicit.textContent = formatStat(item.implicit.stat, Math.round(item.implicit.value * implicitMult))
     lines.append(implicit)
     for (const affix of item.affixes) {
       const line = document.createElement('li')
       line.className = 'is-affix'
-      line.textContent = formatStat(affix.stat, affix.value)
+      line.textContent = formatStat(affix.stat, Math.round(affix.value * implicitMult))
       lines.append(line)
+    }
+    if (upg > 0) {
+      const summary = document.createElement('li')
+      summary.className = 'is-forge-bonus'
+      summary.textContent = `FORGE BONUS +${upg * 15}% (TOTAL: ${STAT_KEYS.filter((k) => totals[k] > 0).map((k) => formatStat(k, totals[k])).join(' / ')})`
+      lines.append(summary)
     }
     nodes.push(lines)
 
@@ -331,14 +354,31 @@ export function createInventoryPanel(
       primary.textContent = 'EQUIP'
     }
     actions.append(primary)
+
+    const upgradeCost = getUpgradeCost(item)
+    const upgradeBtn = document.createElement('button')
+    upgradeBtn.type = 'button'
+    upgradeBtn.className = 'inventory-button inventory-button-forge'
+    upgradeBtn.dataset.action = 'upgrade'
+    upgradeBtn.dataset.itemId = item.id
+    if (upgradeCost === null) {
+      upgradeBtn.textContent = 'MAX +5'
+      upgradeBtn.disabled = true
+    } else {
+      upgradeBtn.textContent = `FORGE +${upg + 1} (${upgradeCost}G)`
+      upgradeBtn.disabled = profile.gold < upgradeCost
+    }
+    actions.append(upgradeBtn)
+
     if (!isEquipped) {
-      const discard = document.createElement('button')
-      discard.type = 'button'
-      discard.className = 'inventory-button inventory-button-quiet'
-      discard.dataset.action = 'discard'
-      discard.dataset.itemId = item.id
-      discard.textContent = pendingDiscardId === item.id ? 'CONFIRM DISCARD' : 'DISCARD'
-      actions.append(discard)
+      const salvageValue = getSalvageGoldValue(item)
+      const salvage = document.createElement('button')
+      salvage.type = 'button'
+      salvage.className = 'inventory-button inventory-button-quiet'
+      salvage.dataset.action = 'salvage'
+      salvage.dataset.itemId = item.id
+      salvage.textContent = pendingDiscardId === item.id ? `CONFIRM (+${salvageValue}G)` : `SALVAGE +${salvageValue}G`
+      actions.append(salvage)
     }
     nodes.push(actions)
     detail.replaceChildren(...nodes)

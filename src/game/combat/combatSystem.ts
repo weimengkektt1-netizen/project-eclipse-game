@@ -17,6 +17,7 @@ import { updateAreaEffects, updateProjectiles } from './projectileSystem'
 import { gainResource, updatePlayerResource } from './resourceSystem'
 import { updateSkills } from './skillSystem'
 import type { CombatEvent } from './types'
+import { updateFlask } from './flaskSystem'
 
 const MAX_SIMULATION_DELTA = 0.05
 type EnemyId = EntityId
@@ -24,6 +25,7 @@ type EnemyId = EntityId
 export interface CombatInputFrame {
   attackPressed: boolean
   dodgePressed: boolean
+  flaskPressed?: boolean
   skill1Pressed?: boolean
   skill2Pressed?: boolean
   skill3Pressed?: boolean
@@ -78,6 +80,16 @@ export class CombatSystem {
     const classDef = getClassDefinition(player.classId)
     this.playerWorld.playerRadius = player.components.collider.radius
     updatePlayerResource(player, delta)
+    const healed = updateFlask(player, Boolean(input.flaskPressed), delta)
+    if (healed > 0) {
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot: 'skill4',
+        skillId: 'bloodWard',
+        audioCue: 'skill-buff',
+      })
+    }
     const dodgeWasActive = player.combat.dodge.active
 
     const emitWithResource = (event: CombatEvent): void => {

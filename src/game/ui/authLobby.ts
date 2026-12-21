@@ -2,7 +2,7 @@ import { CLASS_DEFINITIONS, PLAYER_CLASS_IDS } from '../simulation/classes'
 import type { PlayerClassId } from '../simulation/types'
 import { EQUIPMENT_SLOTS } from '../loot/items'
 import { MAX_ACCOUNT_CHARACTERS } from '../cloud/supabaseClient'
-import type { CloudCharacterRecord, SupabaseCloudClient } from '../cloud/supabaseClient'
+import type { CloudCharacterRecord, LeaderboardEntry, SupabaseCloudClient } from '../cloud/supabaseClient'
 
 export interface AuthLobbyCallbacks {
   onEnterCloudCharacter(character: CloudCharacterRecord): void
@@ -32,9 +32,10 @@ export function mountAuthLobby(
 
   let disposed = false
   let authMode: 'login' | 'register' = 'login'
-  let lobbyView: 'list' | 'create' = 'list'
+  let lobbyView: 'list' | 'create' | 'leaderboard' = 'list'
   let selectedCreateClass: PlayerClassId = 'barbarian'
   let characters: CloudCharacterRecord[] = []
+  let leaderboard: LeaderboardEntry[] = []
   let busy = false
   let statusMessage: { tone: 'info' | 'error' | 'success'; text: string } | null = null
   let pendingDeleteId: string | null = null
@@ -111,15 +112,18 @@ export function mountAuthLobby(
             </div>
           </div>
           <div class="lobby-header-actions">
-            ${lobbyView === 'list' ? `
+            ${lobbyView !== 'list' ? `
+              <button class="inventory-button inventory-button-quiet" type="button" data-back-list ${busy ? 'disabled' : ''}>
+                ← 我的角色 (${characters.length})
+              </button>
+            ` : `
               <button class="inventory-button" type="button" data-open-create ${!canCreateMore || busy ? 'disabled' : ''}>
                 + 创建新角色 (${characters.length}/${MAX_ACCOUNT_CHARACTERS})
               </button>
-            ` : `
-              <button class="inventory-button inventory-button-quiet" type="button" data-back-list ${busy ? 'disabled' : ''}>
-                ← 返回角色列表
-              </button>
             `}
+            <button class="inventory-button inventory-button-quiet ${lobbyView === 'leaderboard' ? 'is-tab-active' : ''}" type="button" data-open-leaderboard ${busy ? 'disabled' : ''}>
+              排行榜 · HALL OF FAME
+            </button>
             <button class="inventory-button inventory-button-quiet" type="button" data-sign-out ${busy ? 'disabled' : ''}>
               退出登录
             </button>
@@ -128,7 +132,11 @@ export function mountAuthLobby(
 
         ${statusMessage ? `<div class="lobby-alert lobby-alert-${statusMessage.tone}" role="status">${escapeHtml(statusMessage.text)}</div>` : ''}
 
-        ${lobbyView === 'create' ? renderCreateFormHtml() : renderCharacterListHtml()}
+        ${lobbyView === 'create'
+          ? renderCreateFormHtml()
+          : lobbyView === 'leaderboard'
+            ? renderLeaderboardHtml()
+            : renderCharacterListHtml()}
       </section>
     `
   }
@@ -162,9 +170,9 @@ export function mountAuthLobby(
               <h3>${escapeHtml(char.name)}</h3>
               <dl class="class-card-metrics">
                 <div><dt>EXPERIENCE</dt><dd>${char.xp} XP</dd></div>
+                <div><dt>GOLD</dt><dd>${char.profile.gold} G</dd></div>
                 <div><dt>CLEARS</dt><dd>${char.profile.dungeon.clears}</dd></div>
                 <div><dt>EQUIPPED</dt><dd>${equippedCount} / 3</dd></div>
-                <div><dt>ROUTE</dt><dd>${char.selectedDungeon === 'cinderVault' ? 'TIER II' : 'TIER I'}</dd></div>
               </dl>
               <div class="character-card-actions">
                 <button class="inventory-button" type="button" data-enter-char="${escapeAttr(char.id)}" ${busy ? 'disabled' : ''}>
@@ -177,6 +185,50 @@ export function mountAuthLobby(
             </article>
           `
         }).join('')}
+      </div>
+    `
+  }
+
+  const renderLeaderboardHtml = (): string => {
+    if (busy && leaderboard.length === 0) {
+      return '<div class="lobby-empty">正在加载云端英雄排行榜…</div>'
+    }
+    if (leaderboard.length === 0) {
+      return `
+        <div class="lobby-empty">
+          <h3>排行榜暂无记录</h3>
+          <p>进入地牢冒险并升级或通关后，你的英雄战力与最快通关成绩将自动登上云端英雄榜！</p>
+        </div>
+      `
+    }
+    return `
+      <div class="leaderboard-wrap">
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>英雄 · HERO</th>
+              <th>职业 · CLASS</th>
+              <th>等级</th>
+              <th>战力 · POWER</th>
+              <th>通关 / 最高阶</th>
+              <th>最快纪录</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${leaderboard.map((entry, idx) => `
+              <tr>
+                <td class="lb-rank">${idx + 1}</td>
+                <td class="lb-name">${escapeHtml(entry.heroName)}</td>
+                <td><span class="lb-class" data-class-id="${entry.classId}">${CLASS_CN[entry.classId]}</span></td>
+                <td>LVL ${entry.level}</td>
+                <td class="lb-power">${entry.powerScore}</td>
+                <td>${entry.clears} · TIER ${entry.bestTier}</td>
+                <td>${entry.fastestClearSeconds !== null ? `${entry.fastestClearSeconds.toFixed(1)}s` : '—'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
       </div>
     `
   }
@@ -266,6 +318,22 @@ export function mountAuthLobby(
       pendingDeleteId = null
       statusMessage = null
       render()
+      return
+    }
+    if (target.hasAttribute('data-open-leaderboard')) {
+      lobbyView = 'leaderboard'
+      pendingDeleteId = null
+      statusMessage = null
+      void (async () => {
+        busy = true
+        render()
+        try {
+          leaderboard = await client.listLeaderboard(15)
+        } finally {
+          busy = false
+          render()
+        }
+      })()
       return
     }
     if (target.dataset.pickClass) {
