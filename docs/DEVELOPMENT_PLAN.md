@@ -365,11 +365,16 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - **Dark Cathedral Ambient BGM & Layered Combat Audio** (`audioEngine.ts`): solemn D-minor gothic organ/cello progression + distant war-drum pulse + sub-bass layered hit impacts and 4-note Legendary drop chime fanfare.
   - **Unified Ornate Chinese UI**: `.diablo-ornate` obsidian/antique-gold frames & `.diablo-gold-btn` metallic buttons across Auth/Lobby, Combat HUD, 5-tab `英雄圣典` (with **live 3D rotating Hero Showcase** & painted Bag Grid equipment tiles), **Dramatic Legendary Gem Reveal Ceremony** (`gemRevealOverlay.ts`), `圣所菜单` (`pauseMenu.ts`), `选择英雄职业` (`classSelectPanel.ts`), and `战果结算` (`runResultOverlay.ts`).
 
+- **Wave 3 — Diablo Immortal Dungeon Shrines, Equipment Set Resonance & Sculpted Wizard/Demon Hunter Rigs (`src/game/dungeon/shrineSystem.ts`, `src/game/dungeon/createShrinePresentation.ts`, `src/game/progression/setBonus.ts`, `src/game/createPlayer.ts`):**
+  - Added **2 glowing interactive 3D Runic Shrines** per dungeon run chosen from **狂怒圣坛 (Frenzy)**, **圣盾圣坛 (Protection)**, **迅捷圣坛 (Haste)**, and **贪婪圣坛 (Greed — gold burst + guaranteed Rare/Legendary drop)** with animated floating crystals, Bloom floor halos, and shockwave activation VFX.
+  - Added 3-tier **Equipment Resonance Set Bonuses** (**圣蚀誓约 2件**, **不朽霸主 3件**, **暗蚀神装 3传奇**) integrated directly into `computeDerivedStats` and displayed inside `英雄圣典`.
+  - Upgraded **Wizard** and **Demon Hunter** 3D models to match the hammered-metal PBR bump texture & LatheGeometry sculpted robes/trenchcoat/domed pauldrons/floating arcane halo standard.
+
 **Testing / acceptance completed**
 
-- `npm run build` passes cleanly (`index` ~273 kB / 82.5 kB gzip, `vendor-three` 566 kB / 140 kB gzip; 0 new npm dependencies).
-- `npm test` passes 46/46 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, `talentsAndTier3.test.ts`, `diabloImmortalLoop.test.ts`, and `gemsAndBounties.test.ts`).
-- Live browser verification (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors and 0 404 image errors: verified painted cathedral Auth backdrop, UnrealBloomPass 3D combat VFX & painted HUD portrait, live 3D Hero Showcase turntable with golden Resonance Wings (`微光羽翼 · 共鸣 3 阶`), full-screen Legendary Gem Reveal Ceremony (`凤凰灰烬`), and zero-overlap mobile landscape layout.
+- `npm run build` passes cleanly (`index` ~283 kB / 86.1 kB gzip, `vendor-three` 567 kB / 140 kB gzip; 0 new npm dependencies).
+- `npm test` passes 48/48 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, `talentsAndTier3.test.ts`, `diabloImmortalLoop.test.ts`, `gemsAndBounties.test.ts`, and `shrinesAndSets.test.ts`).
+- Live browser verification (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors and 0 404 image errors: verified 3D **贪婪圣坛** activation (`+118G` + Rare `Cinder Veil` drop), painted Wizard portrait & `/art/skill-nova.jpg`, sculpted 3D Wizard showcase, and 3-tier Equipment Set Resonance display.
 - Physical Android device testing remains unverified.
 
 ## Stage 10 - Multiplayer feasibility — future planning gate only

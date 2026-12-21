@@ -30,6 +30,7 @@ import { countClaimableBounties } from '../progression/bounties'
 import type { BountyId } from '../progression/bounties'
 import { compareWithEquipped } from '../progression/stats'
 import type { DerivedStats } from '../progression/stats'
+import { computeEquipmentSetBonuses } from '../progression/setBonus'
 import { SKILL_SLOTS, getClassDefinition } from '../simulation/classes'
 import { ULTIMATE_DEFINITIONS } from '../combat/ultimateSystem'
 import { getAttackTuning } from '../combat/attackSystem'
@@ -135,6 +136,8 @@ export function createInventoryPanel(
           <div class="equipment-slots" data-slots></div>
           <span class="inventory-section-label">角色属性</span>
           <dl class="inventory-stats" data-stats></dl>
+          <span class="inventory-section-label">装备共鸣羁绊</span>
+          <div class="set-bonus-list" data-set-bonuses></div>
         </div>
         <div class="inventory-column inventory-bag">
           <div class="inventory-bag-head">
@@ -230,6 +233,7 @@ export function createInventoryPanel(
   showcaseHost.prepend(heroShowcase.element)
   const slotsRoot = query('[data-slots]')
   const statsRoot = query('[data-stats]')
+  const setBonusesRoot = query('[data-set-bonuses]')
   const capacity = query('[data-capacity]')
   const batchSalvageBtn = query<HTMLButtonElement>('[data-batch-salvage]')
   const grid = query('[data-grid]')
@@ -626,6 +630,17 @@ export function createInventoryPanel(
       statRow('冷却缩减', `${stats.cooldownReduction}%`),
       statRow('移动速度', `+${stats.moveSpeedPercent}%`),
     )
+
+    const setSummary = computeEquipmentSetBonuses(inventory.equipment)
+    setBonusesRoot.replaceChildren(...setSummary.tiers.map((tier) => {
+      const el = document.createElement('div')
+      el.className = `set-bonus-item${tier.active ? ' is-active' : ''}`
+      el.innerHTML = `
+        <div class="set-bonus-head"><strong>${tier.active ? '✦ ' : ''}${tier.zhName}</strong><span>${tier.active ? '已激活' : tier.requirementLabel}</span></div>
+        <p>${tier.summary}</p>
+      `
+      return el
+    }))
 
     capacity.textContent = `${inventory.items.length} / ${INVENTORY_CAPACITY}`
     const lowCount = inventory.items.filter((it) => it.rarity === 'common' || it.rarity === 'magic').length

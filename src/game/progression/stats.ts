@@ -5,6 +5,7 @@ import { computeTalentBonuses } from './talents'
 import type { TalentRanks } from './talents'
 import { computeGemBonuses } from './gems'
 import type { GemLoadoutState } from './gems'
+import { computeEquipmentSetBonuses } from './setBonus'
 import { EQUIPMENT_SLOTS, STAT_KEYS, getItemStatTotals } from '../loot/items'
 import type { EquipmentSlot, ItemInstance, StatKey } from '../loot/items'
 
@@ -50,27 +51,30 @@ export function computeDerivedStats(
   }
   const talentBonuses = computeTalentBonuses(talents)
   const gemBonuses = computeGemBonuses(gems)
+  const setBonuses = computeEquipmentSetBonuses(equipment).totals
 
   const damagePercent = levelsAboveOne * LEVEL_BONUSES.damagePercentPerLevel
     + totals.damagePercent
     + talentBonuses.damagePercent
     + gemBonuses.damagePercent
-  const cooldownReduction = Math.min(50, talentBonuses.cooldownReduction)
-  const moveSpeedPercent = talentBonuses.moveSpeedPercent + gemBonuses.moveSpeedPercent
+    + setBonuses.damagePercent
+  const cooldownReduction = Math.min(50, talentBonuses.cooldownReduction + setBonuses.cooldownReduction)
+  const moveSpeedPercent = talentBonuses.moveSpeedPercent + gemBonuses.moveSpeedPercent + setBonuses.moveSpeedPercent
   return {
     maxHealth: getClassDefinition(classId).health.maximum
       + levelsAboveOne * LEVEL_BONUSES.maxHealthPerLevel
       + totals.maxHealth
       + talentBonuses.maxHealth
-      + gemBonuses.maxHealth,
+      + gemBonuses.maxHealth
+      + setBonuses.maxHealth,
     attackPower: totals.attackPower + talentBonuses.attackPower + gemBonuses.attackPower,
     damagePercent,
     damageMultiplier: 1 + damagePercent / 100,
     critChance: Math.min(
       MAX_CRIT_CHANCE,
-      BASE_CRIT_CHANCE + totals.critChance + talentBonuses.critChance + gemBonuses.critChance,
+      BASE_CRIT_CHANCE + totals.critChance + talentBonuses.critChance + gemBonuses.critChance + setBonuses.critChance,
     ),
-    lifeOnKill: totals.lifeOnKill + talentBonuses.lifeOnKill + gemBonuses.lifeOnKill,
+    lifeOnKill: totals.lifeOnKill + talentBonuses.lifeOnKill + gemBonuses.lifeOnKill + setBonuses.lifeOnKill,
     cooldownReduction,
     moveSpeedPercent,
     moveSpeedMultiplier: 1 + moveSpeedPercent / 100,

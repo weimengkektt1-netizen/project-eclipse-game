@@ -46,7 +46,7 @@ import {
   resetKillStreakState,
   updateKillStreak,
 } from './combat/killStreakSystem'
-import { ULTIMATE_DEFINITIONS } from './combat/ultimateSystem'
+import { ULTIMATE_DEFINITIONS, addUltimateCharge } from './combat/ultimateSystem'
 import { FloatingCombatText } from './ui/floatingCombatText'
 import { createTacticalMinimap } from './ui/minimap'
 import { getClassIcon, getHeroPortrait, getSkillIcon, getUiIcon } from './ui/icons'
@@ -75,6 +75,12 @@ import {
   updateDungeonPresentation,
 } from './dungeon/createDungeonPresentation'
 import type { DungeonPresentation } from './dungeon/createDungeonPresentation'
+import {
+  SHRINE_DEFINITIONS,
+  createDungeonShrines,
+  findTriggeredShrine,
+} from './dungeon/shrineSystem'
+import { ShrinePresentation } from './dungeon/createShrinePresentation'
 import { createDungeonHud } from './dungeon/createDungeonHud'
 import type { DungeonHud } from './dungeon/createDungeonHud'
 import { DropPresentation } from './loot/createDropPresentation'
@@ -709,6 +715,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const dungeonState = createDungeonState(roster.selectedDungeon, Boolean(roster.bloodMoon))
   const dungeonWorld = createDungeonWorld(ARENA_WORLD)
   const dungeonPresentation: DungeonPresentation = createDungeonPresentation(scene)
+  let dungeonShrines = createDungeonShrines(randomSource)
+  const shrinePresentation = new ShrinePresentation(scene)
+  shrinePresentation.syncShrines(dungeonShrines)
   const rewardState = createRewardState()
   const dropPresentation = new DropPresentation(scene)
   const effectPresentation = new EffectPresentation(scene)
@@ -1092,6 +1101,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     syncDungeonPresentationMeta()
     dungeonWorld.closeAllGates()
     resetDungeonPresentation(dungeonPresentation)
+    dungeonShrines = createDungeonShrines(randomSource)
+    shrinePresentation.syncShrines(dungeonShrines)
     combatSystem.reset()
     resetRewardState(rewardState)
     dropPresentation.clear()
@@ -1825,6 +1836,56 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (gameState.mode === 'playing') {
       runElapsedSeconds += delta
       settleKillStreakPayout(updateKillStreak(killStreak, delta))
+      shrinePresentation.update(dungeonShrines, elapsedTime)
+      const pPos = playerEntity.components.transform.position
+      const triggered = findTriggeredShrine(dungeonShrines, pPos.x, pPos.z)
+      if (triggered) {
+        triggered.consumed = true
+        const def = SHRINE_DEFINITIONS[triggered.kind]
+        const buffs = playerEntity.combat.buffs
+        const maxHp = playerEntity.components.health.maximum
+        combatVfx.spawnShockwave(triggered.x, triggered.z, def.colorHex, 3.8, 0.45)
+        combatVfx.spawnHitBurst(triggered.x, 1.4, triggered.z, def.colorHex, 16, 1.3)
+        cameraShake = Math.max(cameraShake, 0.24)
+        floatingText.spawn({ x: triggered.x, y: 0.6, z: triggered.z }, `${def.zhName}!`, 'banner')
+        audioEngine.play(triggered.kind === 'greed' ? 'rare-drop' : 'level-up')
+
+        if (triggered.kind === 'frenzy') {
+          buffs.damageBonusMultiplier = Math.max(buffs.damageBonusMultiplier, 1.45)
+          buffs.damageBonusRemaining = Math.max(buffs.damageBonusRemaining, 14)
+          buffs.speedBonusMultiplier = Math.max(buffs.speedBonusMultiplier, 1.2)
+          buffs.speedBonusRemaining = Math.max(buffs.speedBonusRemaining, 14)
+          addUltimateCharge(playerEntity, 40)
+        } else if (triggered.kind === 'protection') {
+          const shield = Math.round(maxHp * 0.6)
+          const heal = Math.round(maxHp * 0.35)
+          buffs.shieldAmount = Math.max(buffs.shieldAmount, shield)
+          buffs.shieldRemaining = Math.max(buffs.shieldRemaining, 14)
+          playerEntity.components.health.current = Math.min(maxHp, playerEntity.components.health.current + heal)
+          floatingText.spawn(pPos, `+${heal}`, 'heal')
+        } else if (triggered.kind === 'haste') {
+          buffs.speedBonusMultiplier = Math.max(buffs.speedBonusMultiplier, 1.35)
+          buffs.speedBonusRemaining = Math.max(buffs.speedBonusRemaining, 14)
+          for (const slot of SKILL_SLOTS) playerEntity.combat.skills[slot].cooldownRemaining = 0
+          playerEntity.combat.dodge.cooldownRemaining = 0
+        } else if (triggered.kind === 'greed') {
+          const bonusGold = 80 + Math.floor(randomSource.next() * 61)
+          profile.gold += bonusGold
+          runGoldGained += bonusGold
+          floatingText.spawn(pPos, `+${bonusGold}G`, 'gold')
+          const rarity: ItemRarity = randomSource.next() < 0.35 ? 'legendary' : 'rare'
+          const item = rollItem(
+            rarity,
+            Math.max(1, profile.progression.level + 1),
+            randomSource,
+            () => allocateItemId(profile),
+          )
+          const drop = spawnDrop(rewardState, item, triggered.x + 0.9, triggered.z + 0.9)
+          handleRewardEvent({ type: 'lootDropped', drop })
+        }
+        notifications.notify(`${def.zhName}激活`, triggered.kind === 'greed' ? 'legendary' : 'level', def.summary)
+        requestSave('checkpoint')
+      }
     }
     if (gameState.mode !== 'paused') {
       updateDungeonFlow(gameState, dungeonState, dungeonWorld)
@@ -2443,6 +2504,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       classSelectPanel.dispose()
       runResultOverlay.dispose()
       gemRevealOverlay.destroy()
+      shrinePresentation.dispose()
       combatVfx.dispose()
       composer?.dispose()
       notifications.dispose()

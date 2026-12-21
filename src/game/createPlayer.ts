@@ -469,16 +469,17 @@ function createWizardProxy(): PlayerProxy {
   body.name = 'player-body'
   root.add(body)
 
-  const robe = new MeshStandardMaterial({ color: 0x46428f, roughness: 0.62, metalness: 0.22 })
-  const deepRobe = new MeshStandardMaterial({ color: 0x241f4a, roughness: 0.76, metalness: 0.16 })
-  const gold = new MeshStandardMaterial({ color: 0xf0c975, roughness: 0.32, metalness: 0.72 })
-  const shadowFace = new MeshStandardMaterial({ color: 0x1c1a29, roughness: 0.92 })
+  const metalBump = getArmorMetalTextures()?.metalBump ?? null
+  const robe = new MeshStandardMaterial({ color: 0x3b357d, roughness: 0.56, metalness: 0.28, bumpMap: metalBump, bumpScale: 0.02 })
+  const deepRobe = new MeshStandardMaterial({ color: 0x1d1842, roughness: 0.68, metalness: 0.22, bumpMap: metalBump, bumpScale: 0.02 })
+  const gold = new MeshStandardMaterial({ color: 0xf4cd74, roughness: 0.26, metalness: 0.84, bumpMap: metalBump, bumpScale: 0.025 })
+  const shadowFace = new MeshStandardMaterial({ color: 0x171424, roughness: 0.9 })
   const arcane = new MeshStandardMaterial({
-    color: 0x9ad0ff,
-    emissive: 0x3b82f6,
+    color: 0x9ad8ff,
+    emissive: 0x3888ff,
     emissiveIntensity: 1.25,
-    roughness: 0.18,
-    metalness: 0.15,
+    roughness: 0.16,
+    metalness: 0.2,
   })
   const marker = createMarkerMaterial(0x88b8ff, 0x3464c9)
 
@@ -491,16 +492,24 @@ function createWizardProxy(): PlayerProxy {
   torso.position.set(0, 0.78, 0)
   body.add(torso)
 
-  // Layered flared arcane robe + gilded front stole + waist sash
-  addMesh(torso, new CylinderGeometry(0.25, 0.48, 0.76, 10), deepRobe, [0, -0.26, 0])
-  addMesh(torso, new BoxGeometry(0.18, 0.74, 0.08), gold, [0, -0.24, 0.32]).rotation.x = -0.14
-  addMesh(torso, new CylinderGeometry(0.25, 0.28, 0.58, 9), robe, [0, 0.32, 0])
-  addMesh(torso, new TorusGeometry(0.26, 0.055, 6, 14), gold, [0, 0.04, 0]).rotation.x = Math.PI / 2
-  addMesh(torso, new OctahedronGeometry(0.095, 0), arcane, [0, 0.36, 0.27])
+  // Sculpted LatheGeometry flared gothic mage robe + gilded tabard + starlight chest focus
+  const robeProfile = [
+    new Vector2(0.48, -0.64),
+    new Vector2(0.36, -0.32),
+    new Vector2(0.24, 0.02),
+    new Vector2(0.29, 0.34),
+    new Vector2(0.36, 0.58),
+    new Vector2(0.22, 0.66),
+  ]
+  addMesh(torso, new LatheGeometry(robeProfile, 16), deepRobe, [0, 0, 0])
+  addMesh(torso, new CylinderGeometry(0.29, 0.24, 0.52, 14), robe, [0, 0.32, 0])
+  addMesh(torso, new BoxGeometry(0.16, 0.76, 0.07), gold, [0, -0.24, 0.34]).rotation.x = -0.14
+  addMesh(torso, new TorusGeometry(0.26, 0.048, 8, 18), gold, [0, 0.04, 0]).rotation.x = Math.PI / 2
+  addMesh(torso, new OctahedronGeometry(0.098, 0), arcane, [0, 0.38, 0.3])
 
-  // High arcane mantle collar + gilded shoulder wings
-  addMesh(torso, new CylinderGeometry(0.39, 0.27, 0.24, 10), gold, [0, 0.58, -0.02])
-  addMesh(torso, new CylinderGeometry(0.34, 0.24, 0.28, 10), deepRobe, [0, 0.61, -0.02])
+  // High arcane cathedral mantle + floating celestial halo behind collar
+  addMesh(torso, new CylinderGeometry(0.42, 0.27, 0.24, 14, 1, true, Math.PI * 0.4, Math.PI * 1.2), gold, [0, 0.62, -0.02])
+  addMesh(torso, new TorusGeometry(0.34, 0.022, 8, 22), arcane, [0, 0.78, -0.18])
 
   // Flowing astral cape
   const cape = new Group()
@@ -594,20 +603,21 @@ function createDemonHunterProxy(): PlayerProxy {
   body.name = 'player-body'
   root.add(body)
 
-  const coat = new MeshStandardMaterial({ color: 0x2c303d, roughness: 0.6, metalness: 0.36 })
-  const darkLeather = new MeshStandardMaterial({ color: 0x1d1f29, roughness: 0.72, metalness: 0.26 })
-  const crimson = new MeshStandardMaterial({ color: 0xb02c40, roughness: 0.64, metalness: 0.16 })
-  const silver = new MeshStandardMaterial({ color: 0xd6dfe8, roughness: 0.28, metalness: 0.78 })
+  const metalBump = getArmorMetalTextures()?.metalBump ?? null
+  const coat = new MeshStandardMaterial({ color: 0x262936, roughness: 0.5, metalness: 0.48, bumpMap: metalBump, bumpScale: 0.03 })
+  const darkLeather = new MeshStandardMaterial({ color: 0x181a24, roughness: 0.66, metalness: 0.32 })
+  const crimson = new MeshStandardMaterial({ color: 0xba253d, roughness: 0.6, metalness: 0.16 })
+  const silver = new MeshStandardMaterial({ color: 0xdce5ee, roughness: 0.24, metalness: 0.86, bumpMap: metalBump, bumpScale: 0.025 })
   const amber = new MeshStandardMaterial({
     color: 0xffbc66,
     emissive: 0xd96b1f,
     emissiveIntensity: 1.15,
-    roughness: 0.22,
+    roughness: 0.2,
     metalness: 0.2,
   })
   const marker = createMarkerMaterial(0xe89c54, 0x9c551c)
 
-  // Agile armored stalker legs
+  // Agile sculpted stalker legs
   const leftLeg = createArmoredLeg(-0.15, 0.68, darkLeather, coat, silver, 1.0)
   const rightLeg = createArmoredLeg(0.15, 0.68, darkLeather, coat, silver, 1.0)
   body.add(leftLeg, rightLeg)
@@ -616,47 +626,52 @@ function createDemonHunterProxy(): PlayerProxy {
   torso.position.set(0, 0.78, 0)
   body.add(torso)
 
-  // Fitted trenchcoat torso + bandolier belt + coat tails
-  addMesh(torso, new CylinderGeometry(0.27, 0.24, 0.58, 8), coat, [0, 0.32, 0])
-  addMesh(torso, new CylinderGeometry(0.25, 0.27, 0.14, 8), darkLeather, [0, 0.02, 0])
-  addMesh(torso, new BoxGeometry(0.13, 0.1, 0.07), silver, [0, 0.02, 0.25])
+  // Sculpted LatheGeometry gothic hunter trenchcoat + silver buckle + crimson scarf
+  const coatProfile = [
+    new Vector2(0.24, 0.0),
+    new Vector2(0.23, 0.16),
+    new Vector2(0.31, 0.44),
+    new Vector2(0.34, 0.58),
+    new Vector2(0.22, 0.64),
+  ]
+  addMesh(torso, new LatheGeometry(coatProfile, 14), coat, [0, 0.02, 0], [1.04, 1, 0.84])
+  addMesh(torso, new TorusGeometry(0.25, 0.04, 8, 16), darkLeather, [0, 0.03, 0]).rotation.x = Math.PI / 2
+  addMesh(torso, new OctahedronGeometry(0.08, 0), silver, [0, 0.03, 0.26], [1.2, 0.85, 0.5])
   // Split hunter coat-tails
-  addMesh(torso, new BoxGeometry(0.2, 0.44, 0.06), coat, [-0.14, -0.22, -0.18]).rotation.x = 0.12
-  addMesh(torso, new BoxGeometry(0.2, 0.44, 0.06), coat, [0.14, -0.22, -0.18]).rotation.x = 0.12
-  // Diagonal bolt bandolier across chest
-  const bandolier = addMesh(torso, new BoxGeometry(0.46, 0.08, 0.32), darkLeather, [0, 0.34, 0.02])
+  addMesh(torso, new CylinderGeometry(0.22, 0.32, 0.46, 10, 1, true, Math.PI * 0.75, Math.PI * 0.5), coat, [0, -0.22, -0.02])
+  // Diagonal bolt bandolier across chest with glowing ember-tipped bolts
+  const bandolier = addMesh(torso, new BoxGeometry(0.48, 0.075, 0.3), darkLeather, [0, 0.34, 0.02])
   bandolier.rotation.z = -0.58
-  addMesh(torso, new BoxGeometry(0.05, 0.12, 0.05), amber, [0.06, 0.36, 0.24])
-  addMesh(torso, new BoxGeometry(0.05, 0.12, 0.05), amber, [-0.04, 0.28, 0.24])
+  addMesh(torso, new ConeGeometry(0.032, 0.14, 5), amber, [0.06, 0.36, 0.25])
+  addMesh(torso, new ConeGeometry(0.032, 0.14, 5), amber, [-0.04, 0.28, 0.25])
 
   // High crimson wrapped scarf collar
-  addMesh(torso, new TorusGeometry(0.25, 0.075, 7, 14), crimson, [0, 0.62, 0.02]).rotation.x = Math.PI / 2
+  addMesh(torso, new TorusGeometry(0.26, 0.078, 8, 16), crimson, [0, 0.62, 0.02]).rotation.x = Math.PI / 2
 
   // Dramatic flowing crimson split cloak & scarf tail
   const cape = new Group()
   cape.position.set(0, 0.6, -0.2)
-  addMesh(cape, new BoxGeometry(0.56, 0.72, 0.05), crimson, [0, -0.34, -0.04])
-  addMesh(cape, new BoxGeometry(0.22, 0.48, 0.045), crimson, [-0.17, -0.82, -0.09])
-  addMesh(cape, new BoxGeometry(0.22, 0.56, 0.045), crimson, [0.17, -0.86, -0.1])
+  addMesh(cape, new CylinderGeometry(0.24, 0.36, 0.72, 10, 1, true, Math.PI * 0.68, Math.PI * 0.64), crimson, [0, -0.34, 0.02])
+  addMesh(cape, new BoxGeometry(0.2, 0.48, 0.04), crimson, [-0.17, -0.82, -0.09])
+  addMesh(cape, new BoxGeometry(0.2, 0.56, 0.04), crimson, [0.17, -0.86, -0.1])
   torso.add(cape)
 
-  // Deep cowled assassin hood + face wrap + piercing glowing amber eyes
+  // Deep sculpted assassin cowl + crimson mask + piercing glowing amber eyes
   const head = new Group()
   head.position.set(0, 0.7, 0.02)
   torso.add(head)
-  addMesh(head, new SphereGeometry(0.18, 10, 8), darkLeather, [0, 0.14, 0])
-  addMesh(head, new DodecahedronGeometry(0.23, 0), coat, [0, 0.17, -0.04], [1.02, 1.08, 1.12])
-  const hoodPeak = addMesh(head, new ConeGeometry(0.15, 0.24, 6), coat, [0, 0.3, -0.18])
+  addMesh(head, new SphereGeometry(0.185, 14, 12), darkLeather, [0, 0.14, 0])
+  addMesh(head, new SphereGeometry(0.235, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.68), coat, [0, 0.17, -0.04], [1.04, 1.1, 1.16])
+  const hoodPeak = addMesh(head, new ConeGeometry(0.16, 0.28, 8), coat, [0, 0.31, -0.19])
   hoodPeak.rotation.x = -0.95
-  // Glowing amber hunter eyes
-  addMesh(head, new BoxGeometry(0.068, 0.032, 0.04), amber, [-0.068, 0.155, 0.172])
-  addMesh(head, new BoxGeometry(0.068, 0.032, 0.04), amber, [0.068, 0.155, 0.172])
+  addMesh(head, new SphereGeometry(0.028, 8, 8), amber, [-0.068, 0.155, 0.176], [1.4, 0.62, 0.7])
+  addMesh(head, new SphereGeometry(0.028, 8, 8), amber, [0.068, 0.155, 0.176], [1.4, 0.62, 0.7])
 
-  // Left arm + silver pauldrons + off-hand shadow hand-crossbow
+  // Left arm + domed fluted silver pauldrons + off-hand shadow hand-crossbow
   const leftArm = new Group()
   leftArm.position.set(-0.36, 0.54, 0.02)
   torso.add(leftArm)
-  addMesh(leftArm, new BoxGeometry(0.18, 0.12, 0.2), silver, [-0.04, 0.04, 0]).rotation.z = 0.28
+  addMesh(leftArm, new SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), silver, [-0.04, 0.04, 0], [1.15, 0.85, 1.1]).rotation.z = 0.25
   addMesh(leftArm, new CylinderGeometry(0.09, 0.085, 0.44, 6), coat, [0, -0.22, 0])
   // Off-hand compact hand-crossbow
   const offBow = new Group()
