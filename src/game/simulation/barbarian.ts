@@ -43,6 +43,8 @@ export function createBarbarianEntity(id: EntityId): PlayerEntityState {
         damageMultiplier: 1,
         critChance: 0,
         lifeOnKill: 0,
+        cooldownReduction: 0,
+        moveSpeedMultiplier: 1,
       },
     },
     combat: {

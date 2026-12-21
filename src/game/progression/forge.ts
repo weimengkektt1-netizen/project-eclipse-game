@@ -47,10 +47,13 @@ export function computeHeroPowerScore(profile: Readonly<CharacterProfile>): numb
     profile.progression.level,
     profile.inventory.equipment,
     profile.classId,
+    profile.talents,
   )
   return stats.maxHealth
     + stats.attackPower * 6
     + stats.damagePercent * 4
     + Math.max(0, stats.critChance - 10) * 3
     + stats.lifeOnKill * 4
+    + stats.cooldownReduction * 3
+    + stats.moveSpeedPercent * 2
 }

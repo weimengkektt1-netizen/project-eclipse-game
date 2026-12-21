@@ -4,6 +4,8 @@ import { createInventoryState } from '../loot/inventory'
 import type { InventoryState } from '../loot/inventory'
 import { createProgressionState } from '../progression/progression'
 import type { ProgressionState } from '../progression/progression'
+import { createEmptyTalents } from '../progression/talents'
+import type { TalentRanks } from '../progression/talents'
 import type { DungeonId, DungeonPhase } from '../dungeon/types'
 import type { PlayerClassId } from '../simulation/types'
 
@@ -40,6 +42,8 @@ export interface CharacterProfile {
   nextItemSeq: number
   /** Gold earned from kills and salvaging items; spent on Blacksmith upgrades. */
   gold: number
+  /** Allocated talent tree ranks (1 point earned per hero level). */
+  talents: TalentRanks
   dungeon: {
     clears: number
     defeats: number
@@ -64,6 +68,7 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     inventory: createInventoryState(),
     nextItemSeq: 1,
     gold: 0,
+    talents: createEmptyTalents(),
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null },
     settings: { showTelemetry: true, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }

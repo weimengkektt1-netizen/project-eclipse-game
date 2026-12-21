@@ -13,6 +13,8 @@ import {
 import type { EquipmentSlot, ItemInstance, ItemRarity, ItemStatRoll, StatKey } from '../loot/items'
 import { INVENTORY_CAPACITY } from '../loot/inventory'
 import { MAX_LEVEL, getMaxXp, levelForXp } from '../progression/progression'
+import { MAX_TALENT_RANK, TALENT_IDS, createEmptyTalents } from '../progression/talents'
+import type { TalentRanks } from '../progression/talents'
 import {
   DUNGEON_CHECKPOINT_ORDER,
   createCharacterProfile,
@@ -237,6 +239,7 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
     inventory: { items, equipment },
     nextItemSeq,
     gold: isNonNegativeInteger(raw.gold) ? raw.gold : 0,
+    talents: parseTalents(raw.talents, level),
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,
@@ -319,6 +322,21 @@ function validateRoll(raw: unknown): ItemStatRoll | string {
     roll.affixId = raw.affixId
   }
   return roll
+}
+
+function parseTalents(raw: unknown, level: number): TalentRanks {
+  const talents = createEmptyTalents()
+  if (!isRecord(raw)) return talents
+  let remaining = Math.max(1, level)
+  for (const id of TALENT_IDS) {
+    const val = raw[id]
+    if (isNonNegativeInteger(val) && val > 0) {
+      const clamped = Math.min(MAX_TALENT_RANK, val, remaining)
+      talents[id] = clamped
+      remaining -= clamped
+    }
+  }
+  return talents
 }
 
 function parseRenderQuality(raw: unknown): RenderQualityPreset {

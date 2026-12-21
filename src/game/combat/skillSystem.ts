@@ -63,8 +63,10 @@ export function updateSkills(
     if (slotState.cooldownRemaining > 0) continue
     if (spec.cost > 0 && !spendResource(player, spec.cost)) continue
 
-    slotState.cooldownDuration = spec.cooldown
-    slotState.cooldownRemaining = spec.cooldown
+    const cdrScale = Math.max(0.5, 1 - (player.components.stats.cooldownReduction ?? 0) / 100)
+    const effectiveCooldown = Math.round(spec.cooldown * cdrScale * 100) / 100
+    slotState.cooldownDuration = effectiveCooldown
+    slotState.cooldownRemaining = effectiveCooldown
     slotState.activeTimer = 0.28
 
     // Interrupt basic attack cleanly

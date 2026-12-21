@@ -67,6 +67,12 @@ import { applyDerivedStats, computeDerivedStats } from './progression/stats'
 import type { DerivedStats } from './progression/stats'
 import { salvageBagItem, upgradeCharacterItem } from './progression/forge'
 import {
+  TALENT_DEFINITIONS,
+  allocateTalentPoint,
+  getAvailableTalentPoints,
+  resetTalents,
+} from './progression/talents'
+import {
   RENDER_QUALITY_PIXEL_RATIO,
   allocateItemId,
   checkpointForPhase,
@@ -461,6 +467,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     <span><kbd>Q</kbd> FLASK</span>
     <span><kbd>1</kbd>–<kbd>4</kbd> SKILLS</span>
     <span><kbd>I</kbd> BAG</span>
+    <span><kbd>T</kbd> TALENTS</span>
     <span><kbd>C</kbd> HERO</span>
     <span><kbd>ESC</kbd> PAUSE</span>
     <span>LEFT CLICK ATTACK</span>
@@ -588,6 +595,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     profile.progression.level,
     profile.inventory.equipment,
     roster.selectedClass,
+    profile.talents,
   )
   applyDerivedStats(playerEntity, derivedStats, true)
 
@@ -686,6 +694,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       profile.progression.level,
       profile.inventory.equipment,
       roster.selectedClass,
+      profile.talents,
     )
     applyDerivedStats(playerEntity, derivedStats, healToFull)
     applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
@@ -1087,6 +1096,30 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
+    onAllocateTalent(id) {
+      const result = allocateTalentPoint(profile.progression.level, profile.talents, id)
+      if (!result.ok) return
+      const def = TALENT_DEFINITIONS.find((t) => t.id === id)
+      audioEngine.play('level-up')
+      syncDerivedStats(false)
+      notifications.notify(
+        'TALENT LEARNED',
+        'level',
+        `${def?.zhName ?? id} (${result.rank}/${def?.maxRank ?? 3})`,
+      )
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onResetTalents() {
+      if (!resetTalents(profile.talents)) return
+      audioEngine.play('ui-click')
+      syncDerivedStats(false)
+      notifications.notify('TALENTS RESET', 'info', 'All talent points refunded')
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
     onToggleTelemetry: applyTelemetrySetting,
     onNewCharacter() {
       void startNewCharacter()
@@ -1151,7 +1184,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (event.code === 'KeyI') {
       if (runResultOverlay.isVisible) return
       event.preventDefault()
-      inventoryPanel.toggle()
+      inventoryPanel.toggle('bag')
+    } else if (event.code === 'KeyT') {
+      if (runResultOverlay.isVisible) return
+      event.preventDefault()
+      inventoryPanel.toggle('talents')
     } else if (event.code === 'KeyC') {
       if (runResultOverlay.isVisible) return
       event.preventDefault()
@@ -1369,6 +1406,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         goldMultiplier: route.xpMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.goldMultiplier : 1),
         bonusItemLevel: route.bonusItemLevel + (isBloodMoon ? 1 : 0),
         bossGuaranteedRares: route.bossGuaranteedRares,
+        bossGuaranteedLegendaries: route.bossGuaranteedLegendaries ?? 0,
         legendaryBonusChance: isBloodMoon ? BLOOD_MOON_MODIFIER.legendaryBonusChance : 0,
       })
 
@@ -1519,7 +1557,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     flaskFill.style.transform = `scaleX(${flaskCdFraction})`
     flaskButton.dataset.ready = String(flaskUsable)
     hudGold.textContent = `${profile.gold.toLocaleString()} G`
-    bagCount.textContent = `${profile.inventory.items.length} / ${INVENTORY_CAPACITY}`
+    const freeTalents = getAvailableTalentPoints(profile.progression.level, profile.talents)
+    bagToggle.classList.toggle('has-talents', freeTalents > 0)
+    bagCount.textContent = freeTalents > 0
+      ? `★${freeTalents}T`
+      : `${profile.inventory.items.length} / ${INVENTORY_CAPACITY}`
     touchControls.setDodgeCooldown(
       playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId),
     )

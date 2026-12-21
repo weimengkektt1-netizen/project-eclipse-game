@@ -91,8 +91,9 @@ export function createPauseMenu(
           <em data-dungeon-tier>TIER I</em>
         </div>
         <div class="pause-pill-row" role="group" aria-label="Select dungeon route">
-          <button class="pause-pill" type="button" data-dungeon-choice="gloamSanctum">GLOAM SANCTUM · TIER I</button>
-          <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">CINDER VAULT · TIER II (+50% XP)</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="gloamSanctum">GLOAM SANCTUM · T1</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">CINDER VAULT · T2 (+50%)</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="eclipseSpire">ECLIPSE SPIRE · T3 (LEGENDARY)</button>
         </div>
         <label class="pause-toggle pause-bloodmoon-toggle">
           <input type="checkbox" data-blood-moon />
@@ -244,7 +245,12 @@ export function createPauseMenu(
     masterSlider.disabled = view.audio.muted
     sfxSlider.disabled = view.audio.muted
     saveStatus.textContent = view.saveStatus
-    dungeonTier.textContent = `${view.selectedDungeon === 'cinderVault' ? 'TIER II' : 'TIER I'}${view.bloodMoon ? ' · BLOOD MOON' : ''}`
+    const tierLabel = view.selectedDungeon === 'eclipseSpire'
+      ? 'TIER III'
+      : view.selectedDungeon === 'cinderVault'
+        ? 'TIER II'
+        : 'TIER I'
+    dungeonTier.textContent = `${tierLabel}${view.bloodMoon ? ' · BLOOD MOON' : ''}`
     bloodMoonToggle.checked = view.bloodMoon
     for (const btn of dungeonButtons) {
       btn.classList.toggle('is-active', btn.dataset.dungeonChoice === view.selectedDungeon)

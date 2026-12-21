@@ -2827,3 +2827,174 @@ kbd {
     letter-spacing: 0.08em;
   }
 }
+
+
+/* Talent Tree Tab inside Character Modal */
+.inventory-tabs {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.inventory-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid rgba(206, 186, 156, 0.28);
+  background: rgba(18, 24, 34, 0.86);
+  color: rgba(226, 219, 207, 0.72);
+  font-family: Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.inventory-tab.is-active {
+  border-color: rgba(232, 192, 120, 0.85);
+  background: rgba(54, 43, 28, 0.86);
+  color: #f6dcb0;
+}
+
+.talent-tab-badge {
+  font-style: normal;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: #e5a54b;
+  color: #12100d;
+  font-weight: 700;
+}
+
+.inventory-body[hidden],
+.talent-body[hidden] {
+  display: none !important;
+}
+
+.talent-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+
+.talent-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(196, 180, 156, 0.16);
+}
+
+.talent-points-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.talent-points-info strong {
+  color: #f6cf7f;
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.talent-points-info span {
+  color: rgba(214, 206, 194, 0.62);
+  font-size: 11px;
+}
+
+.talent-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.talent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(196, 180, 156, 0.22);
+  background: rgba(12, 16, 24, 0.86);
+}
+
+.talent-card.is-offense {
+  border-top: 2px solid #e06d53;
+}
+
+.talent-card.is-defense {
+  border-top: 2px solid #59c98f;
+}
+
+.talent-card.is-utility {
+  border-top: 2px solid #6fa6e0;
+}
+
+.talent-card.is-allocated {
+  border-color: rgba(235, 198, 126, 0.52);
+  background: rgba(24, 24, 34, 0.92);
+}
+
+.talent-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.talent-card-top strong {
+  display: block;
+  color: #f3e6cf;
+  font-size: 13px;
+}
+
+.talent-card-top span {
+  display: block;
+  color: rgba(206, 196, 180, 0.56);
+  font-family: Consolas, monospace;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+}
+
+.talent-rank {
+  font-style: normal;
+  font-family: Consolas, monospace;
+  font-size: 10px;
+  color: #f0c060;
+  white-space: nowrap;
+}
+
+.talent-desc {
+  margin: 0;
+  color: rgba(226, 219, 207, 0.82);
+  font-family: Consolas, monospace;
+  font-size: 10px;
+}
+
+.talent-pips {
+  display: flex;
+  gap: 5px;
+}
+
+.talent-pips span {
+  flex: 1 1 0;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 1px;
+}
+
+.talent-pips span.is-filled {
+  background: linear-gradient(90deg, #d8963e, #f7d683);
+}
+
+@media (max-width: 720px) {
+  .talent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.hud-bag-button.has-talents {
+  border-color: rgba(240, 192, 96, 0.78);
+  box-shadow: inset 0 0 10px rgba(240, 192, 96, 0.16);
+}

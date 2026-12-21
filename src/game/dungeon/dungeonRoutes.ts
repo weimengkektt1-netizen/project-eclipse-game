@@ -12,7 +12,7 @@ export interface DungeonAtmosphere {
 
 export interface DungeonRouteDefinition {
   id: DungeonId
-  tier: 1 | 2
+  tier: 1 | 2 | 3
   name: string
   subtitle: string
   bossName: string
@@ -24,11 +24,12 @@ export interface DungeonRouteDefinition {
   xpMultiplier: number
   bonusItemLevel: number
   bossGuaranteedRares: number
+  bossGuaranteedLegendaries?: number
   rooms: Readonly<Record<DungeonPhase, string>>
   atmosphere: DungeonAtmosphere
 }
 
-export const DUNGEON_IDS: readonly DungeonId[] = ['gloamSanctum', 'cinderVault']
+export const DUNGEON_IDS: readonly DungeonId[] = ['gloamSanctum', 'cinderVault', 'eclipseSpire']
 
 export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>> = {
   gloamSanctum: {
@@ -106,6 +107,47 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
       hemiGround: 0x261312,
       keyLight: 0xf4b68c,
       shrineGlow: 0xff6e3d,
+    },
+  },
+  eclipseSpire: {
+    id: 'eclipseSpire',
+    tier: 3,
+    name: 'THE ECLIPSE SPIRE',
+    subtitle: 'TIER III · ECLIPSE OVERLORD (+120% XP)',
+    bossName: 'ECLIPSE OVERLORD',
+    recommendedLevel: 5,
+    normalSpawns: [
+      { x: -2.4, z: 3.7 },
+      { x: -1.1, z: 2.55 },
+      { x: 0.15, z: 3.2 },
+      { x: 1.35, z: 2.55 },
+      { x: 2.4, z: 3.7 },
+    ],
+    enemyHealthMultiplier: 1.75,
+    bossHealthMultiplier: 1.9,
+    damageMultiplier: 1.5,
+    xpMultiplier: 2.2,
+    bonusItemLevel: 2,
+    bossGuaranteedRares: 1,
+    bossGuaranteedLegendaries: 1,
+    rooms: {
+      entrance: 'OBSIDIAN VESTIBULE',
+      combat: 'ECLIPSE NAVE',
+      combatCleared: 'ECLIPSE NAVE',
+      elite: 'ASTRAL CAUSEWAY',
+      eliteCleared: 'ASTRAL CAUSEWAY',
+      boss: 'SPIRE APEX',
+      complete: 'ECLIPSE CROWN',
+      defeat: 'THE ECLIPSE SPIRE',
+    },
+    atmosphere: {
+      background: 0x110c1e,
+      fog: 0x110c1e,
+      fogDensity: 0.024,
+      hemiSky: 0xbda4e8,
+      hemiGround: 0x1e132d,
+      keyLight: 0xc9b4ff,
+      shrineGlow: 0xa75cff,
     },
   },
 }

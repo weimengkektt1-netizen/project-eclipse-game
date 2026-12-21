@@ -59,6 +59,7 @@ export interface RewardModifiers {
   goldMultiplier?: number
   bonusItemLevel?: number
   bossGuaranteedRares?: number
+  bossGuaranteedLegendaries?: number
   legendaryBonusChance?: number
 }
 
@@ -138,8 +139,20 @@ function grantEntityRewards(
   }
 
   const legendaryBonus = modifiers.legendaryBonusChance ?? 0
-  const items = source === 'ashenWarden' && (modifiers.bossGuaranteedRares ?? 1) >= 2
-    ? [
+  const guaranteedLegendaries = modifiers.bossGuaranteedLegendaries ?? 0
+  let items: ItemInstance[]
+  if (source === 'ashenWarden' && guaranteedLegendaries > 0) {
+    items = [
+      rollItem('legendary', itemLevel, random, () => allocateItemId(profile)),
+      rollItem(
+        legendaryBonus > 0 && random.next() < legendaryBonus ? 'legendary' : 'rare',
+        itemLevel,
+        random,
+        () => allocateItemId(profile),
+      ),
+    ]
+  } else if (source === 'ashenWarden' && (modifiers.bossGuaranteedRares ?? 1) >= 2) {
+    items = [
       rollItem('rare', itemLevel, random, () => allocateItemId(profile)),
       rollItem(
         legendaryBonus > 0 && random.next() < legendaryBonus ? 'legendary' : 'rare',
@@ -148,7 +161,9 @@ function grantEntityRewards(
         () => allocateItemId(profile),
       ),
     ]
-    : rollLoot(source, itemLevel, random, () => allocateItemId(profile), legendaryBonus)
+  } else {
+    items = rollLoot(source, itemLevel, random, () => allocateItemId(profile), legendaryBonus)
+  }
   const startAngle = random.next() * Math.PI * 2
   items.forEach((item, index) => {
     const angle = startAngle + (index * Math.PI * 2) / Math.max(1, items.length)

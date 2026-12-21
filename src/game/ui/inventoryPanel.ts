@@ -13,16 +13,26 @@ import {
 import type { EquipmentSlot, ItemInstance } from '../loot/items'
 import { getXpProgress } from '../progression/progression'
 import { computeHeroPowerScore } from '../progression/forge'
+import {
+  TALENT_DEFINITIONS,
+  getAvailableTalentPoints,
+  getSpentTalentPoints,
+} from '../progression/talents'
+import type { TalentId } from '../progression/talents'
 import { compareWithEquipped } from '../progression/stats'
 import type { DerivedStats } from '../progression/stats'
 import { getClassDefinition } from '../simulation/classes'
 import type { CharacterProfile } from '../profile/profile'
+
+export type CharacterModalTab = 'bag' | 'talents'
 
 export interface InventoryPanelCallbacks {
   onEquip(id: string): void
   onUnequip(slot: EquipmentSlot): void
   onUpgrade(id: string): void
   onSalvage(id: string): void
+  onAllocateTalent(id: TalentId): void
+  onResetTalents(): void
   onToggleTelemetry(show: boolean): void
   onNewCharacter(): void
   onOpenChange(open: boolean): void
@@ -36,9 +46,9 @@ export interface InventoryPanelView {
 
 export interface InventoryPanel {
   readonly isOpen: boolean
-  open(): void
+  open(tab?: CharacterModalTab): void
   close(): void
-  toggle(): void
+  toggle(tab?: CharacterModalTab): void
   render(view: InventoryPanelView): void
   /** Selects an item by id (used by tests/debug and keyboard flows). */
   select(id: string | null): void
@@ -65,14 +75,18 @@ export function createInventoryPanel(
     <section class="inventory-panel">
       <header class="inventory-header">
         <div>
-          <h2 id="inventory-title">INVENTORY</h2>
+          <h2 id="inventory-title">CHARACTER</h2>
           <span class="inventory-level" data-level>LEVEL 1</span>
+        </div>
+        <div class="inventory-tabs" role="tablist">
+          <button class="inventory-tab is-active" type="button" data-action="tab" data-tab="bag">EQUIP &amp; BAG <kbd>I</kbd></button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="talents" data-talent-tab>TALENTS <kbd>T</kbd></button>
         </div>
         <div class="inventory-xp"><span data-xp-label>0 / 100 XP</span><div class="inventory-xp-track"><span data-xp-fill></span></div></div>
         <div class="inventory-gold" data-gold-display>0 GOLD</div>
-        <button class="inventory-close" type="button" data-close aria-label="Close inventory">✕ <kbd>I</kbd></button>
+        <button class="inventory-close" type="button" data-close aria-label="Close inventory">✕ <kbd>ESC</kbd></button>
       </header>
-      <div class="inventory-body">
+      <div class="inventory-body" data-bag-view>
         <div class="inventory-column inventory-equipment">
           <span class="inventory-section-label">EQUIPPED</span>
           <div class="equipment-slots" data-slots></div>
@@ -84,6 +98,16 @@ export function createInventoryPanel(
           <div class="inventory-grid" data-grid></div>
         </div>
         <div class="inventory-column inventory-detail" data-detail></div>
+      </div>
+      <div class="talent-body" data-talent-view hidden>
+        <div class="talent-toolbar">
+          <div class="talent-points-info">
+            <strong data-talent-points>1 POINT AVAILABLE</strong>
+            <span>每升 1 级获得 1 点天赋 · 可随时免费洗点</span>
+          </div>
+          <button class="inventory-button inventory-button-quiet" type="button" data-action="resetTalents" data-reset-talents>RESET TALENTS</button>
+        </div>
+        <div class="talent-grid" data-talent-grid></div>
       </div>
       <footer class="inventory-footer">
         <span class="inventory-save" data-save>SAVE · —</span>
@@ -103,6 +127,13 @@ export function createInventoryPanel(
   const xpLabel = query('[data-xp-label]')
   const xpFill = query('[data-xp-fill]')
   const goldDisplay = query('[data-gold-display]')
+  const bagView = query('[data-bag-view]')
+  const talentView = query('[data-talent-view]')
+  const talentTabButton = query<HTMLButtonElement>('[data-talent-tab]')
+  const talentPointsLabel = query('[data-talent-points]')
+  const talentResetButton = query<HTMLButtonElement>('[data-reset-talents]')
+  const talentGrid = query('[data-talent-grid]')
+  const tabButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-tab]')]
   const slotsRoot = query('[data-slots]')
   const statsRoot = query('[data-stats]')
   const capacity = query('[data-capacity]')
@@ -114,6 +145,7 @@ export function createInventoryPanel(
   const closeButton = query<HTMLButtonElement>('[data-close]')
 
   let isOpen = false
+  let activeTab: CharacterModalTab = 'bag'
   let selectedId: string | null = null
   let pendingDiscardId: string | null = null
   let newCharacterArmed = false
@@ -123,8 +155,12 @@ export function createInventoryPanel(
     if (lastView) render(lastView)
   }
 
-  const setOpen = (open: boolean): void => {
-    if (open === isOpen) return
+  const setOpen = (open: boolean, tab?: CharacterModalTab): void => {
+    if (tab) activeTab = tab
+    if (open === isOpen) {
+      if (open && tab) rerender()
+      return
+    }
     isOpen = open
     overlay.hidden = !open
     pendingDiscardId = null
@@ -145,6 +181,20 @@ export function createInventoryPanel(
     const action = target.dataset.action
     const id = target.dataset.itemId ?? null
     switch (action) {
+      case 'tab':
+        if (target.dataset.tab === 'bag' || target.dataset.tab === 'talents') {
+          activeTab = target.dataset.tab
+          rerender()
+        }
+        break
+      case 'allocateTalent':
+        if (target.dataset.talentId) {
+          callbacks.onAllocateTalent(target.dataset.talentId as TalentId)
+        }
+        break
+      case 'resetTalents':
+        callbacks.onResetTalents()
+        break
       case 'select':
         selectedId = id
         pendingDiscardId = null
@@ -227,12 +277,49 @@ export function createInventoryPanel(
       return button
     }))
 
+    const availablePoints = getAvailableTalentPoints(profile.progression.level, profile.talents)
+    const spentPoints = getSpentTalentPoints(profile.talents)
+    talentTabButton.innerHTML = availablePoints > 0
+      ? `TALENTS <em class="talent-tab-badge">+${availablePoints}</em> <kbd>T</kbd>`
+      : `TALENTS <kbd>T</kbd>`
+    for (const btn of tabButtons) {
+      btn.classList.toggle('is-active', btn.dataset.tab === activeTab)
+    }
+    bagView.hidden = activeTab !== 'bag'
+    talentView.hidden = activeTab !== 'talents'
+
+    talentPointsLabel.textContent = `${availablePoints} POINT${availablePoints === 1 ? '' : 'S'} AVAILABLE (${spentPoints} SPENT)`
+    talentResetButton.disabled = spentPoints === 0
+    talentGrid.replaceChildren(...TALENT_DEFINITIONS.map((def) => {
+      const rank = profile.talents?.[def.id] ?? 0
+      const maxed = rank >= def.maxRank
+      const card = document.createElement('div')
+      card.className = `talent-card is-${def.category}${rank > 0 ? ' is-allocated' : ''}`
+      card.innerHTML = `
+        <div class="talent-card-top">
+          <div>
+            <strong>${def.zhName}</strong>
+            <span>${def.name.toUpperCase()}</span>
+          </div>
+          <em class="talent-rank">${rank} / ${def.maxRank}</em>
+        </div>
+        <p class="talent-desc">${def.summaryPerRank} / RANK</p>
+        <div class="talent-pips">${Array.from({ length: def.maxRank }, (_, i) => `<span class="${i < rank ? 'is-filled' : ''}"></span>`).join('')}</div>
+        <button class="inventory-button${maxed ? ' inventory-button-quiet' : ' inventory-button-forge'}" type="button" data-action="allocateTalent" data-talent-id="${def.id}" ${maxed || availablePoints <= 0 ? 'disabled' : ''}>
+          ${maxed ? 'MAXED' : `LEARN (+1)`}
+        </button>
+      `
+      return card
+    }))
+
     statsRoot.replaceChildren(
       statRow('MAX VITALITY', String(stats.maxHealth)),
       statRow('ATTACK POWER', `+${stats.attackPower}`),
       statRow('DAMAGE', `+${stats.damagePercent}%`),
       statRow('CRIT CHANCE', `${stats.critChance}%`),
       statRow('LIFE ON KILL', `+${stats.lifeOnKill}`),
+      statRow('COOLDOWN RED.', `${stats.cooldownReduction}%`),
+      statRow('MOVE SPEED', `+${stats.moveSpeedPercent}%`),
     )
 
     capacity.textContent = `${inventory.items.length} / ${INVENTORY_CAPACITY}`
@@ -394,9 +481,16 @@ export function createInventoryPanel(
     get isOpen() {
       return isOpen
     },
-    open: () => setOpen(true),
+    open: (tab) => setOpen(true, tab),
     close: () => setOpen(false),
-    toggle: () => setOpen(!isOpen),
+    toggle: (tab) => {
+      if (isOpen && tab && activeTab !== tab) {
+        activeTab = tab
+        rerender()
+      } else {
+        setOpen(!isOpen, tab)
+      }
+    },
     render,
     select(id) {
       selectedId = id

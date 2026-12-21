@@ -416,7 +416,9 @@ export function createCloudCharacterRepository(
       const active = nextRoster.characters[character.classId] ?? getActiveCharacter(nextRoster)
       active.settings = structuredClone(nextRoster.settings)
       await client.saveCharacter(character.id, active, nextRoster.selectedDungeon)
-      const baseTier = nextRoster.selectedDungeon === 'cinderVault' && active.dungeon.clears > 0 ? 2 : 1
+      const baseTier = active.dungeon.clears > 0
+        ? (nextRoster.selectedDungeon === 'eclipseSpire' ? 3 : nextRoster.selectedDungeon === 'cinderVault' ? 2 : 1)
+        : 1
       const bestTier = baseTier + (nextRoster.bloodMoon && active.dungeon.clears > 0 ? 1 : 0)
       await client.upsertLeaderboardEntry(character.id, character.name, active, bestTier)
     },

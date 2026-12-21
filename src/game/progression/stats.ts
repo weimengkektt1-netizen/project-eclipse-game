@@ -1,6 +1,8 @@
 import { getClassDefinition } from '../simulation/classes'
 import type { PlayerClassId, PlayerEntityState } from '../simulation/types'
 import { LEVEL_BONUSES } from './progression'
+import { computeTalentBonuses } from './talents'
+import type { TalentRanks } from './talents'
 import { EQUIPMENT_SLOTS, STAT_KEYS, getItemStatTotals } from '../loot/items'
 import type { EquipmentSlot, ItemInstance, StatKey } from '../loot/items'
 
@@ -15,13 +17,17 @@ export interface DerivedStats {
   damageMultiplier: number
   critChance: number
   lifeOnKill: number
+  cooldownReduction: number
+  moveSpeedPercent: number
+  moveSpeedMultiplier: number
 }
 
-/** The single derived-stat calculation: class base + level bonuses + equipped item stats. */
+/** The single derived-stat calculation: class base + level bonuses + equipped item stats + talents. */
 export function computeDerivedStats(
   level: number,
   equipment: Readonly<Record<EquipmentSlot, ItemInstance | null>>,
   classId: PlayerClassId = 'barbarian',
+  talents?: Readonly<TalentRanks>,
 ): DerivedStats {
   const levelsAboveOne = Math.max(0, level - 1)
   const totals: Record<StatKey, number> = {
@@ -37,17 +43,26 @@ export function computeDerivedStats(
     const itemTotals = getItemStatTotals(item)
     for (const stat of STAT_KEYS) totals[stat] += itemTotals[stat]
   }
+  const talentBonuses = computeTalentBonuses(talents)
 
-  const damagePercent = levelsAboveOne * LEVEL_BONUSES.damagePercentPerLevel + totals.damagePercent
+  const damagePercent = levelsAboveOne * LEVEL_BONUSES.damagePercentPerLevel
+    + totals.damagePercent
+    + talentBonuses.damagePercent
+  const cooldownReduction = Math.min(50, talentBonuses.cooldownReduction)
+  const moveSpeedPercent = talentBonuses.moveSpeedPercent
   return {
     maxHealth: getClassDefinition(classId).health.maximum
       + levelsAboveOne * LEVEL_BONUSES.maxHealthPerLevel
-      + totals.maxHealth,
-    attackPower: totals.attackPower,
+      + totals.maxHealth
+      + talentBonuses.maxHealth,
+    attackPower: totals.attackPower + talentBonuses.attackPower,
     damagePercent,
     damageMultiplier: 1 + damagePercent / 100,
-    critChance: Math.min(MAX_CRIT_CHANCE, BASE_CRIT_CHANCE + totals.critChance),
-    lifeOnKill: totals.lifeOnKill,
+    critChance: Math.min(MAX_CRIT_CHANCE, BASE_CRIT_CHANCE + totals.critChance + talentBonuses.critChance),
+    lifeOnKill: totals.lifeOnKill + talentBonuses.lifeOnKill,
+    cooldownReduction,
+    moveSpeedPercent,
+    moveSpeedMultiplier: 1 + moveSpeedPercent / 100,
   }
 }
 
@@ -90,4 +105,6 @@ export function applyDerivedStats(
   player.components.stats.damageMultiplier = stats.damageMultiplier
   player.components.stats.critChance = stats.critChance
   player.components.stats.lifeOnKill = stats.lifeOnKill
+  player.components.stats.cooldownReduction = stats.cooldownReduction
+  player.components.stats.moveSpeedMultiplier = stats.moveSpeedMultiplier
 }

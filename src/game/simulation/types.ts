@@ -88,6 +88,8 @@ export interface PlayerStatsComponent {
   damageMultiplier: number
   critChance: number
   lifeOnKill: number
+  cooldownReduction: number
+  moveSpeedMultiplier: number
 }
 
 export interface PlayerEntityState {
