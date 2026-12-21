@@ -176,10 +176,14 @@ describe('Blood Moon Challenge Modifier', () => {
   })
 })
 
-import { animatePlayerProxy, createPlayer } from '../src/game/createPlayer'
+import { animatePlayerProxy, applyWeaponVisualTier, createPlayer } from '../src/game/createPlayer'
+import { createEnemyPresentation, updateEnemyPresentation } from '../src/game/combat/createEnemyPresentation'
+import { createBossPresentation, updateBossPresentation } from '../src/game/combat/createBossPresentation'
+import { createAshenReaverEliteEntity } from '../src/game/simulation/ashenReaverElite'
+import { createAshenWardenEntity } from '../src/game/simulation/ashenWarden'
 
-describe('Upgraded Articulated 3D Hero Rigs', () => {
-  it('constructs articulated joints & animates idle, run, attack, and death across all 3 classes', () => {
+describe('Upgraded Articulated 3D Hero, Enemy & Boss Rigs', () => {
+  it('constructs articulated joints & animates idle, run, attack, death, and weapon rarity glow', () => {
     for (const classId of ['barbarian', 'wizard', 'demonHunter'] as const) {
       const proxy = createPlayer(classId)
       const state = createGameState(classId)
@@ -194,6 +198,23 @@ describe('Upgraded Articulated 3D Hero Rigs', () => {
         assert.ok(proxy.rig.orbiters)
         assert.ok(proxy.rig.weaponHalo)
       }
+
+      // Weapon visual tier updates glow color & intensity on legendary +3 weapon
+      const baseIntensity = proxy.rig.weaponGlowMaterial.emissiveIntensity
+      applyWeaponVisualTier(proxy, {
+        id: 'itm-77',
+        baseId: 'emberAxe',
+        slot: 'weapon',
+        rarity: 'legendary',
+        itemLevel: 5,
+        upgradeLevel: 3,
+        name: 'Eclipse Sovereign',
+        implicit: { stat: 'attackPower', value: 12 },
+        affixes: [],
+      })
+      assert.ok(proxy.rig.weaponGlowMaterial.emissiveIntensity > baseIntensity + 1.2)
+      applyWeaponVisualTier(proxy, null)
+      assert.equal(proxy.rig.weaponGlowMaterial.color.getHex(), proxy.rig.defaultWeaponColor)
 
       // Running animates opposite leg stride
       animatePlayerProxy(proxy, {
@@ -220,5 +241,30 @@ describe('Upgraded Articulated 3D Hero Rigs', () => {
       })
       assert.ok(proxy.body.rotation.x > 1.2)
     }
+  })
+
+  it('animates articulated Ashen Reaver, Elite aura, and Boss enraged & slam rigs', () => {
+    const eliteEntity = createAshenReaverEliteEntity(10, { x: 0, z: -3 })
+    eliteEntity.combat.state = 'attack'
+    eliteEntity.combat.attackPhase = 'windup'
+    eliteEntity.combat.timer = 0.25
+    const elitePres = createEnemyPresentation('ashenReaverElite')
+    assert.ok(elitePres.eliteAura)
+    assert.ok(elitePres.cape)
+    updateEnemyPresentation(elitePres, eliteEntity, 0.5)
+    assert.ok(elitePres.rightArm.rotation.x < -0.5)
+    assert.equal(elitePres.telegraph.visible, true)
+
+    const bossEntity = createAshenWardenEntity(20)
+    bossEntity.combat.enraged = true
+    bossEntity.combat.state = 'attack'
+    bossEntity.combat.attackType = 'groundSlam'
+    bossEntity.combat.attackPhase = 'windup'
+    bossEntity.combat.timer = 0.45
+    const bossPres = createBossPresentation()
+    updateBossPresentation(bossPres, bossEntity, 1.0)
+    assert.equal(bossPres.enrageAura.visible, true)
+    assert.ok(bossPres.rightArm.rotation.x < -1.0)
+    assert.ok(bossPres.leftArm.rotation.x < -0.8)
   })
 })

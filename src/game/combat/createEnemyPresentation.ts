@@ -1,17 +1,20 @@
 import {
   BoxGeometry,
   Color,
-  CylinderGeometry,
   ConeGeometry,
-  DoubleSide,
+  CylinderGeometry,
   DodecahedronGeometry,
+  DoubleSide,
   Group,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  OctahedronGeometry,
   RingGeometry,
+  SphereGeometry,
+  TorusGeometry,
 } from 'three'
 import { BARBARIAN_CLASS_DATA } from '../simulation/barbarian'
 import { ENEMY_DEFINITIONS } from '../simulation/enemies'
@@ -19,12 +22,21 @@ import type { EnemyEntityState, EnemyType } from '../simulation/types'
 
 export interface EnemyPresentation {
   root: Group
+  body: Group
+  torso: Group
+  leftLeg: Group
+  rightLeg: Group
+  leftArm: Group
+  rightArm: Group
+  cape?: Group
+  eliteAura?: Mesh
   healthBar: Group
   healthBarMesh: InstancedMesh
   healthBarTransform: Object3D
   lastHealth: number
   telegraph: Mesh
   bodyMaterial: MeshStandardMaterial
+  baseEmissiveHex: number
   elite: boolean
 }
 
@@ -33,124 +45,177 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   const root = new Group()
   root.name = enemyType
 
+  const body = new Group()
+  body.name = `${enemyType}-body`
+  root.add(body)
+
+  const baseEmissiveHex = elite ? 0xb8431e : 0x6b2019
   const bodyMaterial = new MeshStandardMaterial({
-    color: elite ? 0x75463a : 0x554340,
-    roughness: 0.88,
-    metalness: 0.12,
-    emissive: elite ? 0xb54a26 : 0x6f221c,
-    emissiveIntensity: elite ? 0.2 : 0.05,
-  })
-  const limbMaterial = new MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.82,
+    color: elite ? 0x5c342e : 0x473938,
+    roughness: 0.78,
     metalness: 0.24,
+    emissive: baseEmissiveHex,
+    emissiveIntensity: elite ? 0.24 : 0.08,
+  })
+  const armorMaterial = new MeshStandardMaterial({
+    color: elite ? 0x26252c : 0x2a2d33,
+    roughness: 0.65,
+    metalness: 0.48,
   })
   const boneMaterial = new MeshStandardMaterial({
-    color: 0x92816d,
-    roughness: 0.96,
+    color: elite ? 0xc2aa8c : 0x9b8974,
+    roughness: 0.85,
+    metalness: 0.08,
+  })
+  const emberGlow = new MeshStandardMaterial({
+    color: elite ? 0xffae4a : 0xff6b3d,
+    emissive: elite ? 0xe05d18 : 0xb82e12,
+    emissiveIntensity: elite ? 1.35 : 1.0,
+    roughness: 0.25,
+    metalness: 0.15,
+  })
+  const capeMaterial = new MeshStandardMaterial({
+    color: 0x6b1e28,
+    roughness: 0.86,
+    metalness: 0.08,
   })
   const healthBarMaterial = new MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.9,
   })
-  const definition = ENEMY_DEFINITIONS[enemyType]
-  const telegraphRange = definition.attackRange + BARBARIAN_CLASS_DATA.colliderRadius
-  const telegraphArc = Math.acos(0.45) * 2
-  const telegraphStart = Math.PI / 2 - telegraphArc / 2
-  const telegraphMaterial = new MeshBasicMaterial({
-    color: 0xe19170,
-    transparent: true,
-    opacity: 0.55,
-    depthWrite: false,
-    side: DoubleSide,
-  })
 
-  const torso = new Mesh(new CylinderGeometry(0.28, 0.38, 0.76, 8), bodyMaterial)
-  torso.position.y = 0.88
-  root.add(torso)
+  // Articulated legs (hip pivot at y=0.62)
+  const leftLeg = createEnemyLeg(-0.16, 0.62, armorMaterial, bodyMaterial)
+  const rightLeg = createEnemyLeg(0.16, 0.62, armorMaterial, bodyMaterial)
+  body.add(leftLeg, rightLeg)
 
-  const shoulders = new Mesh(
-    new BoxGeometry(elite ? 1.08 : 0.9, elite ? 0.28 : 0.23, 0.34),
-    new MeshStandardMaterial({ color: 0x292d32, roughness: 0.82, metalness: 0.24 }),
-  )
-  shoulders.position.set(0, 1.2, 0)
-  root.add(shoulders)
+  // Hunched armored torso (waist pivot at y=0.72)
+  const torso = new Group()
+  torso.position.set(0, 0.72, 0)
+  body.add(torso)
+
+  addMesh(torso, new CylinderGeometry(0.31, 0.24, 0.56, 8), bodyMaterial, [0, 0.3, 0])
+  addMesh(torso, new BoxGeometry(0.46, 0.32, 0.34), armorMaterial, [0, 0.38, 0.03])
+  // Rib/breastplate ridges & belt
+  addMesh(torso, new BoxGeometry(0.36, 0.07, 0.08), boneMaterial, [0, 0.44, 0.2])
+  addMesh(torso, new BoxGeometry(0.3, 0.06, 0.08), boneMaterial, [0, 0.32, 0.2])
+  addMesh(torso, new BoxGeometry(0.24, 0.24, 0.06), armorMaterial, [0, -0.1, 0.22])
 
   if (elite) {
-    const crest = new InstancedMesh(
-      new ConeGeometry(0.15, 0.48, 5),
-      new MeshStandardMaterial({
-        color: 0xd18a52,
-        emissive: 0x642b16,
-        emissiveIntensity: 0.55,
-        roughness: 0.7,
-        metalness: 0.18,
-      }),
-      2,
-    )
-    const crestTransform = new Object3D()
-    for (let index = 0; index < 2; index += 1) {
-      crestTransform.position.set(index === 0 ? -0.18 : 0.18, 1.62, 0.02)
-      crestTransform.rotation.z = index === 0 ? 0.32 : -0.32
-      crestTransform.updateMatrix()
-      crest.setMatrixAt(index, crestTransform.matrix)
-    }
-    crest.instanceMatrix.needsUpdate = true
-    root.add(crest)
+    // Blazing molten core in chest
+    addMesh(torso, new OctahedronGeometry(0.11, 0), emberGlow, [0, 0.39, 0.24])
   }
 
-  const head = new Mesh(new DodecahedronGeometry(0.25, 0), boneMaterial)
-  head.position.set(0, 1.48, 0.06)
-  root.add(head)
+  // Horned skull head
+  const head = new Group()
+  head.position.set(0, 0.68, 0.08)
+  torso.add(head)
+  addMesh(head, new DodecahedronGeometry(0.22, 0), boneMaterial, [0, 0.12, 0])
+  addMesh(head, new BoxGeometry(0.18, 0.09, 0.14), boneMaterial, [0, -0.02, 0.09]) // jaw
+  addMesh(head, new BoxGeometry(0.06, 0.032, 0.04), emberGlow, [-0.075, 0.14, 0.18])
+  addMesh(head, new BoxGeometry(0.06, 0.032, 0.04), emberGlow, [0.075, 0.14, 0.18])
 
-  const limbGeometry = new CylinderGeometry(1, 1, 1, 6)
-  const limbs = new InstancedMesh(limbGeometry, limbMaterial, 6)
-  const limbTransform = new Object3D()
-  const limbSpecs = [
-    { x: -0.19, y: 1.68, z: 0.03, sx: 0.065, sy: 0.38, sz: 0.065, rz: 0.55, color: 0x92816d },
-    { x: 0.19, y: 1.68, z: 0.03, sx: 0.065, sy: 0.38, sz: 0.065, rz: -0.55, color: 0x92816d },
-    { x: -0.16, y: 0.35, z: 0, sx: 0.14, sy: 0.42, sz: 0.14, rz: 0, color: 0x292d32 },
-    { x: 0.16, y: 0.35, z: 0, sx: 0.14, sy: 0.42, sz: 0.14, rz: 0, color: 0x292d32 },
-    { x: -0.43, y: 0.97, z: 0.02, sx: 0.12, sy: 0.5, sz: 0.12, rz: 0.24, color: 0x554340 },
-    { x: 0.43, y: 0.97, z: 0.02, sx: 0.12, sy: 0.5, sz: 0.12, rz: -0.24, color: 0x554340 },
-  ]
-  limbSpecs.forEach((spec, index) => {
-    limbTransform.position.set(spec.x, spec.y, spec.z)
-    limbTransform.rotation.set(0, 0, spec.rz)
-    limbTransform.scale.set(spec.sx, spec.sy, spec.sz)
-    limbTransform.updateMatrix()
-    limbs.setMatrixAt(index, limbTransform.matrix)
-    limbs.setColorAt(index, new Color(spec.color))
-  })
-  limbs.instanceMatrix.needsUpdate = true
-  if (limbs.instanceColor) limbs.instanceColor.needsUpdate = true
-  root.add(limbs)
+  // Curved iron/bone horns
+  const hornHeight = elite ? 0.5 : 0.34
+  const hornMat = elite ? emberGlow : boneMaterial
+  const leftHorn = addMesh(head, new ConeGeometry(0.065, hornHeight, 5), hornMat, [-0.21, 0.28, -0.02])
+  leftHorn.rotation.z = 0.55
+  leftHorn.rotation.x = 0.15
+  const rightHorn = addMesh(head, new ConeGeometry(0.065, hornHeight, 5), hornMat, [0.21, 0.28, -0.02])
+  rightHorn.rotation.z = -0.55
+  rightHorn.rotation.x = 0.15
+  if (elite) {
+    // Central elite crown spike
+    addMesh(head, new ConeGeometry(0.07, 0.36, 5), armorMaterial, [0, 0.34, 0.04])
+  }
 
-  const cleaver = new Mesh(
-    new BoxGeometry(elite ? 0.2 : 0.16, elite ? 0.78 : 0.56, 0.06),
-    new MeshStandardMaterial({ color: 0x292d32, roughness: 0.82, metalness: 0.24 }),
-  )
-  cleaver.position.set(0.54, 0.83, 0.2)
-  cleaver.rotation.z = -0.3
-  root.add(cleaver)
+  let cape: Group | undefined
+  if (elite) {
+    cape = new Group()
+    cape.position.set(0, 0.56, -0.22)
+    addMesh(cape, new BoxGeometry(0.62, 0.86, 0.05), capeMaterial, [0, -0.4, -0.05])
+    torso.add(cape)
+  }
 
+  // Left arm + jagged pauldron
+  const leftArm = new Group()
+  leftArm.position.set(-0.42, 0.52, 0.02)
+  torso.add(leftArm)
+  addMesh(leftArm, new DodecahedronGeometry(elite ? 0.2 : 0.15, 0), armorMaterial, [-0.04, 0.04, 0])
+  addMesh(leftArm, new ConeGeometry(0.055, 0.22, 5), boneMaterial, [-0.14, 0.18, 0]).rotation.z = 0.58
+  addMesh(leftArm, new CylinderGeometry(0.095, 0.085, 0.44, 6), bodyMaterial, [0, -0.22, 0])
+  addMesh(leftArm, new BoxGeometry(0.14, 0.16, 0.14), armorMaterial, [0, -0.42, 0.03])
+  if (elite) {
+    // Spiked buckler on elite off-hand
+    const buckler = addMesh(leftArm, new CylinderGeometry(0.24, 0.24, 0.06, 6), armorMaterial, [-0.15, -0.34, 0.06])
+    buckler.rotation.z = Math.PI / 2
+    addMesh(leftArm, new ConeGeometry(0.07, 0.18, 5), emberGlow, [-0.24, -0.34, 0.06]).rotation.z = Math.PI / 2
+  }
+
+  // Right arm + jagged cleaver / elite executioner blade
+  const rightArm = new Group()
+  rightArm.position.set(0.42, 0.52, 0.02)
+  torso.add(rightArm)
+  addMesh(rightArm, new DodecahedronGeometry(elite ? 0.21 : 0.16, 0), armorMaterial, [0.04, 0.04, 0])
+  addMesh(rightArm, new ConeGeometry(0.055, 0.22, 5), boneMaterial, [0.14, 0.18, 0]).rotation.z = -0.58
+  addMesh(rightArm, new CylinderGeometry(0.1, 0.09, 0.44, 6), bodyMaterial, [0, -0.22, 0])
+
+  const weapon = new Group()
+  weapon.position.set(0.04, -0.42, 0.14)
+  rightArm.add(weapon)
+  addMesh(weapon, new CylinderGeometry(0.036, 0.044, 0.34, 6), boneMaterial, [0, -0.02, 0])
+  if (elite) {
+    // Oversized molten executioner greatsword
+    addMesh(weapon, new BoxGeometry(0.28, 0.07, 0.08), armorMaterial, [0, 0.16, 0])
+    addMesh(weapon, new BoxGeometry(0.18, 0.82, 0.06), armorMaterial, [0, 0.6, 0])
+    addMesh(weapon, new BoxGeometry(0.045, 0.84, 0.025), emberGlow, [0.095, 0.6, 0])
+    addMesh(weapon, new ConeGeometry(0.1, 0.22, 4), emberGlow, [0, 1.1, 0])
+  } else {
+    // Jagged notched cleaver
+    addMesh(weapon, new BoxGeometry(0.17, 0.58, 0.055), armorMaterial, [0.04, 0.42, 0])
+    addMesh(weapon, new BoxGeometry(0.035, 0.54, 0.022), emberGlow, [0.13, 0.42, 0])
+  }
+
+  // Pulsing ground aura under Elite Reaver
+  let eliteAura: Mesh | undefined
+  if (elite) {
+    eliteAura = new Mesh(
+      new TorusGeometry(0.68, 0.04, 6, 28),
+      new MeshBasicMaterial({
+        color: 0xff7b38,
+        transparent: true,
+        opacity: 0.6,
+        depthWrite: false,
+      }),
+    )
+    eliteAura.rotation.x = Math.PI / 2
+    eliteAura.position.y = 0.025
+    root.add(eliteAura)
+  }
+
+  // Health bar
   const healthBar = new Group()
   healthBar.name = 'enemy-health-bar'
   const healthBarGeometry = new BoxGeometry(1, 1, 1)
   const healthBarMesh = new InstancedMesh(healthBarGeometry, healthBarMaterial, 2)
   const healthBarTransform = new Object3D()
   healthBarMesh.setColorAt(0, new Color(0x171719))
-  healthBarMesh.setColorAt(1, new Color(0x9c3e37))
-  setBoxTransform(healthBarTransform, 0, 0, 0, 1.02, 0.105, 0.035)
+  healthBarMesh.setColorAt(1, new Color(elite ? 0xd97336 : 0xa33a33))
+  setBoxTransform(healthBarTransform, 0, 0, 0, 1.06, 0.11, 0.035)
   healthBarMesh.setMatrixAt(0, healthBarTransform.matrix)
-  setBoxTransform(healthBarTransform, 0, 0, 0.025, 0.94, 0.055, 0.04)
+  setBoxTransform(healthBarTransform, 0, 0, 0.025, 0.96, 0.06, 0.04)
   healthBarMesh.setMatrixAt(1, healthBarTransform.matrix)
   healthBarMesh.instanceMatrix.needsUpdate = true
   if (healthBarMesh.instanceColor) healthBarMesh.instanceColor.needsUpdate = true
   healthBar.add(healthBarMesh)
-  healthBar.position.y = 2.12
+  healthBar.position.y = elite ? 2.28 : 2.1
   root.add(healthBar)
 
+  // Attack telegraph
+  const definition = ENEMY_DEFINITIONS[enemyType]
+  const telegraphRange = definition.attackRange + BARBARIAN_CLASS_DATA.colliderRadius
+  const telegraphArc = Math.acos(0.45) * 2
+  const telegraphStart = Math.PI / 2 - telegraphArc / 2
   const telegraph = new Mesh(
     new RingGeometry(
       telegraphRange - 0.12,
@@ -160,7 +225,13 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
       telegraphStart,
       telegraphArc,
     ),
-    telegraphMaterial,
+    new MeshBasicMaterial({
+      color: elite ? 0xff9352 : 0xe19170,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
   )
   telegraph.name = 'enemy-attack-telegraph'
   telegraph.rotation.x = Math.PI / 2
@@ -170,12 +241,21 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
 
   return {
     root,
+    body,
+    torso,
+    leftLeg,
+    rightLeg,
+    leftArm,
+    rightArm,
+    cape,
+    eliteAura,
     healthBar,
     healthBarMesh,
     healthBarTransform,
     lastHealth: -1,
     telegraph,
     bodyMaterial,
+    baseEmissiveHex,
     elite,
   }
 }
@@ -183,6 +263,7 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
 export function updateEnemyPresentation(
   presentation: EnemyPresentation,
   enemy: EnemyEntityState,
+  elapsedTime = 0,
 ): void {
   const transform = enemy.components.transform
   const health = enemy.components.health
@@ -201,11 +282,11 @@ export function updateEnemyPresentation(
   if (health.current !== presentation.lastHealth) {
     setBoxTransform(
       presentation.healthBarTransform,
-      -(1 - healthFraction) * 0.47,
+      -(1 - healthFraction) * 0.48,
       0,
       0.025,
-      0.94 * healthFraction,
-      0.055,
+      0.96 * healthFraction,
+      0.06,
       0.04,
     )
     presentation.healthBarMesh.setMatrixAt(1, presentation.healthBarTransform.matrix)
@@ -213,7 +294,11 @@ export function updateEnemyPresentation(
     presentation.lastHealth = health.current
   }
   presentation.healthBar.visible = alive
-  presentation.bodyMaterial.emissiveIntensity = 0.05
+
+  // Hit flash & frost-slow visual feedback
+  const slowed = combat.slowRemaining > 0
+  presentation.bodyMaterial.emissive.setHex(slowed ? 0x3b8ec4 : presentation.baseEmissiveHex)
+  presentation.bodyMaterial.emissiveIntensity = (slowed ? 0.55 : 0.08)
     + (presentation.elite ? 0.16 : 0)
     + Math.min(1, combat.hitFlashRemaining / 0.16) * 1.55
 
@@ -225,16 +310,85 @@ export function updateEnemyPresentation(
     presentation.telegraph.scale.set(pulse, pulse, pulse)
   }
 
-  if (alive) {
-    presentation.root.visible = true
-    const scale = presentation.elite ? 1.22 : 1
-    presentation.root.scale.set(scale, scale, scale)
-  } else {
+  if (presentation.eliteAura) {
+    presentation.eliteAura.visible = alive
+    const auraScale = 1 + Math.sin(elapsedTime * 4.2) * 0.06
+    presentation.eliteAura.scale.set(auraScale, auraScale, 1)
+  }
+
+  if (!alive) {
     const deathProgress = Math.min(1, combat.deathElapsed / 0.62)
     presentation.root.visible = deathProgress < 1
-    presentation.root.scale.set(1, Math.max(0.04, 1 - deathProgress), 1)
+    presentation.body.rotation.x = -deathProgress * (Math.PI * 0.48)
+    presentation.body.position.y = Math.max(0.06, (1 - deathProgress) * 0.12)
     presentation.telegraph.visible = false
+    return
   }
+
+  presentation.root.visible = true
+  const scale = presentation.elite ? 1.24 : 1
+  presentation.root.scale.set(scale, scale, scale)
+  presentation.body.rotation.set(0, 0, 0)
+  presentation.body.position.y = 0
+
+  // Articulated locomotion & attack poses
+  const moving = combat.state === 'chase' || combat.state === 'return'
+  const phase = elapsedTime * (slowed ? 5.5 : 9.8) + enemy.id * 1.7
+  const stride = moving ? Math.sin(phase) : 0
+
+  presentation.leftLeg.rotation.x = stride * 0.65
+  presentation.rightLeg.rotation.x = -stride * 0.65
+  presentation.leftArm.rotation.set(-stride * 0.45 - 0.18, 0, 0.12)
+  presentation.rightArm.rotation.set(stride * 0.35 - 0.25, 0, -0.14)
+  presentation.torso.rotation.set(moving ? 0.16 : 0.08, stride * 0.1, 0)
+  presentation.body.position.y = moving ? Math.abs(Math.sin(phase)) * 0.055 : Math.sin(elapsedTime * 2.6 + enemy.id) * 0.015
+
+  if (presentation.cape) {
+    presentation.cape.rotation.x = 0.16 + (moving ? 0.32 : 0) + Math.sin(elapsedTime * 4.5 + enemy.id) * 0.05
+  }
+
+  if (combat.state === 'attack') {
+    const def = ENEMY_DEFINITIONS[enemy.enemyType]
+    if (combat.attackPhase === 'windup') {
+      const p = Math.min(1, combat.timer / def.attackWindup)
+      presentation.torso.rotation.y = -0.52 * p
+      presentation.torso.rotation.x = -0.14 * p
+      presentation.rightArm.rotation.x = -2.05 * p - 0.25
+      presentation.leftArm.rotation.x = -0.65 * p
+    } else if (combat.attackPhase === 'recovery') {
+      const p = Math.min(1, combat.timer / def.attackRecovery)
+      const settle = 1 - p
+      presentation.torso.rotation.y = 0.55 * settle
+      presentation.torso.rotation.x = 0.26 * settle
+      presentation.rightArm.rotation.x = 0.95 * settle - 0.2
+    }
+  }
+}
+
+function createEnemyLeg(
+  x: number,
+  hipY: number,
+  armorMat: MeshStandardMaterial,
+  skinMat: MeshStandardMaterial,
+): Group {
+  const leg = new Group()
+  leg.position.set(x, hipY, 0)
+  addMesh(leg, new CylinderGeometry(0.1, 0.09, 0.3, 6), skinMat, [0, -0.15, 0])
+  addMesh(leg, new CylinderGeometry(0.095, 0.115, 0.3, 6), armorMat, [0, -0.44, 0])
+  addMesh(leg, new BoxGeometry(0.15, 0.1, 0.24), armorMat, [0, -0.57, 0.05])
+  return leg
+}
+
+function addMesh(
+  parent: Group,
+  geometry: BoxGeometry | ConeGeometry | CylinderGeometry | DodecahedronGeometry | OctahedronGeometry | SphereGeometry | TorusGeometry,
+  material: MeshStandardMaterial,
+  position: [number, number, number],
+): Mesh {
+  const mesh = new Mesh(geometry, material)
+  mesh.position.set(...position)
+  parent.add(mesh)
+  return mesh
 }
 
 function setBoxTransform(

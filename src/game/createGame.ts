@@ -13,7 +13,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createEnvironment } from './createEnvironment'
-import { animatePlayerProxy, createPlayer } from './createPlayer'
+import { animatePlayerProxy, applyWeaponVisualTier, createPlayer } from './createPlayer'
 import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
 import { TouchControls } from './touchControls'
@@ -598,6 +598,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const dropPresentation = new DropPresentation(scene)
   const effectPresentation = new EffectPresentation(scene)
   let player = createPlayer(roster.selectedClass)
+  applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
   scene.add(player.root)
   const syncPlayerPresentation = (): void => {
     const transform = playerEntity.components.transform
@@ -612,6 +613,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     scene.remove(player.root)
     disposeObject3D(player.root)
     player = createPlayer(classId)
+    applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
     scene.add(player.root)
     syncPlayerPresentation()
   }
@@ -686,6 +688,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       roster.selectedClass,
     )
     applyDerivedStats(playerEntity, derivedStats, healToFull)
+    applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
   }
 
   const saveScheduler = repository
@@ -1283,13 +1286,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           enemyPresentations.set(entity.id, presentation)
           scene.add(presentation.root)
         }
-        updateEnemyPresentation(presentation, entity)
+        updateEnemyPresentation(presentation, entity, elapsedTime)
       } else if (entity.kind === 'boss') {
         if (!bossPresentation) {
           bossPresentation = createBossPresentation()
           scene.add(bossPresentation.root)
         }
-        updateBossPresentation(bossPresentation, entity)
+        updateBossPresentation(bossPresentation, entity, elapsedTime)
       }
     }
     updateDungeonPresentation(dungeonPresentation, dungeonState, deltaSeconds)
