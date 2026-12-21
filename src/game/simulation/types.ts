@@ -78,9 +78,22 @@ export interface UltimateState {
   activeRemaining: number
 }
 
+export interface GuardState {
+  active: boolean
+  parryWindowRemaining: number
+  counterWindowRemaining: number
+}
+
+export interface PoiseState {
+  current: number
+  maximum: number
+  staggeredRemaining: number
+}
+
 export interface PlayerCombatState {
   basicAttack: BasicAttackState
   dodge: DodgeState
+  guard: GuardState
   skills: Record<SkillActionSlot, SkillSlotState>
   buffs: PlayerBuffState
   flask: FlaskState
@@ -143,6 +156,7 @@ export interface EnemyEntityState {
     hitFlashRemaining: number
     slowRemaining: number
     deathElapsed: number
+    poise: PoiseState
   }
 }
 
@@ -171,6 +185,8 @@ export interface BossEntityState {
     hitFlashRemaining: number
     slowRemaining: number
     deathElapsed: number
+    poise: PoiseState
+    trackingCooldownRemaining: number
   }
 }
 

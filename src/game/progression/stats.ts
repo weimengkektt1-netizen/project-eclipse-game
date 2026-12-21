@@ -6,6 +6,7 @@ import type { TalentRanks } from './talents'
 import { computeGemBonuses } from './gems'
 import type { GemLoadoutState } from './gems'
 import { computeEquipmentSetBonuses } from './setBonus'
+import type { RunBlessingTotals } from './blessings'
 import { EQUIPMENT_SLOTS, STAT_KEYS, getItemStatTotals } from '../loot/items'
 import type { EquipmentSlot, ItemInstance, StatKey } from '../loot/items'
 
@@ -34,6 +35,7 @@ export function computeDerivedStats(
   classId: PlayerClassId = 'barbarian',
   talents?: Readonly<TalentRanks>,
   gems?: Readonly<GemLoadoutState>,
+  blessings?: Readonly<RunBlessingTotals>,
 ): DerivedStats {
   const levelsAboveOne = Math.max(0, level - 1)
   const totals: Record<StatKey, number> = {
@@ -58,23 +60,40 @@ export function computeDerivedStats(
     + talentBonuses.damagePercent
     + gemBonuses.damagePercent
     + setBonuses.damagePercent
-  const cooldownReduction = Math.min(50, talentBonuses.cooldownReduction + setBonuses.cooldownReduction)
-  const moveSpeedPercent = talentBonuses.moveSpeedPercent + gemBonuses.moveSpeedPercent + setBonuses.moveSpeedPercent
+    + (blessings?.damagePercent ?? 0)
+  const cooldownReduction = Math.min(
+    50,
+    talentBonuses.cooldownReduction + setBonuses.cooldownReduction + (blessings?.cooldownReduction ?? 0),
+  )
+  const moveSpeedPercent = talentBonuses.moveSpeedPercent
+    + gemBonuses.moveSpeedPercent
+    + setBonuses.moveSpeedPercent
+    + (blessings?.moveSpeedPercent ?? 0)
   return {
     maxHealth: getClassDefinition(classId).health.maximum
       + levelsAboveOne * LEVEL_BONUSES.maxHealthPerLevel
       + totals.maxHealth
       + talentBonuses.maxHealth
       + gemBonuses.maxHealth
-      + setBonuses.maxHealth,
+      + setBonuses.maxHealth
+      + (blessings?.maxHealth ?? 0),
     attackPower: totals.attackPower + talentBonuses.attackPower + gemBonuses.attackPower,
     damagePercent,
     damageMultiplier: 1 + damagePercent / 100,
     critChance: Math.min(
       MAX_CRIT_CHANCE,
-      BASE_CRIT_CHANCE + totals.critChance + talentBonuses.critChance + gemBonuses.critChance + setBonuses.critChance,
+      BASE_CRIT_CHANCE
+        + totals.critChance
+        + talentBonuses.critChance
+        + gemBonuses.critChance
+        + setBonuses.critChance
+        + (blessings?.critChance ?? 0),
     ),
-    lifeOnKill: totals.lifeOnKill + talentBonuses.lifeOnKill + gemBonuses.lifeOnKill + setBonuses.lifeOnKill,
+    lifeOnKill: totals.lifeOnKill
+      + talentBonuses.lifeOnKill
+      + gemBonuses.lifeOnKill
+      + setBonuses.lifeOnKill
+      + (blessings?.lifeOnKill ?? 0),
     cooldownReduction,
     moveSpeedPercent,
     moveSpeedMultiplier: 1 + moveSpeedPercent / 100,

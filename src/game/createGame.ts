@@ -132,6 +132,13 @@ import {
   countClaimableCodexTiers,
 } from './progression/codex'
 import {
+  computeRunBlessingTotals,
+  getBlessingDefinition,
+  rollBlessingChoices,
+} from './progression/blessings'
+import type { BlessingId } from './progression/blessings'
+import { createBlessingOverlay } from './ui/blessingOverlay'
+import {
   RENDER_QUALITY_PIXEL_RATIO,
   allocateItemId,
   checkpointForPhase,
@@ -480,6 +487,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       <span class="cinema-keycap">Space</span>
     </div>
     <div class="cinema-slot-col">
+      <button class="cinema-medallion cinema-guard-btn" type="button" data-guard-button aria-label="格挡与完美弹反">
+        <i class="guard-pip pip-n" aria-hidden="true"></i>
+        <i class="guard-pip pip-e" aria-hidden="true"></i>
+        <i class="guard-pip pip-s" aria-hidden="true"></i>
+        <i class="guard-pip pip-w" aria-hidden="true"></i>
+        <span class="cinema-medallion-art">${getSkillIcon('ironRoar', 32)}</span>
+        <span class="cinema-counter-tag" data-counter-tag hidden>反击</span>
+      </button>
+      <span class="cinema-keycap">F</span>
+    </div>
+    <div class="cinema-slot-col">
       <button class="cinema-medallion cinema-small-medallion" type="button" data-open-gems-quick aria-label="传奇宝石">
         <span class="cinema-medallion-art">${getUiIcon('power', 20)}</span>
       </button>
@@ -623,6 +641,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   controls.innerHTML = `
     <span><kbd>WASD</kbd> 移动</span>
     <span><kbd>SPACE</kbd> 闪避</span>
+    <span><kbd>F</kbd> 弹反</span>
     <span><kbd>Q</kbd> 血瓶</span>
     <span><kbd>R</kbd> 大招</span>
     <span><kbd>1</kbd>–<kbd>4</kbd> 技能</span>
@@ -668,6 +687,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const flaskFill = bottomLeftCluster.querySelector<HTMLElement>('[data-flask-fill]')
   const dodgeQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-dodge-button]')
   const dodgeQuickFill = bottomLeftCluster.querySelector<HTMLElement>('[data-dodge-fill]')
+  const guardQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-guard-button]')
+  const counterTag = bottomLeftCluster.querySelector<HTMLElement>('[data-counter-tag]')
   const gemsQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-open-gems-quick]')
   const bountiesQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-open-bounties-quick]')
   const bountyQuickBadge = bottomLeftCluster.querySelector<HTMLElement>('[data-bounty-quick-badge]')
@@ -857,6 +878,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let hitStopRemaining = 0
   let pendingFlaskClick = false
   let pendingUltimateClick = false
+  let guardButtonHeld = false
+  let runBlessings: BlessingId[] = []
+  let grantedCombatBlessing = false
+  let grantedEliteBlessing = false
   let runEnded = false
   let pausedByInventory = false
 
@@ -896,14 +921,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
 
   const syncDerivedStats = (healToFull = false): void => {
+    const blessingTotals = computeRunBlessingTotals(runBlessings)
     derivedStats = computeDerivedStats(
       profile.progression.level,
       profile.inventory.equipment,
       roster.selectedClass,
       profile.talents,
       profile.gems,
+      blessingTotals,
     )
     applyDerivedStats(playerEntity, derivedStats, healToFull)
+    combatSystem.setThunderEdgeEnabled(blessingTotals.lightningOn3rdHit)
     applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
     applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
   }
@@ -947,6 +975,44 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         ? 0xff9e44
         : 0xffb85c
 
+    if (event.type === 'perfectParry') {
+      hitStopRemaining = Math.max(hitStopRemaining, 0.065)
+      cameraShake = Math.max(cameraShake, 0.26)
+      fovKick = Math.max(fovKick, 1.8)
+      combatVfx.spawnShockwave(pPos.x, pPos.z, 0xffe066, 3.2, 0.36)
+      combatVfx.spawnHitBurst(pPos.x, 1.1, pPos.z, 0xfff0a0, 14, 1.3)
+      floatingText.spawn(pPos, '完美弹反 · 反击!', 'banner')
+      return
+    }
+    if (event.type === 'guardBlocked') {
+      cameraShake = Math.max(cameraShake, 0.12)
+      combatVfx.spawnShockwave(pPos.x, pPos.z, 0x70b8ff, 1.7, 0.22)
+      floatingText.spawn(pPos, `格挡 -${event.reducedDamage}`, 'normal')
+      return
+    }
+    if (event.type === 'perfectDodge') {
+      hitStopRemaining = Math.max(hitStopRemaining, 0.045)
+      fovKick = Math.max(fovKick, 1.4)
+      combatVfx.spawnShockwave(pPos.x, pPos.z, 0x7ef2ff, 2.5, 0.28)
+      floatingText.spawn(pPos, '极限闪避!', 'banner')
+      return
+    }
+    if (event.type === 'poiseBroken') {
+      const brokenTarget = gameState.entities.get(event.targetId)
+      if (brokenTarget) {
+        const bp = brokenTarget.components.transform.position
+        combatVfx.spawnRuneArray(bp.x, bp.z, 0xffc845, 2.8, 0.72)
+        combatVfx.spawnShockwave(bp.x, bp.z, 0xffd24d, 3.0, 0.34)
+        floatingText.spawn(bp, '破煞失衡!', 'banner')
+      }
+      hitStopRemaining = Math.max(hitStopRemaining, 0.055)
+      cameraShake = Math.max(cameraShake, 0.25)
+      return
+    }
+    if (event.type === 'bossTrackingCast') {
+      combatVfx.spawnShockwave(event.x, event.z, 0xff3b47, 2.4, 0.45)
+      return
+    }
     if (event.type === 'ultimateActivated') {
       const def = ULTIMATE_DEFINITIONS[event.classId]
       cameraShake = Math.max(cameraShake, 0.38)
@@ -1047,11 +1113,21 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         combatVfx.spawnShockwave(tp.x, tp.z, 0xffc845, 2.2, 0.28)
         combatVfx.spawnBloodDecal(tp.x, tp.z, 0xff7038, 1.05)
       }
-      floatingText.spawn(
-        tp,
-        event.isCrit ? `${event.amount}!` : String(event.amount),
-        event.isCrit ? 'crit' : 'normal',
-      )
+      if (event.isCounterExecute) {
+        combatVfx.spawnSkyBladeBarrage(tp.x, tp.z, 0xffe066, 0xff9438)
+        hitStopRemaining = Math.max(hitStopRemaining, 0.06)
+        fovKick = Math.max(fovKick, 2.2)
+        floatingText.spawn(tp, `破煞处决 ${event.amount}!`, 'banner')
+      } else if (event.isInterrupt) {
+        combatVfx.spawnShockwave(tp.x, tp.z, 0xffaa3b, 2.0, 0.26)
+        floatingText.spawn(tp, `破招 ${event.amount}!`, 'crit')
+      } else {
+        floatingText.spawn(
+          tp,
+          event.isCrit ? `${event.amount}!` : String(event.amount),
+          event.isCrit ? 'crit' : 'normal',
+        )
+      }
     }
   }
 
@@ -1198,8 +1274,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     inventoryPanel.close()
     classSelectPanel.close()
     pauseMenu.close()
+    blessingOverlay.close()
     runResultOverlay.hide()
     clearHostilePresentations()
+    runBlessings = []
+    grantedCombatBlessing = false
+    grantedEliteBlessing = false
+    guardButtonHeld = false
+    combatSystem.setThunderEdgeEnabled(false)
     playerEntity = resetGameState(gameState, roster.selectedClass)
     syncDerivedStats(true)
     resetDungeonState(dungeonState, roster.selectedDungeon, Boolean(roster.bloodMoon))
@@ -1325,7 +1407,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
 
   const syncModalPause = (): void => {
-    const modalOpen = inventoryPanel.isOpen || classSelectPanel.isOpen || pauseMenu.isOpen
+    const modalOpen = inventoryPanel.isOpen
+      || classSelectPanel.isOpen
+      || pauseMenu.isOpen
+      || blessingOverlay.isOpen
     if (modalOpen) {
       input.clear()
       touchControls.clear()
@@ -1368,6 +1453,45 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   })
   fullscreenBtn.addEventListener('click', handleFullscreenToggle)
   syncFullscreenButton(isFullscreenActive(), false)
+
+  const blessingOverlay = createBlessingOverlay(shell, {
+    onPick(id) {
+      runBlessings.push(id)
+      const def = getBlessingDefinition(id)
+      syncDerivedStats(false)
+      const pPos = playerEntity.components.transform.position
+      if (def.immediateGold && def.immediateGold > 0) {
+        profile.gold += def.immediateGold
+        runGoldGained += def.immediateGold
+        floatingText.spawn(pPos, `+${def.immediateGold}G`, 'gold')
+      }
+      if (def.immediateHealPct && def.immediateHealPct > 0 && !playerEntity.components.health.isDead) {
+        const healAmt = Math.round(playerEntity.components.health.maximum * def.immediateHealPct)
+        const before = playerEntity.components.health.current
+        playerEntity.components.health.current = Math.min(playerEntity.components.health.maximum, before + healAmt)
+        const actual = playerEntity.components.health.current - before
+        if (actual > 0) floatingText.spawn(pPos, `+${actual}`, 'heal')
+      }
+      if (def.grantFlask) {
+        refillFlaskCharge(playerEntity, 1)
+      }
+      audioEngine.play(def.rarity === 'legendary' ? 'rare-drop' : 'level-up')
+      combatVfx.spawnRuneArray(pPos.x, pPos.z, def.rarity === 'legendary' ? 0xffd24d : 0x70c8ff, 3.0, 0.8)
+      floatingText.spawn(pPos, `${def.zhName}!`, 'banner')
+      notifications.notify(
+        '秘境赐福已激活',
+        def.rarity === 'legendary' ? 'legendary' : 'level',
+        `${def.zhName} · ${def.summary}`,
+      )
+      syncModalPause()
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onReroll() {
+      audioEngine.play('ui-click')
+      return rollBlessingChoices(runBlessings, randomSource, 3)
+    },
+  })
 
   const pauseMenu = createPauseMenu(shell, {
     onResume: () => audioEngine.play('ui-click'),
@@ -1709,6 +1833,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (gameState.mode !== 'playing') return
     debugActionPresses.dodge = true
   }
+  const handleGuardPointerDown = (): void => {
+    if (gameState.mode !== 'playing') return
+    guardButtonHeld = true
+  }
+  const handleGuardPointerUp = (): void => {
+    guardButtonHeld = false
+  }
   const handleGemsQuickClick = (): void => {
     if (runResultOverlay.isVisible) return
     inventoryPanel.toggle('gems')
@@ -1733,6 +1864,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   menuToggle.addEventListener('click', handleMenuToggle)
   flaskButton.addEventListener('click', handleFlaskClick)
   dodgeQuickButton?.addEventListener('click', handleDodgeQuickClick)
+  guardQuickButton?.addEventListener('pointerdown', handleGuardPointerDown)
+  guardQuickButton?.addEventListener('pointerup', handleGuardPointerUp)
+  guardQuickButton?.addEventListener('pointerleave', handleGuardPointerUp)
+  guardQuickButton?.addEventListener('pointercancel', handleGuardPointerUp)
   gemsQuickButton?.addEventListener('click', handleGemsQuickClick)
   bountiesQuickButton?.addEventListener('click', handleBountiesQuickClick)
   ultimateButton.addEventListener('click', handleUltimateClick)
@@ -1973,6 +2108,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         dodgePressed: keyboardPresses.dodge
           || touchPresses.dodge
           || debugActionPresses.dodge,
+        guardHeld: input.isGuardHeld() || guardButtonHeld,
         flaskPressed,
         ultimatePressed,
         skill1Pressed: keyboardPresses.skill1
@@ -2075,6 +2211,27 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     if (gameState.mode !== 'paused') {
       updateDungeonFlow(gameState, dungeonState, dungeonWorld)
+      if (gameState.mode === 'playing' && !blessingOverlay.isOpen) {
+        if (!grantedCombatBlessing && dungeonState.phase === 'combatCleared') {
+          grantedCombatBlessing = true
+          blessingOverlay.open(
+            '灰烬庭院肃清 · 秘境赐福',
+            '区域肃清 · 选择一项本局强化（按 1 / 2 / 3 快捷选取）',
+            rollBlessingChoices(runBlessings, randomSource, 3),
+            1,
+          )
+          syncModalPause()
+        } else if (!grantedEliteBlessing && dungeonState.phase === 'eliteCleared') {
+          grantedEliteBlessing = true
+          blessingOverlay.open(
+            '暗蚀精英伏诛 · 高阶赐福',
+            '精英试炼通过 · 为首领决战选择本局赐福',
+            rollBlessingChoices(runBlessings, randomSource, 3),
+            1,
+          )
+          syncModalPause()
+        }
+      }
       const checkpoint = checkpointForPhase(dungeonState.phase)
       if (checkpoint && recordCheckpoint(profile, checkpoint)) {
         requestSave('checkpoint')
@@ -2224,6 +2381,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       tag.textContent = `移速 +${Math.round((buffs.speedBonusMultiplier - 1) * 100)}%`
       buffTags.push(tag)
     }
+    if (runBlessings.length > 0) {
+      const tag = document.createElement('span')
+      tag.className = 'hud-buff-tag is-damage'
+      tag.textContent = `秘境赐福 ×${runBlessings.length}`
+      buffTags.push(tag)
+    }
     hudBuffs.hidden = buffTags.length === 0
     hudBuffs.replaceChildren(...buffTags)
 
@@ -2278,6 +2441,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (dodgeQuickFill) {
       dodgeQuickFill.style.setProperty('--cd-deg', `${Math.round(dodgeCdFrac * 360)}deg`)
       dodgeQuickFill.style.opacity = dodgeCdFrac > 0.01 ? '1' : '0'
+    }
+    if (guardQuickButton) {
+      const guardState = playerEntity.combat.guard
+      const counterReady = Boolean(guardState && guardState.counterWindowRemaining > 0)
+      guardQuickButton.dataset.active = String(Boolean(guardState?.active))
+      guardQuickButton.classList.toggle('is-counter-ready', counterReady)
+      if (counterTag) counterTag.hidden = !counterReady
     }
 
     hudGold.textContent = `${profile.gold.toLocaleString()} 金币`
@@ -2711,6 +2881,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       menuToggle.removeEventListener('click', handleMenuToggle)
       flaskButton.removeEventListener('click', handleFlaskClick)
       dodgeQuickButton?.removeEventListener('click', handleDodgeQuickClick)
+      guardQuickButton?.removeEventListener('pointerdown', handleGuardPointerDown)
+      guardQuickButton?.removeEventListener('pointerup', handleGuardPointerUp)
+      guardQuickButton?.removeEventListener('pointerleave', handleGuardPointerUp)
+      guardQuickButton?.removeEventListener('pointercancel', handleGuardPointerUp)
       gemsQuickButton?.removeEventListener('click', handleGemsQuickClick)
       bountiesQuickButton?.removeEventListener('click', handleBountiesQuickClick)
       ultimateButton.removeEventListener('click', handleUltimateClick)
@@ -2723,6 +2897,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       saveScheduler?.dispose()
       audioEngine.dispose()
       pauseMenu.dispose()
+      blessingOverlay.dispose()
       inventoryPanel.dispose()
       classSelectPanel.dispose()
       runResultOverlay.dispose()

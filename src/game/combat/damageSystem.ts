@@ -1,6 +1,9 @@
 import { applyHealthDamage } from './healthSystem'
+import { gainResource } from './resourceSystem'
+import { addUltimateCharge } from './ultimateSystem'
 import { CRIT_DAMAGE_MULTIPLIER } from '../progression/stats'
-import type { GameEntityState, PlayerEntityState } from '../simulation/types'
+import type { CombatEvent } from './types'
+import type { GameEntityState, HostileEntityState, PlayerEntityState } from '../simulation/types'
 
 export interface CritRollResult {
   amount: number
@@ -38,6 +41,125 @@ export function applyLifeOnKill(player: PlayerEntityState): number {
   return health.current - before
 }
 
+export function applyPoiseDamage(target: HostileEntityState, amount: number): boolean {
+  if (target.components.health.isDead || amount <= 0) return false
+  const poise = target.combat.poise
+  if (!poise || poise.staggeredRemaining > 0) return false
+  poise.current = Math.min(poise.maximum, poise.current + amount)
+  if (poise.current >= poise.maximum) {
+    poise.current = 0
+    poise.staggeredRemaining = 2.4
+    // Cancel active attack windup cleanly on poise break
+    if (target.kind === 'enemy') {
+      target.combat.attackPhase = 'none'
+      target.combat.state = 'chase'
+      target.combat.strikeResolved = false
+      target.combat.timer = 0
+    } else {
+      target.combat.attackType = null
+      target.combat.attackPhase = 'none'
+      target.combat.state = target.combat.enraged ? 'enraged' : 'chase'
+      target.combat.strikeResolved = false
+      target.combat.timer = 0
+    }
+    return true
+  }
+  return false
+}
+
+/**
+ * Unified enemy/boss strike resolution supporting Perfect Dodge, Perfect Parry
+ * (0 damage, resource + ultimate burst, attacker stagger, Counter-Execute window),
+ * and standard directional Guard mitigation.
+ */
+export function resolveHostileStrike(
+  attacker: HostileEntityState,
+  player: PlayerEntityState,
+  rawDamage: number,
+  blockable: boolean,
+  emit: (event: CombatEvent) => void,
+): number {
+  if (attacker.components.health.isDead || player.components.health.isDead) return 0
+
+  // 1. Perfect Dodge during i-frames
+  if (player.combat.dodge.invulnerabilityRemaining > 0) {
+    gainResource(player, 20)
+    addUltimateCharge(player, 15)
+    emit({
+      type: 'perfectDodge',
+      attackerId: attacker.id,
+      playerId: player.id,
+      audioCue: 'dodge',
+    })
+    return 0
+  }
+
+  // 2. Guard / Perfect Parry on blockable attacks
+  const guard = player.combat.guard
+  if (blockable && guard?.active) {
+    if (guard.parryWindowRemaining > 0) {
+      guard.parryWindowRemaining = 0
+      guard.counterWindowRemaining = 1.25
+      gainResource(player, 25)
+      addUltimateCharge(player, 25)
+      const poiseHit = attacker.kind === 'boss' ? Math.round(attacker.combat.poise.maximum * 0.42) : attacker.combat.poise.maximum
+      const broke = applyPoiseDamage(attacker, poiseHit)
+      emit({
+        type: 'perfectParry',
+        attackerId: attacker.id,
+        playerId: player.id,
+        audioCue: 'skill-buff',
+      })
+      if (broke) {
+        emit({ type: 'poiseBroken', targetId: attacker.id, audioCue: 'skill-cleave' })
+      }
+      return 0
+    }
+    // Standard guard reduces damage by 70%
+    const mitigated = Math.max(1, Math.round(rawDamage * 0.3))
+    const applied = applyDamage(attacker, player, mitigated)
+    if (applied > 0) {
+      emit({
+        type: 'guardBlocked',
+        attackerId: attacker.id,
+        playerId: player.id,
+        reducedDamage: applied,
+        audioCue: 'attack-hit',
+      })
+      if (player.components.health.isDead) {
+        emit({
+          type: 'entityDefeated',
+          attackerId: attacker.id,
+          targetId: player.id,
+          audioCue: 'player-death',
+        })
+      }
+    }
+    return applied
+  }
+
+  // 3. Unmitigated hit
+  const applied = applyDamage(attacker, player, rawDamage)
+  if (applied > 0) {
+    emit({
+      type: 'playerDamaged',
+      attackerId: attacker.id,
+      targetId: player.id,
+      amount: applied,
+      audioCue: 'player-hit',
+    })
+    if (player.components.health.isDead) {
+      emit({
+        type: 'entityDefeated',
+        attackerId: attacker.id,
+        targetId: player.id,
+        audioCue: 'player-death',
+      })
+    }
+  }
+  return applied
+}
+
 export function applyDamage(
   source: GameEntityState,
   target: GameEntityState,
@@ -51,7 +173,11 @@ export function applyDamage(
     return 0
   }
 
+  // Staggered hostiles take +45% vulnerability bonus damage
   let remainingDamage = amount
+  if ((target.kind === 'enemy' || target.kind === 'boss') && target.combat.poise?.staggeredRemaining > 0 && remainingDamage > 0) {
+    remainingDamage = Math.round(remainingDamage * 1.45)
+  }
   if (
     target.kind === 'player'
     && target.combat.buffs.shieldRemaining > 0

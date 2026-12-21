@@ -1,7 +1,7 @@
 import { movePlayerWithinArena } from '../collision'
 import { ASHEN_WARDEN_DEFINITION } from '../simulation/ashenWarden'
 import type { ArenaWorld } from '../world'
-import { applyDamage } from './damageSystem'
+import { resolveHostileStrike } from './damageSystem'
 import type { CombatEvent } from './types'
 import type { BossEntityState, PlanarDirection, PlayerEntityState } from '../simulation/types'
 
@@ -22,6 +22,13 @@ export function updateBoss(
   const definition = ASHEN_WARDEN_DEFINITION
   combat.hitFlashRemaining = Math.max(0, combat.hitFlashRemaining - delta)
   combat.slowRemaining = Math.max(0, combat.slowRemaining - delta)
+  if (combat.poise) {
+    if (combat.poise.staggeredRemaining > 0) {
+      combat.poise.staggeredRemaining = Math.max(0, combat.poise.staggeredRemaining - delta)
+      return
+    }
+    combat.poise.current = Math.max(0, combat.poise.current - delta * 8)
+  }
 
   if (boss.components.health.isDead || combat.state === 'dead') {
     combat.state = 'dead'
@@ -120,6 +127,20 @@ export function updateBoss(
     return
   }
 
+  if (combat.enraged && !player.components.health.isDead) {
+    combat.trackingCooldownRemaining = Math.max(0, (combat.trackingCooldownRemaining ?? 0) - delta)
+    if (combat.trackingCooldownRemaining === 0) {
+      combat.trackingCooldownRemaining = 3.8
+      emit({
+        type: 'bossTrackingCast',
+        bossId: boss.id,
+        x: player.components.transform.position.x,
+        z: player.components.transform.position.z,
+        audioCue: 'boss-telegraph',
+      })
+    }
+  }
+
   if (combat.state === 'attack') {
     combat.timer += delta
     const attack = combat.attackType
@@ -134,24 +155,9 @@ export function updateBoss(
       if (!combat.strikeResolved) {
         combat.strikeResolved = true
         if (canBossHitPlayer(boss, player, attack)) {
-          const amount = applyDamage(boss, player, Math.round(definition[attack].damage * damageMultiplier))
-          if (amount > 0) {
-            emit({
-              type: 'playerDamaged',
-              attackerId: boss.id,
-              targetId: player.id,
-              amount,
-              audioCue: 'player-hit',
-            })
-            if (player.components.health.isDead) {
-              emit({
-                type: 'entityDefeated',
-                attackerId: boss.id,
-                targetId: player.id,
-                audioCue: 'player-death',
-              })
-            }
-          }
+          // Ground Slam is an unblockable AoE (must dodge!); Heavy Strike is parryable!
+          const blockable = attack === 'heavyStrike'
+          resolveHostileStrike(boss, player, Math.round(definition[attack].damage * damageMultiplier), blockable, emit)
         }
       }
 

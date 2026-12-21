@@ -1,7 +1,7 @@
 import { movePlayerWithinArena } from '../collision'
 import { ENEMY_DEFINITIONS } from '../simulation/enemies'
 import type { ArenaWorld } from '../world'
-import { applyDamage } from './damageSystem'
+import { resolveHostileStrike } from './damageSystem'
 import type { CombatEvent } from './types'
 import type {
   EnemyEntityState,
@@ -29,6 +29,13 @@ export function updateEnemy(
 
   combat.hitFlashRemaining = Math.max(0, combat.hitFlashRemaining - delta)
   combat.slowRemaining = Math.max(0, combat.slowRemaining - delta)
+  if (combat.poise) {
+    if (combat.poise.staggeredRemaining > 0) {
+      combat.poise.staggeredRemaining = Math.max(0, combat.poise.staggeredRemaining - delta)
+      return
+    }
+    combat.poise.current = Math.max(0, combat.poise.current - delta * 6)
+  }
   if (enemy.components.health.isDead || combat.state === 'dead') {
     combat.state = 'dead'
     combat.deathElapsed = Math.min(0.62, combat.deathElapsed + delta)
@@ -128,24 +135,7 @@ export function updateEnemy(
         if (!combat.strikeResolved) {
           combat.strikeResolved = true
           if (canHitPlayer(enemy, player, definition.attackRange)) {
-            const damage = applyDamage(enemy, player, Math.round(definition.damage * damageMultiplier))
-            if (damage > 0) {
-              emit({
-                type: 'playerDamaged',
-                attackerId: enemy.id,
-                targetId: player.id,
-                amount: damage,
-                audioCue: 'player-hit',
-              })
-              if (player.components.health.isDead) {
-                emit({
-                  type: 'entityDefeated',
-                  attackerId: enemy.id,
-                  targetId: player.id,
-                  audioCue: 'player-death',
-                })
-              }
-            }
+            resolveHostileStrike(enemy, player, Math.round(definition.damage * damageMultiplier), true, emit)
           }
         }
         combat.attackPhase = 'recovery'

@@ -347,6 +347,11 @@ export function createPlayerEntity(id: EntityId, classId: PlayerClassId = 'barba
         invulnerabilityRemaining: 0,
         direction: { x: 0, z: 0 },
       },
+      guard: {
+        active: false,
+        parryWindowRemaining: 0,
+        counterWindowRemaining: 0,
+      },
       skills: {
         skill1: { cooldownRemaining: 0, cooldownDuration: def.skills.skill1.cooldown, activeTimer: 0 },
         skill2: { cooldownRemaining: 0, cooldownDuration: def.skills.skill2.cooldown, activeTimer: 0 },

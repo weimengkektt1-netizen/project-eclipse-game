@@ -5,6 +5,7 @@ const CONTROL_CODES = new Set([
   'KeyA',
   'KeyS',
   'KeyD',
+  'KeyF',
   'KeyQ',
   'KeyR',
   'ShiftLeft',
@@ -64,6 +65,10 @@ export class KeyboardInput {
     this.movement.forward = Number(this.held.has('KeyW')) - Number(this.held.has('KeyS'))
     this.movement.sprint = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
     return this.movement
+  }
+
+  isGuardHeld(): boolean {
+    return this.held.has('KeyF')
   }
 
   getActionInput(): Readonly<GameActionInput> {

@@ -76,6 +76,11 @@ export function createEnemyEntity(
       hitFlashRemaining: 0,
       slowRemaining: 0,
       deathElapsed: 0,
+      poise: {
+        current: 0,
+        maximum: enemyType === 'ashenReaverElite' ? 85 : 40,
+        staggeredRemaining: 0,
+      },
     },
   }
 }

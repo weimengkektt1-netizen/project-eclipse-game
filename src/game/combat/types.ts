@@ -48,7 +48,40 @@ export type CombatEvent =
     isHeavy: boolean
     isCrit?: boolean
     isGemProc?: boolean
+    isCounterExecute?: boolean
+    isInterrupt?: boolean
     audioCue: 'attack-hit'
+  }
+  | {
+    type: 'perfectParry'
+    attackerId: EntityId
+    playerId: EntityId
+    audioCue: 'equip' | 'skill-buff'
+  }
+  | {
+    type: 'guardBlocked'
+    attackerId: EntityId
+    playerId: EntityId
+    reducedDamage: number
+    audioCue: 'attack-hit'
+  }
+  | {
+    type: 'perfectDodge'
+    attackerId: EntityId
+    playerId: EntityId
+    audioCue: 'dodge'
+  }
+  | {
+    type: 'poiseBroken'
+    targetId: EntityId
+    audioCue: 'skill-cleave'
+  }
+  | {
+    type: 'bossTrackingCast'
+    bossId: EntityId
+    x: number
+    z: number
+    audioCue: 'boss-telegraph'
   }
   | {
     type: 'playerDamaged'

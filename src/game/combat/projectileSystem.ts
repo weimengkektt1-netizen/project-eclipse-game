@@ -2,7 +2,7 @@ import { isPointBlockedByArena } from '../collision'
 import { getPlayerEntity } from '../simulation/gameState'
 import type { ArenaWorld } from '../world'
 import type { GameState, HostileEntityState, ProjectileState } from '../simulation/types'
-import { applyDamage, applyLifeOnKill, resolvePlayerCrit } from './damageSystem'
+import { applyDamage, applyLifeOnKill, resolveHostileStrike, resolvePlayerCrit } from './damageSystem'
 import { gainResource } from './resourceSystem'
 import type { CombatEvent } from './types'
 
@@ -103,6 +103,23 @@ export function updateAreaEffects(
       effect.delayRemaining = Math.max(0, effect.delayRemaining - delta)
       if (effect.delayRemaining === 0) {
         effect.resolved = true
+        if (effect.ownerId !== player.id) {
+          const owner = state.entities.get(effect.ownerId)
+          if (
+            owner
+            && (owner.kind === 'enemy' || owner.kind === 'boss')
+            && !owner.components.health.isDead
+            && !player.components.health.isDead
+          ) {
+            const dx = player.components.transform.position.x - effect.x
+            const dz = player.components.transform.position.z - effect.z
+            const reach = effect.radius + player.components.collider.radius
+            if (dx * dx + dz * dz <= reach * reach) {
+              resolveHostileStrike(owner, player, effect.damage, false, emit)
+            }
+          }
+          continue
+        }
         for (const entity of state.entities.values()) {
           if (
             (entity.kind !== 'enemy' && entity.kind !== 'boss')

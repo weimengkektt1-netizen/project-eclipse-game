@@ -1,6 +1,6 @@
 import { getClassDefinition } from '../simulation/classes'
 import { allocateEffectId } from '../simulation/gameState'
-import { applyDamage, applyLifeOnKill, resolvePlayerCrit } from './damageSystem'
+import { applyDamage, applyLifeOnKill, applyPoiseDamage, resolvePlayerCrit } from './damageSystem'
 import { gainResource } from './resourceSystem'
 import { findRangedAim } from './targeting'
 import type { CombatEvent } from './types'
@@ -86,7 +86,7 @@ export function updateBasicAttack(
     && canAttack
   ) {
     attack.queuedInput = false
-    startAttack(player, emit)
+    startAttack(state, player, emit)
   }
 
   advanceAttack(state, player, delta, emit, critRandom)
@@ -110,6 +110,7 @@ export function getScaledAttackDamage(
 }
 
 function startAttack(
+  state: GameState,
   player: PlayerEntityState,
   emit: (event: CombatEvent) => void,
 ): void {
@@ -120,6 +121,36 @@ function startAttack(
     else if (attack.comboStage === 2) stage = 3
   }
   const tuning = getAttackTuning(stage, player.classId)
+
+  // Magnetic Melee Attack Lunge ("攻击吸附"): auto-face & glide smoothly into weapon reach
+  if (player.classId === 'barbarian') {
+    const pPos = player.components.transform.position
+    let bestTarget: HostileEntityState | null = null
+    let bestDist = 4.2
+    for (const entity of state.entities.values()) {
+      if (entity.kind !== 'enemy' && entity.kind !== 'boss') continue
+      if (entity.components.health.isDead) continue
+      const d = Math.hypot(
+        entity.components.transform.position.x - pPos.x,
+        entity.components.transform.position.z - pPos.z,
+      )
+      if (d < bestDist) {
+        bestDist = d
+        bestTarget = entity
+      }
+    }
+    if (bestTarget && bestDist > 0.1) {
+      const dx = bestTarget.components.transform.position.x - pPos.x
+      const dz = bestTarget.components.transform.position.z - pPos.z
+      player.components.transform.rotationY = Math.atan2(dx, dz)
+      const desiredStop = player.components.collider.radius + bestTarget.components.collider.radius + 0.55
+      if (bestDist > desiredStop) {
+        const lunge = Math.min(0.85, bestDist - desiredStop)
+        pPos.x += (dx / bestDist) * lunge
+        pPos.z += (dz / bestDist) * lunge
+      }
+    }
+  }
 
   attack.phase = 'windup'
   attack.phaseElapsed = 0
@@ -156,21 +187,35 @@ function advanceAttack(
       if (player.classId === 'barbarian') {
         const target = findMeleeTarget(state, player, tuning)
         if (target) {
-          const hitRoll = resolvePlayerCrit(player, getScaledAttackDamage(player, tuning), critRandom)
+          const isCounter = (player.combat.guard?.counterWindowRemaining ?? 0) > 0
+          if (isCounter && player.combat.guard) player.combat.guard.counterWindowRemaining = 0
+          const isInterrupt = target.combat.attackPhase === 'windup'
+          const baseDmg = getScaledAttackDamage(player, tuning)
+          const mult = (isCounter ? 2.2 : 1) * (isInterrupt ? 1.25 : 1)
+          const hitRoll = isCounter
+            ? { amount: Math.round(baseDmg * mult), isCrit: true }
+            : resolvePlayerCrit(player, Math.round(baseDmg * mult), critRandom)
           const damage = applyDamage(player, target, hitRoll.amount)
           if (damage > 0) {
             attack.hitResolved = true
-            gainResource(player, getClassDefinition('barbarian').resource.gainOnBasicHit)
+            gainResource(player, getClassDefinition('barbarian').resource.gainOnBasicHit + (isCounter ? 15 : 0))
+            const poiseDmg = (stage === 3 ? 28 : 14) + (isInterrupt ? 26 : 0) + (isCounter ? 42 : 0)
+            const poiseBroke = applyPoiseDamage(target, poiseDmg)
             emit({
               type: 'attackHit',
               attackerId: player.id,
               targetId: target.id,
               amount: damage,
               comboStage: stage,
-              isHeavy: stage === 3 || hitRoll.isCrit,
+              isHeavy: stage === 3 || hitRoll.isCrit || isCounter,
               isCrit: hitRoll.isCrit,
+              isCounterExecute: isCounter,
+              isInterrupt,
               audioCue: 'attack-hit',
             })
+            if (poiseBroke) {
+              emit({ type: 'poiseBroken', targetId: target.id, audioCue: 'skill-cleave' })
+            }
             if (target.components.health.isDead) {
               const healed = applyLifeOnKill(player)
               if (healed > 0) {

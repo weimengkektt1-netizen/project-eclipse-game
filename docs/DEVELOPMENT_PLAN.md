@@ -387,6 +387,30 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - Live browser verification (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors and 0 failed requests: verified zero-overlap bounding boxes across all Cinema HUD & mobile touch regions, hidden-by-default telemetry, radial cooldown sweeps, ambient streaks, and mid-combat **Sky-Blade Barrage + Eclipse Rune Array + Crackling Lightning VFX**.
 - Physical Android device testing remains unverified.
 
+## Wave 6 — Combat Feel, Guard/Parry/Counter-Execute, Boss Poise & Phase II Tracking Zones, and Roguelike 3-Choice Chamber Blessings — implemented and browser-validated
+
+**Deliverables**
+
+- **Magnetic Melee Attack Lunge (`攻击吸附`) & Dodge Interrupt Priority:** Barbarian basic attacks snap-turn and smoothly close up to `0.85m` into exact reach of the nearest alive enemy within `4.2m` without overshooting (`attackSystem.ts`); Dodge (`Space`) immediately cancels active attack windup/recovery and Guard (`combatSystem.ts`).
+- **Guard, Perfect Parry (`KeyF` / circular `F` medallion with 4 golden cardinal pips), Counter-Execute (`破煞处决`), and Perfect Dodge (`极限闪避`):**
+  - Holding `F` raises Guard (`-70%` damage on blockable attacks; Boss Ground Slam & Phase II tracking eruptions remain unblockable to reward dodging).
+  - Pressing `F` within `0.26s` of impact triggers **Perfect Parry (`完美弹反`)**: `0` damage, `+25` Resource, `+25%` Ultimate Charge, heavy Poise damage (`42%` Boss / `100%` normal enemy), hit-stop, golden shockwave, and opens a `1.25s` **Counter-Execute** window (`反击` badge + pulsing golden medallion). Attacking during the counter window unleashes a `2.2×` guaranteed-crit **Counter-Execute (`破煞处决`)** with Sky-Blade VFX.
+  - Dodging through hostile strikes during i-frames triggers **Perfect Dodge (`极限闪避`)** (`+20` Resource, `+15%` Ultimate Charge).
+- **Enemy/Boss Poise & Stagger (`架势 / 破煞失衡`), Interrupt (`破招`), and Boss Phase II Tracking Eruptions (`血烬追猎`):**
+  - Hostiles accumulate poise (`40` normal, `85` elite, `120` boss); hitting during attack windup triggers **Interrupt (`破招`, `+25%` dmg, `+26` poise)**; breaking poise cancels attacks and staggers targets for `2.4s` (`+45%` vulnerability damage).
+  - Boss enrages at `<= 50%` HP (aligned with the HUD 50% golden notch) and casts telegraphed crimson tracking AoE zones every `3.8s` (`bossSystem.ts`, `projectileSystem.ts`, `createEffectPresentation.ts`).
+  - Added **Golden Boss Poise Bar** and **Dynamic Boss Attack Callout Banner** (`◆ 裂地重劈 · 可按 [F] 完美弹反!` / `◆ 暗蚀震击 · 按 [Space] 闪避!` / `◆ 破煞失衡 · 爆发输出 +45%!` / `◆ 血烬追猎 · 远离红圈阵法!`) to `createDungeonHud.ts`.
+- **Roguelike 3-Choice Chamber Blessings (`秘境赐福 · 3选1`):** Added 9 curated in-run blessings (`src/game/progression/blessings.ts`: `雷霆剑意`, `破煞重击`, `影步凝锋`, `血沸狂潮`, `秘法涌流`, `不朽圣盾`, `弑神之刃`, `迅捷残影`, `黄金圣契`) and an ornate 3-choice card modal (`src/game/ui/blessingOverlay.ts`) with 1 free Reroll and `1`/`2`/`3` hotkeys, triggered automatically on clearing Ashen Court Wave 1 and defeating the Elite Guardian.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **55/55** automated unit tests across all 12 test files (`tests/combatFeelAndBlessings.test.ts` adds 6 new tests verifying Perfect Parry, Guard vs Unblockable, Perfect Dodge, Magnetic Lunge + Counter-Execute + Interrupt + Stagger, Boss Phase II tracking AoE detonation, and 3-choice Blessings stat integration).
+- Live browser verification (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with **0 console/page errors** and **0 failed network requests**:
+  - Verified zero-overlap Cinema HUD at `1280x720` with the new circular `F` Guard/Parry medallion + 4 golden cardinal pips, live Perfect Parry (`完美弹反 · 反击!`) + pulsing `反击` badge, Boss Poise Bar + dynamic attack callouts + `<50%` Enrage badge, and 3-choice Roguelike Blessing Modal (`秘境赐福`, Reroll `1→0`, card selection updating Max HP and `秘境赐福 ×2` buff tag).
+  - Verified `720x450` mobile landscape Boss HUD width (`296×69`) has 0 overlap with top-left stage HUD (`75.6px` gap) and top-right utility medallions (`17.6px` gap).
+- Physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

@@ -26,6 +26,7 @@ type EnemyId = EntityId
 export interface CombatInputFrame {
   attackPressed: boolean
   dodgePressed: boolean
+  guardHeld?: boolean
   flaskPressed?: boolean
   ultimatePressed?: boolean
   skill1Pressed?: boolean
@@ -46,6 +47,7 @@ export class CombatSystem {
   private readonly enemyMovementDirection = { x: 0, z: 0 }
   private activeMeleeAttackerId: EnemyId | null = null
   private hostileDamageMultiplier = 1
+  private thunderEdgeEnabled = false
   private critRandom: () => number = Math.random
   private lightningHitCounter = 0
 
@@ -71,6 +73,10 @@ export class CombatSystem {
 
   setHostileDamageMultiplier(multiplier: number): void {
     this.hostileDamageMultiplier = Math.max(0.5, multiplier)
+  }
+
+  setThunderEdgeEnabled(enabled: boolean): void {
+    this.thunderEdgeEnabled = enabled
   }
 
   update(
@@ -128,6 +134,42 @@ export class CombatSystem {
             })
           }
         }
+        if (this.thunderEdgeEnabled && event.comboStage === 3 && !event.isGemProc) {
+          const hitTarget = state.entities.get(event.targetId)
+          const origin = hitTarget?.components.transform.position ?? player.components.transform.position
+          state.areaEffects.push({
+            id: allocateEffectId(state),
+            ownerId: player.id,
+            kind: 'eclipseNova',
+            x: origin.x,
+            z: origin.z,
+            radius: 3.1,
+            damage: Math.round(30 * player.components.stats.damageMultiplier),
+            slowDuration: 0.6,
+            delayRemaining: 0,
+            totalDelay: 0,
+            resolved: false,
+            visualRemaining: 0.34,
+            totalVisual: 0.34,
+            isGemProc: true,
+          })
+        }
+      } else if (event.type === 'bossTrackingCast') {
+        state.areaEffects.push({
+          id: allocateEffectId(state),
+          ownerId: event.bossId,
+          kind: 'eclipseNova',
+          x: event.x,
+          z: event.z,
+          radius: 2.3,
+          damage: Math.round(20 * this.hostileDamageMultiplier),
+          slowDuration: 0,
+          delayRemaining: 0.95,
+          totalDelay: 0.95,
+          resolved: false,
+          visualRemaining: 0.35,
+          totalVisual: 0.35,
+        })
       } else if (event.type === 'entityDefeated' && event.attackerId === player.id) {
         addUltimateCharge(player, 12)
       }
@@ -147,6 +189,19 @@ export class CombatSystem {
       }
     }
 
+    // Dodge has highest priority: cancels active guard or attack recovery/windup cleanly
+    if (input.dodgePressed && !player.components.health.isDead && player.combat.dodge.cooldownRemaining === 0 && !player.combat.dodge.active) {
+      if (player.combat.basicAttack.phase !== 'ready') {
+        player.combat.basicAttack.phase = 'ready'
+        player.combat.basicAttack.phaseElapsed = 0
+        player.combat.basicAttack.queuedInput = false
+      }
+      if (player.combat.guard) {
+        player.combat.guard.active = false
+        player.combat.guard.parryWindowRemaining = 0
+      }
+    }
+
     if (input.dodgePressed) {
       startDodge(
         player,
@@ -156,6 +211,25 @@ export class CombatSystem {
         input.camera,
         emit,
       )
+    }
+
+    // Update Guard & Perfect Parry state
+    const guard = player.combat.guard
+    if (guard) {
+      guard.parryWindowRemaining = Math.max(0, guard.parryWindowRemaining - delta)
+      guard.counterWindowRemaining = Math.max(0, guard.counterWindowRemaining - delta)
+      const wantsGuard = Boolean(input.guardHeld)
+        && !player.components.health.isDead
+        && !player.combat.dodge.active
+        && player.combat.basicAttack.phase !== 'windup'
+        && player.combat.basicAttack.phase !== 'active'
+      if (wantsGuard && !guard.active) {
+        guard.active = true
+        guard.parryWindowRemaining = 0.26
+      } else if (!wantsGuard) {
+        guard.active = false
+        guard.parryWindowRemaining = 0
+      }
     }
 
     const dodgeStarted = !dodgeWasActive && player.combat.dodge.active

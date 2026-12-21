@@ -5593,4 +5593,344 @@ body {
   .cinema-hero-caption {
     font-size: 9px;
   }
+
+  .dungeon-boss-hud {
+    top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+    width: min(296px, 44vw) !important;
+    padding: 5px 10px 6px !important;
+  }
+
+  .dungeon-boss-heading {
+    font-size: 11px !important;
+  }
+
+  .dungeon-boss-callout,
+  .dungeon-boss-enrage {
+    font-size: 9px !important;
+  }
+}
+
+/* ============================================================================
+   WAVE 6 — GUARD/PARRY PIPS, BOSS POISE BAR & CALLOUT, ROGUELIKE BLESSING MODAL
+   ============================================================================ */
+
+/* Guard / Parry Medallion with 4 Golden Cardinal Pips (Gate of Mists style) */
+.cinema-guard-btn {
+  border-color: rgba(242, 198, 108, 0.78) !important;
+}
+
+.cinema-guard-btn .guard-pip {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff4c2 0%, #f2b84b 70%, #8c5210 100%);
+  box-shadow: 0 0 6px rgba(255, 206, 86, 0.9);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.cinema-guard-btn .pip-n { top: -3px; left: 50%; transform: translateX(-50%); }
+.cinema-guard-btn .pip-s { bottom: -3px; left: 50%; transform: translateX(-50%); }
+.cinema-guard-btn .pip-e { right: -3px; top: 50%; transform: translateY(-50%); }
+.cinema-guard-btn .pip-w { left: -3px; top: 50%; transform: translateY(-50%); }
+
+.cinema-guard-btn[data-active="true"] {
+  border-color: #82dcff !important;
+  box-shadow: 0 0 22px rgba(108, 212, 255, 0.8), inset 0 0 12px rgba(108, 212, 255, 0.35) !important;
+  transform: scale(1.06);
+}
+
+.cinema-guard-btn.is-counter-ready {
+  border-color: #ffe47a !important;
+  box-shadow: 0 0 26px rgba(255, 204, 62, 0.95), inset 0 0 14px rgba(255, 214, 86, 0.45) !important;
+  animation: counter-medallion-pulse 0.55s ease-in-out infinite alternate;
+}
+
+@keyframes counter-medallion-pulse {
+  from { transform: scale(1.03); }
+  to { transform: scale(1.12); }
+}
+
+.cinema-counter-tag {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid #fff0a8;
+  background: linear-gradient(180deg, #e89b1e, #94440c);
+  color: #fff9e6;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(255, 184, 48, 0.85);
+  z-index: 5;
+}
+
+/* Golden Boss Poise Bar & Dynamic Attack Callout */
+.dungeon-boss-poise-track {
+  position: relative;
+  height: 4px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: rgba(14, 12, 16, 0.92);
+  border: 1px solid rgba(246, 204, 112, 0.35);
+  overflow: hidden;
+}
+
+.dungeon-boss-poise-track span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #c9861e, #ffd85c, #fff3b0);
+  box-shadow: 0 0 10px rgba(255, 210, 74, 0.85);
+  transition: transform 110ms linear;
+}
+
+.dungeon-boss-hud[data-staggered="true"] .dungeon-boss-poise-track span {
+  background: linear-gradient(90deg, #ff7c2e, #ffe066, #ffffff);
+  animation: poise-flash 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes poise-flash {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
+
+.dungeon-boss-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 5px;
+  min-height: 16px;
+}
+
+.dungeon-boss-callout {
+  color: #ffe285;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 12px rgba(255, 196, 62, 0.65);
+}
+
+.dungeon-boss-hud[data-staggered="true"] .dungeon-boss-callout {
+  color: #fff2a8;
+}
+
+/* Roguelike 3-Choice Chamber Blessing Modal ("秘境赐福") */
+.blessing-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 42%, rgba(28, 16, 12, 0.72), rgba(5, 6, 10, 0.88));
+  backdrop-filter: blur(7px);
+}
+
+.blessing-overlay[hidden] {
+  display: none !important;
+}
+
+.blessing-panel {
+  width: min(860px, 94vw);
+  max-height: 94vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 20px 24px 18px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(238, 194, 112, 0.68);
+  background: linear-gradient(180deg, rgba(22, 17, 16, 0.96), rgba(10, 11, 16, 0.98));
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.85), 0 0 36px rgba(236, 176, 72, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.blessing-header {
+  text-align: center;
+}
+
+.blessing-kicker {
+  display: inline-block;
+  color: #f0cb82;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  margin-bottom: 4px;
+}
+
+.blessing-header h2 {
+  margin: 0;
+  color: #fff0d0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 14px rgba(255, 194, 82, 0.35);
+}
+
+.blessing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.blessing-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 14px 12px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(196, 174, 134, 0.35);
+  background: linear-gradient(180deg, rgba(28, 25, 34, 0.92), rgba(12, 13, 20, 0.96));
+  color: #f4ead6;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 130ms ease, border-color 150ms ease, box-shadow 160ms ease;
+}
+
+.blessing-card.is-rare {
+  border-color: rgba(112, 184, 255, 0.62);
+  box-shadow: inset 0 0 22px rgba(72, 152, 240, 0.12);
+}
+
+.blessing-card.is-epic {
+  border-color: rgba(196, 128, 255, 0.72);
+  box-shadow: inset 0 0 24px rgba(164, 92, 248, 0.16);
+}
+
+.blessing-card.is-legendary {
+  border-color: rgba(255, 204, 82, 0.88);
+  background: linear-gradient(180deg, rgba(46, 30, 16, 0.95), rgba(16, 12, 12, 0.98));
+  box-shadow: 0 0 22px rgba(255, 184, 52, 0.22), inset 0 0 24px rgba(255, 196, 72, 0.14);
+}
+
+.blessing-card:hover,
+.blessing-card:focus-visible {
+  transform: translateY(-4px);
+  outline: none;
+  border-color: #ffe699;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 24px rgba(255, 206, 92, 0.4);
+}
+
+.blessing-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.blessing-rarity {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #9ed2ff;
+}
+
+.blessing-card.is-epic .blessing-rarity { color: #dfb0ff; }
+.blessing-card.is-legendary .blessing-rarity { color: #ffe07d; background: rgba(255, 196, 62, 0.16); }
+
+.blessing-card-top kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(232, 194, 118, 0.55);
+  background: rgba(10, 12, 18, 0.88);
+  color: #f6dfb0;
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.blessing-name {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  color: #fff4da;
+  letter-spacing: 0.06em;
+}
+
+.blessing-tag {
+  font-size: 11px;
+  color: rgba(232, 204, 152, 0.8);
+}
+
+.blessing-summary {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffe49c;
+  line-height: 1.45;
+}
+
+.blessing-detail {
+  margin: 0;
+  font-size: 11.5px;
+  color: rgba(218, 212, 200, 0.78);
+  line-height: 1.5;
+  flex: 1 1 auto;
+}
+
+.blessing-pick-cta {
+  margin-top: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(242, 198, 112, 0.58);
+  background: linear-gradient(180deg, rgba(132, 82, 28, 0.58), rgba(66, 36, 14, 0.72));
+  color: #fff2d2;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.blessing-footer {
+  display: flex;
+  justify-content: center;
+}
+
+.blessing-reroll-btn {
+  min-width: 210px;
+}
+
+@media (max-width: 780px) {
+  .blessing-panel {
+    padding: 14px 14px 12px;
+    gap: 10px;
+  }
+
+  .blessing-header h2 {
+    font-size: 17px;
+  }
+
+  .blessing-grid {
+    gap: 8px;
+  }
+
+  .blessing-card {
+    padding: 10px 9px;
+    gap: 4px;
+  }
+
+  .blessing-name {
+    font-size: 14px;
+  }
+
+  .blessing-detail {
+    display: none;
+  }
 }

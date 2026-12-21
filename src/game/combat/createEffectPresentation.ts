@@ -115,7 +115,7 @@ export class EffectPresentation {
       seenAreas.add(area.id)
       let visual = this.activeAreas.get(area.id)
       if (!visual) {
-        visual = this.acquireArea(area.kind)
+        visual = this.acquireArea(area.kind, area.ownerId !== 1)
         this.activeAreas.set(area.id, visual)
       }
       visual.root.position.set(area.x, 0.04, area.z)
@@ -195,7 +195,7 @@ export class EffectPresentation {
     return group
   }
 
-  private acquireArea(kind: AreaEffectKind): AreaVisual {
+  private acquireArea(kind: AreaEffectKind, isHostile = false): AreaVisual {
     const visual = this.areaPool.pop() ?? this.createAreaVisual()
     const AREA_COLORS: Readonly<Record<AreaEffectKind, number>> = {
       sunderCleave: 0xf0a65a,
@@ -207,7 +207,7 @@ export class EffectPresentation {
       aetherWard: 0xa68cff,
       caltropSnare: 0xe6844e,
     }
-    const color = AREA_COLORS[kind]
+    const color = isHostile ? 0xff3642 : AREA_COLORS[kind]
     visual.ringMaterial.color.setHex(color)
     visual.fillMaterial.color.setHex(color)
     visual.pillarMaterial.color.setHex(color)

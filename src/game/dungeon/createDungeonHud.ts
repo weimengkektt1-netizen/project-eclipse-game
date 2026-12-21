@@ -26,7 +26,11 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
         <strong data-boss-health>520 / 520</strong>
       </div>
       <div class="dungeon-boss-track"><span data-boss-health-fill></span><i class="boss-enrage-notch" aria-hidden="true"></i></div>
-      <span class="dungeon-boss-enrage" data-boss-enrage hidden>狂暴阶段 · 伤害飙升</span>
+      <div class="dungeon-boss-poise-track" title="首领架势条 · 蓄满即触发破煞失衡"><span data-boss-poise-fill></span></div>
+      <div class="dungeon-boss-footer">
+        <span class="dungeon-boss-callout" data-boss-callout hidden>◆ 裂地重劈 · 可按 [F] 弹反</span>
+        <span class="dungeon-boss-enrage" data-boss-enrage hidden>狂暴阶段 · 伤害飙升</span>
+      </div>
     </div>
   `
   container.append(element)
@@ -40,6 +44,8 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   const bossName = requireElement<HTMLElement>(element, '[data-boss-name]')
   const bossHealth = requireElement<HTMLElement>(element, '[data-boss-health]')
   const bossHealthFill = requireElement<HTMLElement>(element, '[data-boss-health-fill]')
+  const bossPoiseFill = requireElement<HTMLElement>(element, '[data-boss-poise-fill]')
+  const bossCallout = requireElement<HTMLElement>(element, '[data-boss-callout]')
   const bossEnrage = requireElement<HTMLElement>(element, '[data-boss-enrage]')
 
   return {
@@ -61,6 +67,23 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
         bossHealth.textContent = `${boss.components.health.current} / ${boss.components.health.maximum}`
         bossHealthFill.style.transform =
           `scaleX(${boss.components.health.current / boss.components.health.maximum})`
+        const poise = boss.combat.poise
+        const poiseFrac = poise
+          ? (poise.staggeredRemaining > 0 ? 1 : Math.min(1, poise.current / Math.max(1, poise.maximum)))
+          : 0
+        bossPoiseFill.style.transform = `scaleX(${poiseFrac})`
+        bossHud.dataset.staggered = String(Boolean(poise && poise.staggeredRemaining > 0))
+        const calloutText = poise && poise.staggeredRemaining > 0
+          ? '◆ 破煞失衡 · 爆发输出 +45%!'
+          : boss.combat.attackPhase === 'windup' && boss.combat.attackType === 'groundSlam'
+            ? '◆ 暗蚀震击 · 按 [Space] 闪避!'
+            : boss.combat.attackPhase === 'windup' && boss.combat.attackType === 'heavyStrike'
+              ? '◆ 裂地重劈 · 可按 [F] 完美弹反!'
+              : boss.combat.enraged
+                ? '◆ 血烬追猎 · 远离红圈阵法!'
+                : ''
+        bossCallout.textContent = calloutText
+        bossCallout.hidden = calloutText.length === 0
         bossEnrage.hidden = !boss.combat.enraged
         bossHud.dataset.enraged = String(boss.combat.enraged)
       }

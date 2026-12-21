@@ -7,7 +7,7 @@ export const ASHEN_WARDEN_DEFINITION = {
   enragedMovementSpeed: 1.18,
   detectionRange: 9.5,
   leashRadius: 15,
-  enrageHealthFraction: 0.4,
+  enrageHealthFraction: 0.5,
   heavyStrike: {
     range: 2.45,
     damage: 30,
@@ -63,6 +63,12 @@ export function createAshenWardenEntity(
       hitFlashRemaining: 0,
       slowRemaining: 0,
       deathElapsed: 0,
+      poise: {
+        current: 0,
+        maximum: 120,
+        staggeredRemaining: 0,
+      },
+      trackingCooldownRemaining: 2.2,
     },
   }
 }
