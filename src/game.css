@@ -154,7 +154,7 @@ body {
   z-index: 2;
   top: calc(clamp(68px, 9.5vh, 92px) + env(safe-area-inset-top, 0px));
   left: calc(clamp(20px, 3vw, 42px) + env(safe-area-inset-left, 0px));
-  width: min(190px, calc(50vw - 28px));
+  width: min(214px, calc(50vw - 28px));
   padding: 8px 10px 9px;
   border: 1px solid rgba(191, 176, 154, 0.18);
   background: rgba(11, 15, 21, 0.78);
@@ -878,6 +878,7 @@ kbd {
 .hud-bag-button strong {
   color: #e5be84;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .hud-notifications {
@@ -1527,5 +1528,339 @@ kbd {
 
   .hud-notifications {
     width: min(240px, calc(100vw - 32px));
+  }
+}
+
+
+/* Stage 7: Class resource colors, Skill 1 HUD, Hero button, Class Select modal */
+
+.class-select-overlay[hidden] {
+  display: none;
+}
+
+.combat-hud[data-resource-kind="rage"] .combat-resource-track span {
+  background: linear-gradient(90deg, #8b3324, #df7842);
+}
+
+.combat-hud[data-resource-kind="mana"] .combat-resource-track span {
+  background: linear-gradient(90deg, #325496, #7cb4fb);
+}
+
+.combat-hud[data-resource-kind="focus"] .combat-resource-track span {
+  background: linear-gradient(90deg, #8b6a24, #ecc563);
+}
+
+.hud-skill-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 5px 8px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 184, 138, 0.36);
+  background: rgba(20, 26, 36, 0.92);
+  color: #efe3cf;
+  font-family: Consolas, monospace;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 110ms ease, opacity 110ms ease;
+}
+
+.hud-skill-button[data-ready="true"] {
+  border-color: rgba(232, 192, 120, 0.68);
+}
+
+.hud-skill-button[data-ready="false"] {
+  opacity: 0.65;
+}
+
+.hud-skill-button > span:not(.hud-skill-cooldown),
+.hud-skill-button > strong,
+.hud-skill-button > kbd {
+  position: relative;
+  z-index: 2;
+}
+
+.hud-skill-button strong {
+  color: #e5be84;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.hud-skill-cooldown {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: rgba(6, 9, 14, 0.65);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+.hud-action-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.hud-action-row .hud-bag-button {
+  flex: 1 1 auto;
+  margin-top: 0;
+}
+
+.hud-class-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid rgba(204, 184, 152, 0.34);
+  background: rgba(20, 25, 34, 0.9);
+  color: #e6dccb;
+  font-family: Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 110ms ease, background 110ms ease;
+}
+
+.hud-class-button:hover,
+.hud-class-button:focus-visible,
+.hud-skill-button:hover,
+.hud-skill-button:focus-visible {
+  border-color: #e5be84;
+  background: rgba(44, 38, 33, 0.94);
+  outline: none;
+}
+
+.touch-skill-1 {
+  border-color: rgba(232, 192, 120, 0.72);
+}
+
+.touch-skill-1 .touch-action-label {
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+.touch-skill-1[data-available="false"] {
+  opacity: 0.56;
+}
+
+.run-result-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.run-result-actions .run-result-button {
+  flex: 1.5 1 auto;
+}
+
+.run-result-actions .run-result-class {
+  flex: 1 1 auto;
+  padding: 11px 10px;
+}
+
+.class-select-overlay {
+  position: absolute;
+  z-index: 24;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding:
+    calc(14px + env(safe-area-inset-top, 0px))
+    calc(14px + env(safe-area-inset-right, 0px))
+    calc(14px + env(safe-area-inset-bottom, 0px))
+    calc(14px + env(safe-area-inset-left, 0px));
+  background: rgba(6, 9, 14, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.class-select-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(860px, 100%);
+  max-height: min(540px, 100%);
+  overflow: hidden;
+  border: 1px solid rgba(206, 186, 156, 0.3);
+  background: linear-gradient(180deg, rgba(16, 21, 30, 0.98), rgba(10, 14, 21, 0.98));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.class-select-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(206, 186, 156, 0.16);
+}
+
+.class-select-header h2 {
+  margin: 0;
+  color: #f0d7b5;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+.class-select-subtitle {
+  display: block;
+  margin-top: 3px;
+  color: rgba(214, 206, 192, 0.58);
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+
+.class-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px;
+  overflow: auto;
+}
+
+.class-card {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border: 1px solid rgba(196, 180, 156, 0.22);
+  background: rgba(8, 12, 18, 0.84);
+}
+
+.class-card[data-class-id="barbarian"] {
+  border-top: 3px solid #74d9ce;
+}
+
+.class-card[data-class-id="wizard"] {
+  border-top: 3px solid #7cb4fb;
+}
+
+.class-card[data-class-id="demonHunter"] {
+  border-top: 3px solid #e89c54;
+}
+
+.class-card.is-selected {
+  box-shadow: inset 0 0 0 1px rgba(242, 208, 142, 0.62);
+  background: rgba(20, 24, 34, 0.92);
+}
+
+.class-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+
+.class-card-role {
+  color: rgba(210, 202, 188, 0.6);
+}
+
+.class-card-level {
+  color: #f0c982;
+  font-weight: 600;
+}
+
+.class-card h3 {
+  margin: 7px 0 10px;
+  color: #efe3cf;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.class-card-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.class-card-metrics > div {
+  padding: 5px 7px;
+  border: 1px solid rgba(196, 180, 156, 0.14);
+  background: rgba(12, 16, 24, 0.72);
+}
+
+.class-card-metrics dt {
+  color: rgba(198, 192, 182, 0.54);
+  font: 7px Consolas, monospace;
+  letter-spacing: 0.1em;
+}
+
+.class-card-metrics dd {
+  margin: 2px 0 0;
+  color: #e8dfd2;
+  font: 10px Consolas, monospace;
+  font-weight: 600;
+}
+
+.class-card-kit {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(196, 180, 156, 0.14);
+}
+
+.class-card-kit strong {
+  display: block;
+  color: #e8cfa4;
+  font: 9px Consolas, monospace;
+  letter-spacing: 0.06em;
+}
+
+.class-card-kit span {
+  display: block;
+  margin-top: 2px;
+  color: rgba(210, 204, 194, 0.72);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.class-select-cta {
+  margin-top: auto;
+}
+
+@media (max-width: 760px) {
+  .hud-skill-button {
+    display: none;
+  }
+
+  .hud-class-button kbd {
+    display: none;
+  }
+
+  .class-cards {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .class-card {
+    padding: 9px;
+  }
+
+  .class-card h3 {
+    font-size: 13px;
+    margin: 5px 0 7px;
+  }
+
+  .class-card-kit span {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 580px) {
+  .class-cards {
+    grid-template-columns: 1fr;
   }
 }

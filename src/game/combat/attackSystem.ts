@@ -1,9 +1,14 @@
+import { getClassDefinition } from '../simulation/classes'
+import { allocateEffectId } from '../simulation/gameState'
 import { applyDamage } from './damageSystem'
+import { gainResource } from './resourceSystem'
+import { findRangedAim } from './targeting'
 import type { CombatEvent } from './types'
 import type {
   BasicAttackState,
   GameState,
   HostileEntityState,
+  PlayerClassId,
   PlayerEntityState,
 } from '../simulation/types'
 
@@ -22,6 +27,31 @@ const ATTACK_TUNING: Record<1 | 2 | 3, AttackTuning> = {
   1: { windup: 0.1, active: 0.12, recovery: 0.24, damage: 18, range: 2.45, facingDot: 0.35 },
   2: { windup: 0.12, active: 0.13, recovery: 0.27, damage: 22, range: 2.45, facingDot: 0.35 },
   3: { windup: 0.23, active: 0.17, recovery: 0.4, damage: 34, range: 2.65, facingDot: 0.15 },
+}
+
+interface RangedAttackSpec {
+  kind: 'emberBolt' | 'duskBolt'
+  tuning: AttackTuning
+  aimRange: number
+  projectileSpeed: number
+  projectileRadius: number
+}
+
+const RANGED_BASIC_ATTACK: Readonly<Record<'wizard' | 'demonHunter', RangedAttackSpec>> = {
+  wizard: {
+    kind: 'emberBolt',
+    tuning: { windup: 0.14, active: 0.06, recovery: 0.26, damage: 19, range: 10.5, facingDot: -1 },
+    aimRange: 9.5,
+    projectileSpeed: 13.5,
+    projectileRadius: 0.28,
+  },
+  demonHunter: {
+    kind: 'duskBolt',
+    tuning: { windup: 0.09, active: 0.05, recovery: 0.18, damage: 15, range: 11.5, facingDot: -1 },
+    aimRange: 10.5,
+    projectileSpeed: 17.5,
+    projectileRadius: 0.24,
+  },
 }
 
 export function updateBasicAttack(
@@ -61,8 +91,9 @@ export function updateBasicAttack(
   advanceAttack(state, player, delta, emit)
 }
 
-export function getAttackTuning(stage: 1 | 2 | 3): Readonly<AttackTuning> {
-  return ATTACK_TUNING[stage]
+export function getAttackTuning(stage: 1 | 2 | 3, classId: PlayerClassId = 'barbarian'): Readonly<AttackTuning> {
+  if (classId === 'barbarian') return ATTACK_TUNING[stage]
+  return RANGED_BASIC_ATTACK[classId].tuning
 }
 
 /** Base combo damage plus level/equipment stats. With no bonuses this equals the Stage 4 values. */
@@ -80,11 +111,11 @@ function startAttack(
 ): void {
   const attack = player.combat.basicAttack
   let stage: 1 | 2 | 3 = 1
-  if (attack.comboWindowRemaining > 0) {
+  if (player.classId === 'barbarian' && attack.comboWindowRemaining > 0) {
     if (attack.comboStage === 1) stage = 2
     else if (attack.comboStage === 2) stage = 3
   }
-  const tuning = ATTACK_TUNING[stage]
+  const tuning = getAttackTuning(stage, player.classId)
 
   attack.phase = 'windup'
   attack.phaseElapsed = 0
@@ -97,7 +128,9 @@ function startAttack(
     type: 'attackStarted',
     attackerId: player.id,
     comboStage: stage,
-    audioCue: stage === 3 ? 'attack-swing-heavy' : 'attack-swing-light',
+    audioCue: player.classId === 'barbarian'
+      ? (stage === 3 ? 'attack-swing-heavy' : 'attack-swing-light')
+      : 'bolt-cast',
   })
 }
 
@@ -112,32 +145,57 @@ function advanceAttack(
 
   while (attack.phase !== 'ready') {
     const stage = attack.comboStage as 1 | 2 | 3
-    const tuning = ATTACK_TUNING[stage]
+    const tuning = getAttackTuning(stage, player.classId)
 
     if (attack.phase === 'active' && !attack.hitResolved) {
-      const target = findMeleeTarget(state, player, tuning)
-      if (target) {
-        const damage = applyDamage(player, target, getScaledAttackDamage(player, tuning))
-        if (damage > 0) {
-          attack.hitResolved = true
-          emit({
-            type: 'attackHit',
-            attackerId: player.id,
-            targetId: target.id,
-            amount: damage,
-            comboStage: stage,
-            isHeavy: stage === 3,
-            audioCue: 'attack-hit',
-          })
-          if (target.components.health.isDead) {
+      if (player.classId === 'barbarian') {
+        const target = findMeleeTarget(state, player, tuning)
+        if (target) {
+          const damage = applyDamage(player, target, getScaledAttackDamage(player, tuning))
+          if (damage > 0) {
+            attack.hitResolved = true
+            gainResource(player, getClassDefinition('barbarian').resource.gainOnBasicHit)
             emit({
-              type: 'entityDefeated',
+              type: 'attackHit',
               attackerId: player.id,
               targetId: target.id,
-              audioCue: target.kind === 'boss' ? 'boss-death' : 'enemy-death',
+              amount: damage,
+              comboStage: stage,
+              isHeavy: stage === 3,
+              audioCue: 'attack-hit',
             })
+            if (target.components.health.isDead) {
+              emit({
+                type: 'entityDefeated',
+                attackerId: player.id,
+                targetId: target.id,
+                audioCue: target.kind === 'boss' ? 'boss-death' : 'enemy-death',
+              })
+            }
           }
         }
+      } else {
+        attack.hitResolved = true
+        const ranged = RANGED_BASIC_ATTACK[player.classId]
+        const aim = findRangedAim(state, player, ranged.aimRange)
+        player.components.transform.rotationY = Math.atan2(aim.direction.x, aim.direction.z)
+        const pos = player.components.transform.position
+        state.projectiles.push({
+          id: allocateEffectId(state),
+          ownerId: player.id,
+          kind: ranged.kind,
+          x: pos.x + aim.direction.x * 0.55,
+          y: 1.08,
+          z: pos.z + aim.direction.z * 0.55,
+          vx: aim.direction.x * ranged.projectileSpeed,
+          vz: aim.direction.z * ranged.projectileSpeed,
+          radius: ranged.projectileRadius,
+          damage: getScaledAttackDamage(player, tuning),
+          distanceRemaining: tuning.range,
+          pierce: false,
+          hitEntityIds: new Set(),
+          resourceGainOnHit: getClassDefinition(player.classId).resource.gainOnBasicHit,
+        })
       }
     }
 

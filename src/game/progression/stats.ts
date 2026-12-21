@@ -1,5 +1,5 @@
-import { BARBARIAN_CLASS_DATA } from '../simulation/barbarian'
-import type { PlayerEntityState } from '../simulation/types'
+import { getClassDefinition } from '../simulation/classes'
+import type { PlayerClassId, PlayerEntityState } from '../simulation/types'
 import { LEVEL_BONUSES } from './progression'
 import { EQUIPMENT_SLOTS, STAT_KEYS, getItemStatTotals } from '../loot/items'
 import type { EquipmentSlot, ItemInstance, StatKey } from '../loot/items'
@@ -15,6 +15,7 @@ export interface DerivedStats {
 export function computeDerivedStats(
   level: number,
   equipment: Readonly<Record<EquipmentSlot, ItemInstance | null>>,
+  classId: PlayerClassId = 'barbarian',
 ): DerivedStats {
   const levelsAboveOne = Math.max(0, level - 1)
   const totals: Record<StatKey, number> = { attackPower: 0, maxHealth: 0, damagePercent: 0 }
@@ -27,7 +28,7 @@ export function computeDerivedStats(
 
   const damagePercent = levelsAboveOne * LEVEL_BONUSES.damagePercentPerLevel + totals.damagePercent
   return {
-    maxHealth: BARBARIAN_CLASS_DATA.health.maximum
+    maxHealth: getClassDefinition(classId).health.maximum
       + levelsAboveOne * LEVEL_BONUSES.maxHealthPerLevel
       + totals.maxHealth,
     attackPower: totals.attackPower,

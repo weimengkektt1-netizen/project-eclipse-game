@@ -34,6 +34,45 @@ export function movePlayerWithinArena(
   }
 }
 
+/** Checks whether a planar circle (e.g. a projectile) hits arena bounds or any blocking obstacle. */
+export function isPointBlockedByArena(
+  x: number,
+  z: number,
+  radius: number,
+  world: ArenaWorld,
+): boolean {
+  const { bounds } = world
+  if (
+    x - radius < bounds.minX
+    || x + radius > bounds.maxX
+    || z - radius < bounds.minZ
+    || z + radius > bounds.maxZ
+  ) {
+    return true
+  }
+
+  for (const obstacle of world.obstacles) {
+    if (obstacle.kind === 'wall' || obstacle.kind === 'shrine') {
+      const cosine = Math.cos(obstacle.rotation)
+      const sine = Math.sin(obstacle.rotation)
+      const localX = (x - obstacle.x) * cosine - (z - obstacle.z) * sine
+      const localZ = (x - obstacle.x) * sine + (z - obstacle.z) * cosine
+      const closestX = clamp(localX, -obstacle.width / 2, obstacle.width / 2)
+      const closestZ = clamp(localZ, -obstacle.depth / 2, obstacle.depth / 2)
+      const dx = localX - closestX
+      const dz = localZ - closestZ
+      if (dx * dx + dz * dz < radius * radius) return true
+    } else {
+      const dx = x - obstacle.x
+      const dz = z - obstacle.z
+      const limit = radius + obstacle.radius
+      if (dx * dx + dz * dz < limit * limit) return true
+    }
+  }
+
+  return false
+}
+
 function resolvePosition(x: number, z: number, world: ArenaWorld): { x: number; z: number } {
   let resolvedX = x
   let resolvedZ = z

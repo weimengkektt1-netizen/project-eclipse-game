@@ -8,6 +8,10 @@ const CONTROL_CODES = new Set([
   'ShiftLeft',
   'ShiftRight',
   'Space',
+  'Digit1',
+  'Digit2',
+  'Digit3',
+  'Digit4',
   'Escape',
 ])
 
@@ -60,6 +64,10 @@ export class KeyboardInput {
 
   getActionInput(): Readonly<GameActionInput> {
     this.actionInput.dodge = this.held.has('Space')
+    this.actionInput.skill1 = this.held.has('Digit1')
+    this.actionInput.skill2 = this.held.has('Digit2')
+    this.actionInput.skill3 = this.held.has('Digit3')
+    this.actionInput.skill4 = this.held.has('Digit4')
     return this.actionInput
   }
 
@@ -70,6 +78,10 @@ export class KeyboardInput {
   clearPendingActionPresses(): void {
     this.pendingActionPresses.attack = false
     this.pendingActionPresses.dodge = false
+    this.pendingActionPresses.skill1 = false
+    this.pendingActionPresses.skill2 = false
+    this.pendingActionPresses.skill3 = false
+    this.pendingActionPresses.skill4 = false
   }
 
   getHeldCodes(): string[] {
@@ -141,8 +153,12 @@ export class KeyboardInput {
 
   private setKey(code: string, isDown: boolean): void {
     if (isDown) {
-      if (!this.held.has(code) && code === 'Space') {
-        this.pendingActionPresses.dodge = true
+      if (!this.held.has(code)) {
+        if (code === 'Space') this.pendingActionPresses.dodge = true
+        else if (code === 'Digit1') this.pendingActionPresses.skill1 = true
+        else if (code === 'Digit2') this.pendingActionPresses.skill2 = true
+        else if (code === 'Digit3') this.pendingActionPresses.skill3 = true
+        else if (code === 'Digit4') this.pendingActionPresses.skill4 = true
       }
       const opposite = OPPOSITES[code]
       if (opposite) this.held.delete(opposite)

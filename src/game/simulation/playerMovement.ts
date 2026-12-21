@@ -1,6 +1,6 @@
 import { movePlayerWithinArena } from '../collision'
 import type { ArenaWorld } from '../world'
-import { BARBARIAN_CLASS_DATA } from './barbarian'
+import { getClassDefinition } from './classes'
 import type {
   CameraMovementBasis,
   GameMode,
@@ -37,9 +37,9 @@ export function updatePlayerMovement(
     direction.z *= inverseLength
   }
 
+  const classDef = getClassDefinition(player.classId)
   const speed = isMoving
-    ? BARBARIAN_CLASS_DATA.movementSpeed
-      * (keyboard.sprint ? BARBARIAN_CLASS_DATA.sprintMultiplier : 1)
+    ? classDef.movementSpeed * (keyboard.sprint ? classDef.sprintMultiplier : 1)
     : 0
   const delta = clamp(deltaSeconds, 0, MAX_DELTA_SECONDS)
   const transform = player.components.transform

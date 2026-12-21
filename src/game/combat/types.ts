@@ -3,7 +3,11 @@ import type { EntityId, PlanarDirection } from '../simulation/types'
 export type CombatAudioCue =
   | 'attack-swing-light'
   | 'attack-swing-heavy'
+  | 'bolt-cast'
   | 'attack-hit'
+  | 'skill-cleave'
+  | 'skill-nova'
+  | 'skill-volley'
   | 'enemy-telegraph'
   | 'boss-telegraph'
   | 'enemy-hit'
@@ -22,7 +26,13 @@ export type CombatEvent =
     type: 'attackStarted'
     attackerId: EntityId
     comboStage: number
-    audioCue: 'attack-swing-light' | 'attack-swing-heavy'
+    audioCue: 'attack-swing-light' | 'attack-swing-heavy' | 'bolt-cast'
+  }
+  | {
+    type: 'skillUsed'
+    casterId: EntityId
+    skillId: 'sunderCleave' | 'eclipseNova' | 'piercingVolley'
+    audioCue: 'skill-cleave' | 'skill-nova' | 'skill-volley'
   }
   | {
     type: 'attackHit'

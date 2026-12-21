@@ -1,0 +1,152 @@
+import { isPointBlockedByArena } from '../collision'
+import { getPlayerEntity } from '../simulation/gameState'
+import type { ArenaWorld } from '../world'
+import type { GameState, HostileEntityState, ProjectileState } from '../simulation/types'
+import { applyDamage } from './damageSystem'
+import { gainResource } from './resourceSystem'
+import type { CombatEvent } from './types'
+
+const MAX_PROJECTILE_SUBSTEP_DISTANCE = 0.25
+
+export function updateProjectiles(
+  state: GameState,
+  world: ArenaWorld,
+  deltaSeconds: number,
+  emit: (event: CombatEvent) => void,
+): void {
+  const delta = Math.max(0, deltaSeconds)
+  if (delta === 0 || state.projectiles.length === 0) return
+  const player = getPlayerEntity(state)
+
+  for (let index = state.projectiles.length - 1; index >= 0; index -= 1) {
+    const projectile = state.projectiles[index]
+    const speed = Math.hypot(projectile.vx, projectile.vz)
+    const travel = Math.min(projectile.distanceRemaining, speed * delta)
+    const steps = Math.max(1, Math.ceil(travel / MAX_PROJECTILE_SUBSTEP_DISTANCE))
+    const stepDistance = travel / steps
+    const dirX = speed > 1e-6 ? projectile.vx / speed : 0
+    const dirZ = speed > 1e-6 ? projectile.vz / speed : 0
+
+    let expired = false
+    for (let step = 0; step < steps; step += 1) {
+      projectile.x += dirX * stepDistance
+      projectile.z += dirZ * stepDistance
+      projectile.distanceRemaining -= stepDistance
+
+      if (isPointBlockedByArena(projectile.x, projectile.z, projectile.radius, world)) {
+        expired = true
+        break
+      }
+
+      const hit = findProjectileTarget(state, projectile)
+      if (hit) {
+        projectile.hitEntityIds.add(hit.id)
+        const damage = applyDamage(player, hit, projectile.damage)
+        if (damage > 0) {
+          if (projectile.resourceGainOnHit > 0) {
+            gainResource(player, projectile.resourceGainOnHit)
+          }
+          emit({
+            type: 'attackHit',
+            attackerId: projectile.ownerId,
+            targetId: hit.id,
+            amount: damage,
+            comboStage: 1,
+            isHeavy: projectile.kind === 'piercingBolt',
+            audioCue: 'attack-hit',
+          })
+          if (hit.components.health.isDead) {
+            emit({
+              type: 'entityDefeated',
+              attackerId: projectile.ownerId,
+              targetId: hit.id,
+              audioCue: hit.kind === 'boss' ? 'boss-death' : 'enemy-death',
+            })
+          }
+        }
+        if (!projectile.pierce) {
+          expired = true
+          break
+        }
+      }
+    }
+
+    if (expired || projectile.distanceRemaining <= 1e-4) {
+      state.projectiles.splice(index, 1)
+    }
+  }
+}
+
+export function updateAreaEffects(
+  state: GameState,
+  deltaSeconds: number,
+  emit: (event: CombatEvent) => void,
+): void {
+  const delta = Math.max(0, deltaSeconds)
+  if (state.areaEffects.length === 0) return
+  const player = getPlayerEntity(state)
+
+  for (let index = state.areaEffects.length - 1; index >= 0; index -= 1) {
+    const effect = state.areaEffects[index]
+    if (!effect.resolved) {
+      effect.delayRemaining = Math.max(0, effect.delayRemaining - delta)
+      if (effect.delayRemaining === 0) {
+        effect.resolved = true
+        for (const entity of state.entities.values()) {
+          if (
+            (entity.kind !== 'enemy' && entity.kind !== 'boss')
+            || entity.components.health.isDead
+          ) continue
+          const dx = entity.components.transform.position.x - effect.x
+          const dz = entity.components.transform.position.z - effect.z
+          const reach = effect.radius + entity.components.collider.radius
+          if (dx * dx + dz * dz > reach * reach) continue
+
+          const damage = applyDamage(player, entity, effect.damage)
+          if (damage > 0) {
+            emit({
+              type: 'attackHit',
+              attackerId: effect.ownerId,
+              targetId: entity.id,
+              amount: damage,
+              comboStage: 3,
+              isHeavy: true,
+              audioCue: 'attack-hit',
+            })
+            if (entity.components.health.isDead) {
+              emit({
+                type: 'entityDefeated',
+                attackerId: effect.ownerId,
+                targetId: entity.id,
+                audioCue: entity.kind === 'boss' ? 'boss-death' : 'enemy-death',
+              })
+            }
+          }
+        }
+      }
+    } else {
+      effect.visualRemaining = Math.max(0, effect.visualRemaining - delta)
+      if (effect.visualRemaining === 0) {
+        state.areaEffects.splice(index, 1)
+      }
+    }
+  }
+}
+
+function findProjectileTarget(
+  state: Readonly<GameState>,
+  projectile: Readonly<ProjectileState>,
+): HostileEntityState | null {
+  for (const entity of state.entities.values()) {
+    if (
+      (entity.kind !== 'enemy' && entity.kind !== 'boss')
+      || entity.components.health.isDead
+      || projectile.hitEntityIds.has(entity.id)
+    ) continue
+    const dx = entity.components.transform.position.x - projectile.x
+    const dz = entity.components.transform.position.z - projectile.z
+    const reach = projectile.radius + entity.components.collider.radius
+    if (dx * dx + dz * dz <= reach * reach) return entity
+  }
+  return null
+}

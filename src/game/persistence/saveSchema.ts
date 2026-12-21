@@ -2,38 +2,44 @@ import { EQUIPMENT_SLOTS, ITEM_RARITIES, RARITY_AFFIX_COUNT, getAffix, getItemBa
 import type { EquipmentSlot, ItemInstance, ItemRarity, ItemStatRoll, StatKey } from '../loot/items'
 import { INVENTORY_CAPACITY } from '../loot/inventory'
 import { MAX_LEVEL, getMaxXp, levelForXp } from '../progression/progression'
-import { DUNGEON_CHECKPOINT_ORDER, createCharacterProfile } from '../profile/profile'
-import type { CharacterProfile, DungeonCheckpoint } from '../profile/profile'
+import {
+  DUNGEON_CHECKPOINT_ORDER,
+  createCharacterProfile,
+  getActiveCharacter,
+} from '../profile/profile'
+import type { CharacterProfile, DungeonCheckpoint, RosterState } from '../profile/profile'
+import { PLAYER_CLASS_IDS } from '../simulation/classes'
+import type { PlayerClassId } from '../simulation/types'
 
 /**
  * Save schema history
- * - v1: development layout (flat `character`, `inventory`, `nextItemSeq`, `dungeonClears`).
- *       Kept so the migration path is exercised and tested before any public release.
- * - v2: current. `{ schemaVersion, savedAt, profile: CharacterProfile }`.
+ * - v1: flat Barbarian layout (`character`, `inventory`, `nextItemSeq`, `dungeonClears`).
+ * - v2: single Barbarian profile `{ schemaVersion: 2, savedAt, profile }`.
+ * - v3: current multi-class roster `{ schemaVersion: 3, savedAt, roster: RosterState }`.
  */
-export const SAVE_SCHEMA_VERSION = 2
+export const SAVE_SCHEMA_VERSION = 3
 
 export interface SaveEnvelope {
   schemaVersion: typeof SAVE_SCHEMA_VERSION
   savedAt: string
-  profile: CharacterProfile
+  roster: RosterState
 }
 
 export type ParseResult =
-  | { ok: true; profile: CharacterProfile; migratedFrom: number | null }
+  | { ok: true; roster: RosterState; profile: CharacterProfile; migratedFrom: number | null }
   | { ok: false; reason: string }
 
-export function createSaveEnvelope(profile: CharacterProfile, now = new Date()): SaveEnvelope {
-  // JSON round-trip guarantees a plain, structured-clone-safe snapshot detached from live state.
+export function createSaveEnvelope(roster: RosterState, now = new Date()): SaveEnvelope {
   return JSON.parse(JSON.stringify({
     schemaVersion: SAVE_SCHEMA_VERSION,
     savedAt: now.toISOString(),
-    profile,
+    roster,
   })) as SaveEnvelope
 }
 
 const MIGRATIONS: Readonly<Record<number, (data: Record<string, unknown>) => Record<string, unknown>>> = {
   1: migrateV1ToV2,
+  2: migrateV2ToV3,
 }
 
 export function parseSave(raw: unknown): ParseResult {
@@ -61,9 +67,14 @@ export function parseSave(raw: unknown): ParseResult {
     return fail(`migration from v${originalVersion} failed: ${(error as Error).message}`)
   }
 
-  const profile = validateProfile(data.profile)
-  if (typeof profile === 'string') return fail(profile)
-  return { ok: true, profile, migratedFrom: originalVersion === SAVE_SCHEMA_VERSION ? null : originalVersion }
+  const roster = validateRoster(data.roster)
+  if (typeof roster === 'string') return fail(roster)
+  return {
+    ok: true,
+    roster,
+    profile: getActiveCharacter(roster),
+    migratedFrom: originalVersion === SAVE_SCHEMA_VERSION ? null : originalVersion,
+  }
 }
 
 function migrateV1ToV2(data: Record<string, unknown>): Record<string, unknown> {
@@ -87,15 +98,64 @@ function migrateV1ToV2(data: Record<string, unknown>): Record<string, unknown> {
   }
 }
 
-export function validateProfile(raw: unknown): CharacterProfile | string {
+function migrateV2ToV3(data: Record<string, unknown>): Record<string, unknown> {
+  const profile = isRecord(data.profile) ? data.profile : {}
+  const settings = isRecord(profile.settings) ? profile.settings : { showTelemetry: true }
+  return {
+    schemaVersion: 3,
+    savedAt: typeof data.savedAt === 'string' ? data.savedAt : new Date(0).toISOString(),
+    roster: {
+      selectedClass: 'barbarian',
+      characters: {
+        barbarian: profile,
+        wizard: createCharacterProfile('wizard'),
+        demonHunter: createCharacterProfile('demonHunter'),
+      },
+      settings,
+    },
+  }
+}
+
+export function validateRoster(raw: unknown): RosterState | string {
+  if (!isRecord(raw)) return 'roster is not an object'
+  if (!isPlayerClassId(raw.selectedClass)) return 'unsupported selectedClass'
+  if (!isRecord(raw.characters)) return 'characters missing'
+
+  const settingsRaw = isRecord(raw.settings) ? raw.settings : {}
+  const showTelemetry = typeof settingsRaw.showTelemetry === 'boolean'
+    ? settingsRaw.showTelemetry
+    : true
+
+  const characters = {} as Record<PlayerClassId, CharacterProfile>
+  for (const classId of PLAYER_CLASS_IDS) {
+    const entry = raw.characters[classId]
+    if (entry === undefined) {
+      characters[classId] = createCharacterProfile(classId)
+      characters[classId].settings.showTelemetry = showTelemetry
+      continue
+    }
+    const validated = validateProfile(entry, classId)
+    if (typeof validated === 'string') return `${classId}: ${validated}`
+    validated.settings.showTelemetry = showTelemetry
+    characters[classId] = validated
+  }
+
+  return {
+    selectedClass: raw.selectedClass,
+    characters,
+    settings: { showTelemetry },
+  }
+}
+
+export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): CharacterProfile | string {
   if (!isRecord(raw)) return 'profile is not an object'
-  if (raw.classId !== 'barbarian') return 'unsupported classId'
+  if (!isPlayerClassId(raw.classId)) return 'unsupported classId'
+  if (expectedClassId && raw.classId !== expectedClassId) return 'classId does not match slot'
 
   const progression = raw.progression
   if (!isRecord(progression)) return 'progression missing'
   const xp = progression.xp
   if (!isNonNegativeInteger(xp) || xp > getMaxXp()) return 'xp out of range'
-  // Level is always derived from XP so a tampered or stale level cannot desync.
   const level = levelForXp(xp)
 
   const inventoryRaw = raw.inventory
@@ -132,18 +192,17 @@ export function validateProfile(raw: unknown): CharacterProfile | string {
     if (match) maxSeq = Math.max(maxSeq, Number(match[1]))
   }
   const storedSeq = isNonNegativeInteger(raw.nextItemSeq) ? raw.nextItemSeq : 1
-  // Repair rather than reject: the counter must exceed every existing ID.
   const nextItemSeq = Math.max(storedSeq, maxSeq + 1, 1)
 
   const dungeonRaw = isRecord(raw.dungeon) ? raw.dungeon : {}
   const checkpoint = DUNGEON_CHECKPOINT_ORDER.includes(dungeonRaw.furthestCheckpoint as DungeonCheckpoint)
     ? dungeonRaw.furthestCheckpoint as DungeonCheckpoint
     : 'none'
-  const defaults = createCharacterProfile()
+  const defaults = createCharacterProfile(raw.classId)
   const settingsRaw = isRecord(raw.settings) ? raw.settings : {}
 
   return {
-    classId: 'barbarian',
+    classId: raw.classId,
     progression: { level, xp },
     inventory: { items, equipment },
     nextItemSeq,
@@ -217,6 +276,10 @@ function validateRoll(raw: unknown): ItemStatRoll | string {
     roll.affixId = raw.affixId
   }
   return roll
+}
+
+function isPlayerClassId(value: unknown): value is PlayerClassId {
+  return PLAYER_CLASS_IDS.includes(value as PlayerClassId)
 }
 
 function isWithin(value: number, range: { min: number; max: number }): boolean {

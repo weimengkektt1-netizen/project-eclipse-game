@@ -1,5 +1,5 @@
-import { createCharacterProfile } from '../profile/profile'
-import type { CharacterProfile } from '../profile/profile'
+import { createRosterState, getActiveCharacter } from '../profile/profile'
+import type { CharacterProfile, RosterState } from '../profile/profile'
 import { createSaveEnvelope, parseSave } from './saveSchema'
 
 /** Minimal async key/value contract so repository logic can be tested without IndexedDB. */
@@ -14,6 +14,7 @@ export type LoadStatus = 'new' | 'loaded' | 'migrated' | 'corrupt'
 
 export interface LoadResult {
   status: LoadStatus
+  roster: RosterState
   profile: CharacterProfile
   detail?: string
 }
@@ -23,7 +24,7 @@ export interface SaveRepository {
   /** Why the repository fell back to memory, if it did. */
   readonly unavailableReason: string | null
   load(): Promise<LoadResult>
-  save(profile: CharacterProfile): Promise<void>
+  save(roster: RosterState): Promise<void>
   clear(): Promise<void>
 }
 
@@ -41,22 +42,29 @@ export function createSaveRepository(
     async load() {
       const raw = await store.get(SAVE_SLOT_KEY)
       if (raw === undefined || raw === null) {
-        return { status: 'new', profile: createCharacterProfile() }
+        const roster = createRosterState()
+        return { status: 'new', roster, profile: getActiveCharacter(roster) }
       }
       const parsed = parseSave(raw)
       if (!parsed.ok) {
         // Preserve the unreadable data for inspection; the primary slot is overwritten on next save.
         await store.put(CORRUPT_BACKUP_KEY, { backedUpAt: new Date().toISOString(), reason: parsed.reason, raw })
-        return { status: 'corrupt', profile: createCharacterProfile(), detail: parsed.reason }
+        const roster = createRosterState()
+        return { status: 'corrupt', roster, profile: getActiveCharacter(roster), detail: parsed.reason }
       }
       if (parsed.migratedFrom !== null) {
-        await store.put(SAVE_SLOT_KEY, createSaveEnvelope(parsed.profile))
-        return { status: 'migrated', profile: parsed.profile, detail: `from schema v${parsed.migratedFrom}` }
+        await store.put(SAVE_SLOT_KEY, createSaveEnvelope(parsed.roster))
+        return {
+          status: 'migrated',
+          roster: parsed.roster,
+          profile: parsed.profile,
+          detail: `from schema v${parsed.migratedFrom}`,
+        }
       }
-      return { status: 'loaded', profile: parsed.profile }
+      return { status: 'loaded', roster: parsed.roster, profile: parsed.profile }
     },
-    async save(profile) {
-      await store.put(SAVE_SLOT_KEY, createSaveEnvelope(profile))
+    async save(roster) {
+      await store.put(SAVE_SLOT_KEY, createSaveEnvelope(roster))
     },
     async clear() {
       await store.delete(SAVE_SLOT_KEY)

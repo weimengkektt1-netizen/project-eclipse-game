@@ -3,6 +3,7 @@ import type { InventoryState } from '../loot/inventory'
 import { createProgressionState } from '../progression/progression'
 import type { ProgressionState } from '../progression/progression'
 import type { DungeonPhase } from '../dungeon/types'
+import type { PlayerClassId } from '../simulation/types'
 
 /** Furthest point of the Gloam Sanctum route the character has ever reached. */
 export type DungeonCheckpoint = 'none' | 'ashenCourt' | 'wardenApproach' | 'wardenSanctum' | 'cleared'
@@ -20,7 +21,7 @@ export interface ProfileSettings {
 }
 
 export interface CharacterProfile {
-  classId: 'barbarian'
+  classId: PlayerClassId
   progression: ProgressionState
   inventory: InventoryState
   /** Monotonic counter guaranteeing unique item instance IDs across saves. */
@@ -33,15 +34,37 @@ export interface CharacterProfile {
   settings: ProfileSettings
 }
 
-export function createCharacterProfile(): CharacterProfile {
+export interface RosterState {
+  selectedClass: PlayerClassId
+  characters: Record<PlayerClassId, CharacterProfile>
+  settings: ProfileSettings
+}
+
+export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): CharacterProfile {
   return {
-    classId: 'barbarian',
+    classId,
     progression: createProgressionState(),
     inventory: createInventoryState(),
     nextItemSeq: 1,
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none' },
     settings: { showTelemetry: true },
   }
+}
+
+export function createRosterState(selectedClass: PlayerClassId = 'barbarian'): RosterState {
+  return {
+    selectedClass,
+    characters: {
+      barbarian: createCharacterProfile('barbarian'),
+      wizard: createCharacterProfile('wizard'),
+      demonHunter: createCharacterProfile('demonHunter'),
+    },
+    settings: { showTelemetry: true },
+  }
+}
+
+export function getActiveCharacter(roster: RosterState): CharacterProfile {
+  return roster.characters[roster.selectedClass]
 }
 
 export function allocateItemId(profile: CharacterProfile): string {

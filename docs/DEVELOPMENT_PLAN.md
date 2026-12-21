@@ -8,7 +8,7 @@ The first playable vertical slice uses one original dungeon space, one Barbarian
 
 Dependencies below are actual prerequisites, not just sequence numbers. Stages may overlap only when their inputs and validation targets are stable.
 
-**Current status:** Stages 1-6 and the Mobile Controls Foundation are implemented and build cleanly. Stage 5 now includes an in-game defeat/victory run-summary overlay and clean run restart path (`RUN AGAIN` / `R`). Stage 6 adds XP/levels, deterministic-seedable randomized loot, a 12-slot inventory with 3 equipment slots (Weapon/Armor/Amulet), derived stats, and versioned IndexedDB persistence (`v2`, with `v1` migration and corrupt-save backup). Twelve automated Stage 6 unit tests pass via `npm test`, and real desktop (1280x720) and mobile-landscape (720x450) browser sessions verified combat, defeat/restart, level-up, ground loot pickup, item comparison/equipping, IndexedDB save/reload, and character reset with 0 console errors. Physical Android device performance, native multitouch, and controlled 10-second encounter-active benchmarks remain unverified. Stage 7 has not started.
+**Current status:** Stages 1-7 and the Mobile Controls Foundation are implemented and build cleanly with 0 new npm dependencies. Stage 7 adds Wizard and Demon Hunter alongside Barbarian, with distinct procedural silhouettes, mobile-friendly auto-assisted projectiles/AoE, class-specific resources (Rage/Mana/Focus), distinct Dodges, one active Skill 1 per class (`Sunder Cleave`, `Eclipse Nova`, `Piercing Volley`), a Hero Selection modal (`C` / `HERO`), and multi-class IndexedDB persistence (`v3`, migrating `v1` and `v2` saves). Nineteen automated unit tests pass via `npm test`, and live desktop (`1280x720`) and mobile-landscape (`720x450`) browser checks verified all three classes, projectiles/AoE telegraphs, class switching, and IndexedDB multi-class save/reload with 0 console errors. Physical Android device performance, native multitouch, and controlled 10-second encounter-active benchmarks remain unverified. Stage 8 has not started.
 
 ## Stage 0 - Preproduction and scope approval
 
@@ -237,23 +237,36 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Verified `720x450` mobile-landscape layout keeps touch controls, `INVENTORY` button, combat/dungeon HUD, and the 3-column inventory modal readable without overlaps, and verified `NEW CHARACTER` double-confirmation cleanly resets IndexedDB back to Level 1 across reload.
 - Physical Android browser IndexedDB, touch, safe-area, and sustained performance checks remain unverified until physical-device testing is recorded.
 
-## Stage 7 - Wizard and Demon Hunter
+## Stage 7 - Wizard and Demon Hunter — implemented and browser-validated
 
 **Deliverables**
 
-- Add Wizard and Demon Hunter as playable classes using the proven character/command/combat contracts.
-- Give each class a distinct basic attack, resource behavior, dodge, and one initial class-specific skill. Keep aim/projectile targeting mobile-friendly.
-- Add class selection and persist the selected class/characters as approved for the offline milestone.
-- Preserve the Barbarian and avoid changing shared rules to accommodate speculative class features.
+- Added Wizard and Demon Hunter alongside Barbarian in `src/game/simulation/classes.ts` using the shared entity, movement, health, derived-stat, loot, and dungeon contracts while preserving Barbarian's Stage 4–6 combat values.
+- Implemented class-distinct basic attacks, resources, Dodges, and initial Skill 1 (`Digit1` / HUD skill button / touch `S1`):
+  - **Barbarian:** 3-stage melee combo (18/22/34), Rage gained on hit/damage, Combat Dash, and **Sunder Cleave** (25 Rage, 360° shockwave cleave).
+  - **Wizard:** Mana (starts at 100, +10/s regen, +6 on hit), Phase Step dodge, mobile-assisted **Ember Bolt** projectile, and **Eclipse Nova** (35 Mana, 0.45s visible ground warning ring before 48-damage AoE detonation).
+  - **Demon Hunter:** Focus (starts at 100, +8/s regen, +12 on hit), agile Vault Roll dodge (0.95s CD), rapid mobile-assisted **Dusk Bolt** shots, and **Piercing Volley** (30 Focus, 3-bolt piercing fan).
+- Added simulation-side ranged targeting (`targeting.ts`), obstacle-aware projectile & AoE resolution (`projectileSystem.ts`, `collision.ts`), pooled Three.js projectile/AoE visuals (`createEffectPresentation.ts`), and distinct procedural 3D class silhouettes (`createPlayer.ts`).
+- Added Hero Selection modal (`src/game/ui/classSelectPanel.ts`, `C` shortcut, HUD `HERO` button, and `CHANGE CLASS` on run summary) and upgraded IndexedDB persistence to schema `v3` (`RosterState`) storing independent level/XP/inventory/equipment/clear progress per class plus `selectedClass`, with `v1`→`v2`→`v3` migrations.
 
 **Dependencies:** Stages 3-6 stable character, combat, reward, and persistence state.
 
-**Testing / acceptance**
+**Testing / acceptance completed**
 
-- Run the same common movement/health/resource/save tests for all three classes and class-specific targeting/damage checks.
-- Verify Wizard projectiles/area warnings and Demon Hunter ranged aiming are readable and do not depend on tiny touch targets.
-- Capture class silhouettes and attack/skill states at gameplay camera distance on desktop and Android when available.
-- Compare performance with each class and representative enemy/effect combinations; report actual results without extrapolating from desktop.
+- `npm run build` passes with 0 TypeScript errors (`dist/assets/index-*.js` ~673 kB; existing Vite >500 kB chunk advisory remains; no npm dependencies added).
+- `npm test` passes 19/19 automated unit tests (`tests/stage6.test.ts` + `tests/stage7.test.ts`): shared movement/health/resource/dodge/derived-stat checks for all three classes, Barbarian Rage & Sunder Cleave preservation, Wizard auto-assisted Ember Bolt + wall blocking + Eclipse Nova telegraph delay & Mana regen, Demon Hunter Dusk Bolt Focus recovery + 3-bolt Piercing Volley piercing multiple targets, and `v3` multi-class persistence + `v2`→`v3` migration.
+- Live browser verification at Vite localhost (`1280x720` desktop and `720x450` mobile landscape, WebGL 2 / Intel HD Graphics 4000) passed with 0 console/page errors:
+  - Inspected all three hero silhouettes, resource bars (`RAGE` / `MANA` / `FOCUS`), Skill 1 HUD and touch `S1` labels (`CLEAVE` / `NOVA` / `VOLLEY`), Wizard Ember Bolt + glowing Eclipse Nova telegraph/detonation, and Demon Hunter Dusk Bolt + 3-bolt Piercing Volley in live Ashen Court combat.
+  - Verified multi-class IndexedDB persistence across reload (`SAVE RESTORED / Level 1 Demon Hunter`, retaining selected class and independent Wizard 25 XP vs Demon Hunter 50 XP) and clean `NEW CHARACTER` reset back to Level 1 Barbarian.
+  - Observed desktop-browser telemetry (non-controlled live session on Intel HD Graphics 4000, not an Android benchmark):
+
+    | Class | Idle FPS | Idle Draw / Tri | Combat FPS (Ashen Court) | Combat Draw / Tri |
+    |---|---:|---:|---:|---:|
+    | Barbarian | 22–25 FPS | 39 / 8,082 | *(48–50 FPS in Stage 6 run)* | 55–59 / 8,814–8,862 |
+    | Wizard | 21–23 FPS | 36 / 8,058 | 23 FPS | 57 / 9,058 |
+    | Demon Hunter | 23–26 FPS | 38 / 7,824 | 22–23 FPS | 61 / 8,536 |
+
+- Note: the Stage 7 desktop browser automation session ran at lower host frame pacing (~22–26 FPS) than the earlier Stage 6 preview (~48–50 FPS) with similar draw/triangle counts (36–39 idle, 57–61 combat); treat this as a desktop observation only. Physical Android device performance, native multitouch, and controlled benchmarks remain unverified.
 
 ## Stage 8 - Complete offline single-player loop and content polish
 

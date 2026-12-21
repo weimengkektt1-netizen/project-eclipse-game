@@ -1,3 +1,4 @@
+import { getClassDefinition } from '../simulation/classes'
 import { getPlayerEntity } from '../simulation/gameState'
 import { updatePlayerMovement } from '../simulation/playerMovement'
 import type {
@@ -12,6 +13,9 @@ import { updateBasicAttack } from './attackSystem'
 import { updateDodge, startDodge } from './dodgeSystem'
 import { updateEnemy } from './enemySystem'
 import { updateBoss } from './bossSystem'
+import { updateAreaEffects, updateProjectiles } from './projectileSystem'
+import { gainResource, updatePlayerResource } from './resourceSystem'
+import { updateSkill1 } from './skillSystem'
 import type { CombatEvent } from './types'
 
 const MAX_SIMULATION_DELTA = 0.05
@@ -20,6 +24,7 @@ type EnemyId = EntityId
 export interface CombatInputFrame {
   attackPressed: boolean
   dodgePressed: boolean
+  skill1Pressed?: boolean
   keyboard: Readonly<PlayerMovementInput>
   touch: Readonly<TouchMovementInput>
   lastTouch: Readonly<TouchMovementInput>
@@ -62,7 +67,17 @@ export class CombatSystem {
 
     const delta = Math.min(Math.max(deltaSeconds, 0), MAX_SIMULATION_DELTA)
     const player = getPlayerEntity(state)
+    const classDef = getClassDefinition(player.classId)
+    this.playerWorld.playerRadius = player.components.collider.radius
+    updatePlayerResource(player, delta)
     const dodgeWasActive = player.combat.dodge.active
+
+    const emitWithResource = (event: CombatEvent): void => {
+      if (event.type === 'playerDamaged' && classDef.resource.gainOnDamaged > 0) {
+        gainResource(player, classDef.resource.gainOnDamaged)
+      }
+      emit(event)
+    }
 
     if (this.activeMeleeAttackerId !== null) {
       const activeAttacker = state.entities.get(this.activeMeleeAttackerId)
@@ -104,7 +119,10 @@ export class CombatSystem {
         )
     }
 
-    updateBasicAttack(state, player, input.attackPressed, delta, emit)
+    updateSkill1(state, player, Boolean(input.skill1Pressed), delta, this.playerWorld, emitWithResource)
+    updateBasicAttack(state, player, input.attackPressed, delta, emitWithResource)
+    updateProjectiles(state, this.playerWorld, delta, emitWithResource)
+    updateAreaEffects(state, delta, emitWithResource)
 
     for (const entity of state.entities.values()) {
       if (entity.kind === 'enemy') {
@@ -116,7 +134,7 @@ export class CombatSystem {
           this.enemyMovementDirection,
           this.activeMeleeAttackerId === null
             || this.activeMeleeAttackerId === entity.id,
-          emit,
+          emitWithResource,
         )
         if (entity.combat.state === 'attack') {
           this.activeMeleeAttackerId = entity.id
@@ -130,7 +148,7 @@ export class CombatSystem {
           delta,
           this.bossWorld,
           this.enemyMovementDirection,
-          emit,
+          emitWithResource,
         )
       }
     }

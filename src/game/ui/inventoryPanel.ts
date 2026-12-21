@@ -9,6 +9,7 @@ import type { EquipmentSlot, ItemInstance } from '../loot/items'
 import { getXpProgress } from '../progression/progression'
 import { compareWithEquipped } from '../progression/stats'
 import type { DerivedStats } from '../progression/stats'
+import { getClassDefinition } from '../simulation/classes'
 import type { CharacterProfile } from '../profile/profile'
 
 export interface InventoryPanelCallbacks {
@@ -187,7 +188,8 @@ export function createInventoryPanel(
     if (selectedId && !findItem(inventory, selectedId)) selectedId = null
 
     const progress = getXpProgress(profile.progression)
-    levelLabel.textContent = `LEVEL ${profile.progression.level} · BARBARIAN`
+    const className = getClassDefinition(profile.classId).name.toUpperCase()
+    levelLabel.textContent = `LEVEL ${profile.progression.level} · ${className}`
     xpLabel.textContent = progress.isMaxLevel ? 'MAX LEVEL' : `${progress.current} / ${progress.required} XP`
     xpFill.style.transform = `scaleX(${progress.fraction})`
 

@@ -42,6 +42,7 @@ import {
   allocateItemId,
   checkpointForPhase,
   createCharacterProfile,
+  createRosterState,
   recordCheckpoint,
 } from '../src/game/profile/profile'
 import {
@@ -326,6 +327,7 @@ describe('Stage 6 Persistence (Save/Reload, Migration, Corrupt Recovery, Schedul
     assert.equal(initial.profile.progression.level, 1)
 
     // Mutate, save, reload
+    const roster = initial.roster
     const profile = initial.profile
     grantXp(profile.progression, 260)
     const item = rollItem('rare', 2, createSeededRandom(5), () => allocateItemId(profile), ITEM_BASES[0].id)
@@ -333,15 +335,16 @@ describe('Stage 6 Persistence (Save/Reload, Migration, Corrupt Recovery, Schedul
     equipItem(profile.inventory, item.id)
     profile.dungeon.clears = 2
     profile.dungeon.furthestCheckpoint = 'cleared'
-    profile.settings.showTelemetry = false
+    roster.settings.showTelemetry = false
 
-    await repo.save(profile)
+    await repo.save(roster)
     const loaded = await repo.load()
     assert.equal(loaded.status, 'loaded')
     assert.equal(loaded.profile.progression.level, 3)
     assert.equal(loaded.profile.progression.xp, 260)
     assert.equal(loaded.profile.inventory.equipment.weapon?.id, item.id)
     assert.equal(loaded.profile.dungeon.clears, 2)
+    assert.equal(loaded.roster.settings.showTelemetry, false)
     assert.equal(loaded.profile.settings.showTelemetry, false)
 
     // New game / reset
@@ -390,19 +393,20 @@ describe('Stage 6 Persistence (Save/Reload, Migration, Corrupt Recovery, Schedul
     assert.equal(parseSave({ schemaVersion: SAVE_SCHEMA_VERSION + 5 }).ok, false)
 
     // Out-of-range item value is rejected cleanly
-    const profile = createCharacterProfile()
+    const roster = createRosterState()
+    const profile = roster.characters.barbarian
     const item = rollItem('common', 1, createSeededRandom(3), () => allocateItemId(profile), 'notchedCleaver')
     item.implicit.value = 9999
     addItem(profile.inventory, item)
-    const tampered = createSaveEnvelope(profile)
+    const tampered = createSaveEnvelope(roster)
     assert.equal(parseSave(tampered).ok, false)
   })
 
   it('coalesces rapid save requests rather than writing per frame', async () => {
     const store = createMemoryStore()
     const repo = createSaveRepository(store, 'memory')
-    const profile = createCharacterProfile()
-    const scheduler = createSaveScheduler(repo, () => profile, () => {}, 25)
+    const roster = createRosterState()
+    const scheduler = createSaveScheduler(repo, () => roster, () => {}, 25)
 
     for (let frame = 0; frame < 20; frame += 1) {
       scheduler.request('pickup')

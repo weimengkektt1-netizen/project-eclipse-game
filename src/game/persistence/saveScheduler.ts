@@ -1,4 +1,4 @@
-import type { CharacterProfile } from '../profile/profile'
+import type { RosterState } from '../profile/profile'
 import type { SaveRepository } from './saveRepository'
 
 export type SaveReason =
@@ -9,6 +9,7 @@ export type SaveReason =
   | 'checkpoint'
   | 'runEnd'
   | 'settings'
+  | 'classSwitch'
   | 'newCharacter'
   | 'migration'
   | 'manual'
@@ -33,7 +34,7 @@ export interface SaveScheduler {
 
 export function createSaveScheduler(
   repository: SaveRepository,
-  getProfile: () => CharacterProfile,
+  getRoster: () => RosterState,
   onStatus: (stats: Readonly<SaveStats>) => void = () => {},
   delayMs = 600,
 ): SaveScheduler {
@@ -60,7 +61,7 @@ export function createSaveScheduler(
     pendingReason = null
     chain = chain.then(async () => {
       try {
-        await repository.save(getProfile())
+        await repository.save(getRoster())
         stats.writes += 1
         stats.lastReason = reason
         stats.lastSavedAt = new Date().toISOString()

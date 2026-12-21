@@ -1,6 +1,7 @@
 export type EntityId = number
 export type GameMode = 'loading' | 'playing' | 'paused' | 'victory' | 'defeat'
-export type ResourceKind = 'rage'
+export type PlayerClassId = 'barbarian' | 'wizard' | 'demonHunter'
+export type ResourceKind = 'rage' | 'mana' | 'focus'
 
 export interface Vector3State {
   x: number
@@ -50,9 +51,16 @@ export interface DodgeState {
   direction: PlanarDirection
 }
 
+export interface SkillSlotState {
+  cooldownRemaining: number
+  cooldownDuration: number
+  activeTimer: number
+}
+
 export interface PlayerCombatState {
   basicAttack: BasicAttackState
   dodge: DodgeState
+  skill1: SkillSlotState
   hitFlashRemaining: number
   deathElapsed: number
 }
@@ -66,7 +74,7 @@ export interface PlayerStatsComponent {
 export interface PlayerEntityState {
   id: EntityId
   kind: 'player'
-  classId: 'barbarian'
+  classId: PlayerClassId
   components: {
     transform: TransformComponent
     health: HealthComponent
@@ -137,11 +145,50 @@ export interface BossEntityState {
 export type HostileEntityState = EnemyEntityState | BossEntityState
 export type GameEntityState = PlayerEntityState | HostileEntityState
 
+export type ProjectileKind = 'emberBolt' | 'duskBolt' | 'piercingBolt'
+
+export interface ProjectileState {
+  id: number
+  ownerId: EntityId
+  kind: ProjectileKind
+  x: number
+  y: number
+  z: number
+  vx: number
+  vz: number
+  radius: number
+  damage: number
+  distanceRemaining: number
+  pierce: boolean
+  hitEntityIds: Set<EntityId>
+  resourceGainOnHit: number
+}
+
+export type AreaEffectKind = 'sunderCleave' | 'eclipseNova'
+
+export interface AreaEffectState {
+  id: number
+  ownerId: EntityId
+  kind: AreaEffectKind
+  x: number
+  z: number
+  radius: number
+  damage: number
+  delayRemaining: number
+  totalDelay: number
+  resolved: boolean
+  visualRemaining: number
+  totalVisual: number
+}
+
 export interface GameState {
   mode: GameMode
   playerId: EntityId
   nextEntityId: EntityId
   entities: Map<EntityId, GameEntityState>
+  nextEffectId: number
+  projectiles: ProjectileState[]
+  areaEffects: AreaEffectState[]
 }
 
 export interface PlayerMovementInput {

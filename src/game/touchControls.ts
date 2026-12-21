@@ -62,9 +62,9 @@ export class TouchControls {
         <span class="touch-joystick-label">MOVE</span>
       </div>
       <div class="touch-actions" role="group" aria-label="Combat action inputs">
-        <span class="touch-actions-note">FOUR SKILLS RESERVED</span>
-        <button class="touch-action-button touch-skill touch-skill-1" type="button" data-action="skill1" aria-label="Skill 1, effect not implemented" aria-pressed="false">
-          <span class="touch-action-label">S1</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
+        <span class="touch-actions-note">S2–S4 RESERVED</span>
+        <button class="touch-action-button touch-skill touch-skill-1" type="button" data-action="skill1" aria-label="Skill 1" aria-pressed="false">
+          <span class="touch-action-label" data-skill1-label>S1</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
         <button class="touch-action-button touch-skill touch-skill-2" type="button" data-action="skill2" aria-label="Skill 2, effect not implemented" aria-pressed="false">
           <span class="touch-action-label">S2</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
@@ -142,6 +142,17 @@ export class TouchControls {
 
   setSkillCooldown(slot: SkillActionSlot, remainingFraction: number): void {
     this.setCooldown(slot, remainingFraction)
+  }
+
+  setSkill1State(label: string, available: boolean, cooldownFraction: number): void {
+    const button = this.actionButtons.get('skill1')
+    if (button) {
+      const text = button.querySelector<HTMLElement>('[data-skill1-label]')
+      if (text) text.textContent = label
+      button.dataset.available = String(available)
+      button.setAttribute('aria-label', `Skill 1: ${label}`)
+    }
+    this.setCooldown('skill1', cooldownFraction)
   }
 
   setDodgeCooldown(remainingFraction: number): void {

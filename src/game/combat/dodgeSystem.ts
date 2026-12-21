@@ -1,8 +1,10 @@
 import { movePlayerWithinArena } from '../collision'
+import { getClassDefinition } from '../simulation/classes'
 import type { ArenaWorld } from '../world'
 import type { CombatEvent } from './types'
 import type {
   CameraMovementBasis,
+  PlayerClassId,
   PlayerEntityState,
   PlayerMovementInput,
   TouchMovementInput,
@@ -12,6 +14,10 @@ export const DODGE_DURATION_SECONDS = 0.42
 export const DODGE_DISTANCE = 2.4
 export const DODGE_COOLDOWN_SECONDS = 1.2
 export const DODGE_INVULNERABILITY_SECONDS = 0.3
+
+export function getDodgeCooldownSeconds(classId: PlayerClassId): number {
+  return getClassDefinition(classId).dodge.cooldown
+}
 
 const INPUT_DEAD_ZONE_SQUARED = 0.01
 
@@ -32,12 +38,13 @@ export function startDodge(
     return false
   }
 
+  const dodgeSpec = getClassDefinition(player.classId).dodge
   resolveDirection(player, keyboard, touch, lastTouch, camera, dodge.direction)
   dodge.active = true
   dodge.elapsed = 0
-  dodge.remaining = DODGE_DURATION_SECONDS
-  dodge.cooldownRemaining = DODGE_COOLDOWN_SECONDS
-  dodge.invulnerabilityRemaining = DODGE_INVULNERABILITY_SECONDS
+  dodge.remaining = dodgeSpec.duration
+  dodge.cooldownRemaining = dodgeSpec.cooldown
+  dodge.invulnerabilityRemaining = dodgeSpec.invulnerability
 
   const attack = player.combat.basicAttack
   if (attack.phase !== 'ready') {
@@ -72,8 +79,9 @@ export function updateDodge(
 
   if (!dodge.active || player.components.health.isDead) return 0
 
+  const dodgeSpec = getClassDefinition(player.classId).dodge
   const step = Math.min(delta, dodge.remaining)
-  const speed = DODGE_DISTANCE / DODGE_DURATION_SECONDS
+  const speed = dodgeSpec.distance / dodgeSpec.duration
   movePlayerWithinArena(
     player.components.transform.position,
     dodge.direction,

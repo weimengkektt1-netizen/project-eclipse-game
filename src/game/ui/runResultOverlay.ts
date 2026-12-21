@@ -19,6 +19,7 @@ export interface RunResultOverlay {
 export function createRunResultOverlay(
   container: HTMLElement,
   onRestart: () => void,
+  onChangeClass?: () => void,
 ): RunResultOverlay {
   const element = document.createElement('div')
   element.className = 'run-result'
@@ -37,7 +38,10 @@ export function createRunResultOverlay(
         <div><dt>LEVEL</dt><dd data-level>1</dd></div>
         <div><dt>CLEARS</dt><dd data-clears>0</dd></div>
       </dl>
-      <button class="run-result-button" type="button" data-restart>RUN AGAIN <kbd>R</kbd></button>
+      <div class="run-result-actions">
+        <button class="run-result-button" type="button" data-restart>RUN AGAIN <kbd>R</kbd></button>
+        <button class="inventory-button inventory-button-quiet run-result-class" type="button" data-change-class>CHANGE CLASS</button>
+      </div>
       <span class="run-result-note">Progress, items and equipment are kept. The dungeon resets.</span>
     </section>
   `
@@ -55,9 +59,13 @@ export function createRunResultOverlay(
   const level = query('[data-level]')
   const clears = query('[data-clears]')
   const button = query<HTMLButtonElement>('[data-restart]')
+  const changeClassButton = query<HTMLButtonElement>('[data-change-class]')
+  changeClassButton.hidden = !onChangeClass
 
   const handleClick = (): void => onRestart()
+  const handleChangeClass = (): void => { onChangeClass?.() }
   button.addEventListener('click', handleClick)
+  changeClassButton.addEventListener('click', handleChangeClass)
 
   let visible = false
   return {
@@ -86,6 +94,7 @@ export function createRunResultOverlay(
     },
     dispose() {
       button.removeEventListener('click', handleClick)
+      changeClassButton.removeEventListener('click', handleChangeClass)
       element.remove()
     },
   }
