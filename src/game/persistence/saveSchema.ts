@@ -5,6 +5,7 @@ import {
   ITEM_RARITIES,
   MAX_ITEM_UPGRADE_LEVEL,
   RARITY_AFFIX_COUNT,
+  STAT_KEYS,
   getAffix,
   getItemBase,
   getScaledRange,
@@ -142,6 +143,7 @@ export function validateRoster(raw: unknown): RosterState | string {
   const selectedDungeon: DungeonId = DUNGEON_IDS.includes(raw.selectedDungeon as DungeonId)
     ? raw.selectedDungeon as DungeonId
     : 'gloamSanctum'
+  const bloodMoon = typeof raw.bloodMoon === 'boolean' ? raw.bloodMoon : false
 
   const characters = {} as Record<PlayerClassId, CharacterProfile>
   for (const classId of PLAYER_CLASS_IDS) {
@@ -164,6 +166,7 @@ export function validateRoster(raw: unknown): RosterState | string {
   return {
     selectedClass: raw.selectedClass,
     selectedDungeon,
+    bloodMoon,
     characters,
     settings: { showTelemetry, renderQuality, audio },
   }
@@ -308,7 +311,7 @@ export function validateItem(raw: unknown): ItemInstance | string {
 function validateRoll(raw: unknown): ItemStatRoll | string {
   if (!isRecord(raw)) return 'not an object'
   const stat = raw.stat
-  if (stat !== 'attackPower' && stat !== 'maxHealth' && stat !== 'damagePercent') return 'bad stat'
+  if (!STAT_KEYS.includes(stat as StatKey)) return 'bad stat'
   if (typeof raw.value !== 'number' || !Number.isInteger(raw.value)) return 'bad value'
   const roll: ItemStatRoll = { stat: stat as StatKey, value: raw.value }
   if (raw.affixId !== undefined) {

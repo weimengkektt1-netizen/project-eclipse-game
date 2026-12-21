@@ -223,7 +223,13 @@ describe('Stage 6 Inventory, Equipment & Derived Stats', () => {
     const delta = compareWithEquipped(weapon, null)
     assert.equal(delta.attackPower, weapon.implicit.value)
     const zeroDelta = compareWithEquipped(weapon, weapon)
-    assert.deepEqual(zeroDelta, { attackPower: 0, maxHealth: 0, damagePercent: 0 })
+    assert.deepEqual(zeroDelta, {
+      attackPower: 0,
+      maxHealth: 0,
+      damagePercent: 0,
+      critChance: 0,
+      lifeOnKill: 0,
+    })
 
     // Unequipping armor clamps current health cleanly
     unequipItem(inv, 'armor')

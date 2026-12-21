@@ -26,7 +26,7 @@ import { getAttackTuning } from './combat/attackSystem'
 import { getDodgeCooldownSeconds } from './combat/dodgeSystem'
 import { applyDamage } from './combat/damageSystem'
 import { FLASK_COOLDOWN_SECONDS, refillFlaskCharge } from './combat/flaskSystem'
-import { DamageNumberPool } from './combat/damageNumberPool'
+import { FloatingCombatText } from './ui/floatingCombatText'
 import { EffectPresentation } from './combat/createEffectPresentation'
 import {
   createEnemyPresentation,
@@ -37,7 +37,7 @@ import { createBossPresentation, updateBossPresentation } from './combat/createB
 import type { BossPresentation } from './combat/createBossPresentation'
 import type { CombatEvent } from './combat/types'
 import { createDungeonState, resetDungeonState } from './dungeon/dungeonState'
-import { getDungeonRoute } from './dungeon/dungeonRoutes'
+import { BLOOD_MOON_MODIFIER, getDungeonRoute } from './dungeon/dungeonRoutes'
 import { updateDungeonFlow } from './dungeon/dungeonFlow'
 import type { DungeonId } from './dungeon/types'
 import { createDungeonWorld } from './dungeon/dungeonWorld'
@@ -591,7 +591,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   )
   applyDerivedStats(playerEntity, derivedStats, true)
 
-  const dungeonState = createDungeonState(roster.selectedDungeon)
+  const dungeonState = createDungeonState(roster.selectedDungeon, Boolean(roster.bloodMoon))
   const dungeonWorld = createDungeonWorld(ARENA_WORLD)
   const dungeonPresentation: DungeonPresentation = createDungeonPresentation(scene)
   const rewardState = createRewardState()
@@ -619,16 +619,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const enemyPresentations = new Map<EntityId, EnemyPresentation>()
   let bossPresentation: BossPresentation | null = null
-  const damageNumbers = new DamageNumberPool(scene)
+  const floatingText = new FloatingCombatText(shell)
   const combatSystem = new CombatSystem(dungeonWorld.collisionWorld)
-  combatSystem.setHostileDamageMultiplier(getDungeonRoute(roster.selectedDungeon).damageMultiplier)
 
   const syncDungeonPresentationMeta = (): void => {
     const route = getDungeonRoute(roster.selectedDungeon)
-    environment.setAtmosphere(route.id)
-    combatSystem.setHostileDamageMultiplier(route.damageMultiplier)
+    const isBloodMoon = Boolean(roster.bloodMoon)
+    environment.setAtmosphere(route.id, isBloodMoon)
+    combatSystem.setHostileDamageMultiplier(
+      route.damageMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.damageMultiplier : 1),
+    )
     locationName.textContent = route.name
-    locationSub.textContent = route.subtitle
+    locationSub.textContent = isBloodMoon ? `${route.subtitle} · BLOOD MOON` : route.subtitle
   }
   syncDungeonPresentationMeta()
 
@@ -667,6 +669,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       showTelemetry: roster.settings.showTelemetry,
       renderQuality: roster.settings.renderQuality,
       selectedDungeon: roster.selectedDungeon,
+      bloodMoon: Boolean(roster.bloodMoon),
       audio: audioEngine.getSettings(),
       audioState: audioEngine.getState(),
       saveStatus: formatSaveStatus(),
@@ -719,20 +722,32 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     audioEngine.play(event.audioCue)
     if (event.type === 'skillUsed') {
       cameraShake = Math.max(cameraShake, 0.14)
+    } else if (event.type === 'attackHit' && event.isCrit) {
+      cameraShake = Math.max(cameraShake, 0.2)
     } else if (event.type === 'attackHit' && event.isHeavy) {
-      cameraShake = Math.max(cameraShake, 0.16)
+      cameraShake = Math.max(cameraShake, 0.15)
     } else if (event.type === 'playerDamaged') {
       cameraShake = Math.max(cameraShake, 0.22)
+    }
+    if (event.type === 'playerHealed') {
+      const target = gameState.entities.get(event.targetId)
+      if (target) {
+        floatingText.spawn(target.components.transform.position, `+${event.amount}`, 'heal')
+      }
+      return
     }
     if (event.type !== 'attackHit' && event.type !== 'playerDamaged') return
     const target = gameState.entities.get(event.targetId)
     if (!target) return
-    damageNumbers.spawn(
-      target.components.transform.position,
-      event.amount,
-      event.type === 'attackHit' && event.isHeavy,
-      event.type === 'playerDamaged',
-    )
+    if (event.type === 'playerDamaged') {
+      floatingText.spawn(target.components.transform.position, `-${event.amount}`, 'playerDamage')
+    } else {
+      floatingText.spawn(
+        target.components.transform.position,
+        event.isCrit ? `${event.amount}!` : String(event.amount),
+        event.isCrit ? 'crit' : 'normal',
+      )
+    }
   }
 
   const handleRewardEvent = (event: RewardEvent): void => {
@@ -746,11 +761,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         return
       case 'goldGained':
         runGoldGained += event.amount
+        floatingText.spawn(playerEntity.components.transform.position, `+${event.amount}G`, 'gold')
         return
       case 'levelUp':
         runLevelsGained += event.level - event.previousLevel
         syncDerivedStats(true)
         audioEngine.play('level-up')
+        floatingText.spawn(playerEntity.components.transform.position, `LEVEL ${event.level}!`, 'banner')
         notifications.notify(
           `LEVEL ${event.level}`,
           'level',
@@ -759,16 +776,22 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         requestSave('levelUp')
         return
       case 'lootDropped':
-        if (event.drop.item.rarity === 'rare') {
+        if (event.drop.item.rarity === 'legendary') {
+          audioEngine.play('rare-drop')
+          floatingText.spawn({ x: event.drop.x, y: 0.2, z: event.drop.z }, 'LEGENDARY!', 'banner')
+          notifications.notify('LEGENDARY DROP', 'legendary', event.drop.item.name)
+        } else if (event.drop.item.rarity === 'rare') {
           audioEngine.play('rare-drop')
           notifications.notify('RARE DROP', 'rare', event.drop.item.name)
         }
         return
       case 'itemPickedUp':
         runItemsFound += 1
-        audioEngine.play(event.item.rarity === 'rare' ? 'rare-drop' : 'pickup')
+        audioEngine.play(
+          event.item.rarity === 'rare' || event.item.rarity === 'legendary' ? 'rare-drop' : 'pickup',
+        )
         notifications.notify(
-          'ITEM ACQUIRED',
+          event.item.rarity === 'legendary' ? 'LEGENDARY ACQUIRED' : 'ITEM ACQUIRED',
           event.item.rarity as NotificationTone,
           event.item.name,
         )
@@ -831,7 +854,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     clearHostilePresentations()
     playerEntity = resetGameState(gameState, roster.selectedClass)
     syncDerivedStats(true)
-    resetDungeonState(dungeonState, roster.selectedDungeon)
+    resetDungeonState(dungeonState, roster.selectedDungeon, Boolean(roster.bloodMoon))
     syncDungeonPresentationMeta()
     dungeonWorld.closeAllGates()
     resetDungeonPresentation(dungeonPresentation)
@@ -839,7 +862,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     resetRewardState(rewardState)
     dropPresentation.clear()
     effectPresentation.clear()
-    damageNumbers.clear()
+    floatingText.clear()
     runXpGained = 0
     runGoldGained = 0
     runItemsFound = 0
@@ -883,6 +906,19 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     void flushSave()
     const route = getDungeonRoute(nextDungeon)
     notifications.notify(route.name, 'info', route.subtitle)
+  }
+
+  const toggleBloodMoon = (enabled: boolean): void => {
+    if (Boolean(roster.bloodMoon) === enabled) return
+    roster.bloodMoon = enabled
+    restartRun()
+    requestSave('settings')
+    void flushSave()
+    notifications.notify(
+      enabled ? 'BLOOD MOON RISES' : 'BLOOD MOON LIFTED',
+      enabled ? 'legendary' : 'info',
+      enabled ? '+40% Foe HP · +60% XP & Gold · +25% Legendary' : 'Standard dungeon difficulty restored',
+    )
   }
 
   const applyRenderQuality = (preset: RenderQualityPreset): void => {
@@ -964,6 +1000,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     onSelectDungeon: (id) => {
       audioEngine.play('ui-click')
       switchDungeon(id)
+    },
+    onToggleBloodMoon: (enabled) => {
+      audioEngine.play('ui-click')
+      toggleBloodMoon(enabled)
     },
     onRenderQualityChange: (preset) => {
       audioEngine.play('ui-click')
@@ -1289,7 +1329,6 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     updateDungeonPresentation(dungeonPresentation, dungeonState, deltaSeconds)
     dropPresentation.update(rewardState.drops, deltaSeconds)
     effectPresentation.update(gameState.projectiles, gameState.areaEffects, elapsedTime)
-    damageNumbers.update(deltaSeconds)
   }
 
   const update = (deltaSeconds: number): void => {
@@ -1355,10 +1394,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         requestSave('checkpoint')
       }
       const route = getDungeonRoute(dungeonState.id)
+      const isBloodMoon = dungeonState.bloodMoon
       updateRewards(gameState, rewardState, profile, randomSource, handleRewardEvent, {
-        xpMultiplier: route.xpMultiplier,
-        bonusItemLevel: route.bonusItemLevel,
+        xpMultiplier: route.xpMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.xpMultiplier : 1),
+        goldMultiplier: route.xpMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.goldMultiplier : 1),
+        bonusItemLevel: route.bonusItemLevel + (isBloodMoon ? 1 : 0),
         bossGuaranteedRares: route.bossGuaranteedRares,
+        legendaryBonusChance: isBloodMoon ? BLOOD_MOON_MODIFIER.legendaryBonusChance : 0,
       })
 
       if (!runEnded && (gameState.mode === 'victory' || gameState.mode === 'defeat')) {
@@ -1417,6 +1459,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       camera.position.y += jitterY
     }
     camera.lookAt(cameraTarget)
+    camera.updateMatrixWorld()
+    floatingText.update(camera, window.innerWidth, window.innerHeight, delta)
   }
 
   const updatePanel = (now: number): void => {
@@ -1903,6 +1947,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       classSelectPanel.dispose()
       runResultOverlay.dispose()
       notifications.dispose()
+      floatingText.dispose()
       dropPresentation.dispose()
       effectPresentation.dispose()
       input.dispose()

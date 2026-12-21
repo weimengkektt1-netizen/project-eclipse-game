@@ -110,6 +110,24 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
   },
 }
 
+export const BLOOD_MOON_MODIFIER = {
+  label: 'BLOOD MOON',
+  enemyHealthMultiplier: 1.4,
+  damageMultiplier: 1.25,
+  xpMultiplier: 1.6,
+  goldMultiplier: 1.6,
+  legendaryBonusChance: 0.25,
+  atmosphere: {
+    background: 0x1a090e,
+    fog: 0x1a090e,
+    fogDensity: 0.026,
+    hemiSky: 0xe49292,
+    hemiGround: 0x2b0e13,
+    keyLight: 0xff9788,
+    shrineGlow: 0xff3b52,
+  } satisfies DungeonAtmosphere,
+} as const
+
 export function getDungeonRoute(id: DungeonId): Readonly<DungeonRouteDefinition> {
   return DUNGEON_ROUTES[id]
 }

@@ -4,17 +4,19 @@
  */
 
 export type EquipmentSlot = 'weapon' | 'armor' | 'amulet'
-export type ItemRarity = 'common' | 'magic' | 'rare'
-export type StatKey = 'attackPower' | 'maxHealth' | 'damagePercent'
+export type ItemRarity = 'common' | 'magic' | 'rare' | 'legendary'
+export type StatKey = 'attackPower' | 'maxHealth' | 'damagePercent' | 'critChance' | 'lifeOnKill'
 
 export const EQUIPMENT_SLOTS: readonly EquipmentSlot[] = ['weapon', 'armor', 'amulet']
-export const ITEM_RARITIES: readonly ItemRarity[] = ['common', 'magic', 'rare']
-export const STAT_KEYS: readonly StatKey[] = ['attackPower', 'maxHealth', 'damagePercent']
+export const ITEM_RARITIES: readonly ItemRarity[] = ['common', 'magic', 'rare', 'legendary']
+export const STAT_KEYS: readonly StatKey[] = ['attackPower', 'maxHealth', 'damagePercent', 'critChance', 'lifeOnKill']
 
 export const STAT_LABELS: Readonly<Record<StatKey, string>> = {
   attackPower: 'Attack Power',
   maxHealth: 'Max Vitality',
   damagePercent: 'Damage',
+  critChance: 'Crit Chance',
+  lifeOnKill: 'Life on Kill',
 }
 
 export const SLOT_LABELS: Readonly<Record<EquipmentSlot, string>> = {
@@ -27,6 +29,7 @@ export const RARITY_AFFIX_COUNT: Readonly<Record<ItemRarity, number>> = {
   common: 0,
   magic: 1,
   rare: 2,
+  legendary: 3,
 }
 
 export interface StatRange {
@@ -65,10 +68,18 @@ export const AFFIXES: readonly AffixDefinition[] = [
   { id: 'brutal', prefix: 'Brutal', stat: 'attackPower', min: 2, max: 5, slots: ['weapon', 'amulet'] },
   { id: 'hale', prefix: 'Hale', stat: 'maxHealth', min: 8, max: 16, slots: ['weapon', 'armor', 'amulet'] },
   { id: 'savage', prefix: 'Savage', stat: 'damagePercent', min: 3, max: 7, slots: ['weapon', 'armor', 'amulet'] },
+  { id: 'keen', prefix: 'Keen', stat: 'critChance', min: 3, max: 7, slots: ['weapon', 'amulet'] },
+  { id: 'vampiric', prefix: 'Leeching', stat: 'lifeOnKill', min: 4, max: 9, slots: ['weapon', 'armor', 'amulet'] },
 ]
 
 export const RARE_NAME_FIRST: readonly string[] = ['Dusk', 'Grave', 'Ember', 'Hollow', 'Iron', 'Cinder', 'Gloam', 'Ash']
 export const RARE_NAME_SECOND: readonly string[] = ['Bite', 'Oath', 'Thorn', 'Ward', 'Howl', 'Brand', 'Veil', 'Fang']
+
+export const LEGENDARY_NAMES: Readonly<Record<EquipmentSlot, readonly string[]>> = {
+  weapon: ['Eclipse Sovereign', 'Ashen Reckoning', 'Cinderheart Fang', 'Duskbringer'],
+  armor: ['Soulfire Bulwark', "Warden's Aegis", 'Hollow Crownplate', 'Obsidian Shroud'],
+  amulet: ['Heart of the Eclipse', 'Nightfall Crest', 'Bloodmoon Sigil', 'Ashen Reliquary'],
+}
 
 export interface ItemStatRoll {
   stat: StatKey
@@ -135,12 +146,19 @@ export function getSalvageGoldValue(item: Readonly<ItemInstance>): number {
     common: 15 + item.itemLevel * 5,
     magic: 35 + item.itemLevel * 10,
     rare: 75 + item.itemLevel * 18,
+    legendary: 160 + item.itemLevel * 32,
   }
   return baseByRarity[item.rarity] + getItemUpgradeLevel(item) * 25
 }
 
 export function getItemStatTotals(item: Readonly<ItemInstance>): Record<StatKey, number> {
-  const totals: Record<StatKey, number> = { attackPower: 0, maxHealth: 0, damagePercent: 0 }
+  const totals: Record<StatKey, number> = {
+    attackPower: 0,
+    maxHealth: 0,
+    damagePercent: 0,
+    critChance: 0,
+    lifeOnKill: 0,
+  }
   const mult = 1 + UPGRADE_BONUS_PER_LEVEL * getItemUpgradeLevel(item)
   totals[item.implicit.stat] += Math.round(item.implicit.value * mult)
   for (const affix of item.affixes) {
@@ -152,7 +170,7 @@ export function getItemStatTotals(item: Readonly<ItemInstance>): Record<StatKey,
 export function formatStat(stat: StatKey, value: number): string {
   const sign = value >= 0 ? '+' : '−'
   const magnitude = Math.abs(value)
-  return stat === 'damagePercent'
+  return stat === 'damagePercent' || stat === 'critChance'
     ? `${sign}${magnitude}% ${STAT_LABELS[stat]}`
     : `${sign}${magnitude} ${STAT_LABELS[stat]}`
 }

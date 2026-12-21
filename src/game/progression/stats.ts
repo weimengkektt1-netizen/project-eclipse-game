@@ -4,11 +4,17 @@ import { LEVEL_BONUSES } from './progression'
 import { EQUIPMENT_SLOTS, STAT_KEYS, getItemStatTotals } from '../loot/items'
 import type { EquipmentSlot, ItemInstance, StatKey } from '../loot/items'
 
+export const BASE_CRIT_CHANCE = 10
+export const MAX_CRIT_CHANCE = 75
+export const CRIT_DAMAGE_MULTIPLIER = 1.65
+
 export interface DerivedStats {
   maxHealth: number
   attackPower: number
   damagePercent: number
   damageMultiplier: number
+  critChance: number
+  lifeOnKill: number
 }
 
 /** The single derived-stat calculation: class base + level bonuses + equipped item stats. */
@@ -18,7 +24,13 @@ export function computeDerivedStats(
   classId: PlayerClassId = 'barbarian',
 ): DerivedStats {
   const levelsAboveOne = Math.max(0, level - 1)
-  const totals: Record<StatKey, number> = { attackPower: 0, maxHealth: 0, damagePercent: 0 }
+  const totals: Record<StatKey, number> = {
+    attackPower: 0,
+    maxHealth: 0,
+    damagePercent: 0,
+    critChance: 0,
+    lifeOnKill: 0,
+  }
   for (const slot of EQUIPMENT_SLOTS) {
     const item = equipment[slot]
     if (!item) continue
@@ -34,6 +46,8 @@ export function computeDerivedStats(
     attackPower: totals.attackPower,
     damagePercent,
     damageMultiplier: 1 + damagePercent / 100,
+    critChance: Math.min(MAX_CRIT_CHANCE, BASE_CRIT_CHANCE + totals.critChance),
+    lifeOnKill: totals.lifeOnKill,
   }
 }
 
@@ -45,11 +59,13 @@ export function compareWithEquipped(
   const next = getItemStatTotals(candidate)
   const current = equipped
     ? getItemStatTotals(equipped)
-    : { attackPower: 0, maxHealth: 0, damagePercent: 0 }
+    : { attackPower: 0, maxHealth: 0, damagePercent: 0, critChance: 0, lifeOnKill: 0 }
   return {
     attackPower: next.attackPower - current.attackPower,
     maxHealth: next.maxHealth - current.maxHealth,
     damagePercent: next.damagePercent - current.damagePercent,
+    critChance: next.critChance - current.critChance,
+    lifeOnKill: next.lifeOnKill - current.lifeOnKill,
   }
 }
 
@@ -72,4 +88,6 @@ export function applyDerivedStats(
   }
   player.components.stats.attackPower = stats.attackPower
   player.components.stats.damageMultiplier = stats.damageMultiplier
+  player.components.stats.critChance = stats.critChance
+  player.components.stats.lifeOnKill = stats.lifeOnKill
 }

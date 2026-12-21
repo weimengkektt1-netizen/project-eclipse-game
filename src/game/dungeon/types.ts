@@ -14,6 +14,7 @@ export type DungeonPhase =
 
 export interface DungeonState {
   id: DungeonId
+  bloodMoon: boolean
   name: string
   phase: DungeonPhase
   normalEnemyIds: EntityId[]

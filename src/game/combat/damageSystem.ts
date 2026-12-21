@@ -1,5 +1,38 @@
 import { applyHealthDamage } from './healthSystem'
-import type { GameEntityState } from '../simulation/types'
+import { CRIT_DAMAGE_MULTIPLIER } from '../progression/stats'
+import type { GameEntityState, PlayerEntityState } from '../simulation/types'
+
+export interface CritRollResult {
+  amount: number
+  isCrit: boolean
+}
+
+export function resolvePlayerCrit(
+  player: Readonly<PlayerEntityState>,
+  baseAmount: number,
+  randomFn: () => number = Math.random,
+): CritRollResult {
+  const critChance = player.components.stats.critChance
+  if (baseAmount <= 0 || critChance <= 0) {
+    return { amount: baseAmount, isCrit: false }
+  }
+  if (randomFn() * 100 < critChance) {
+    return {
+      amount: Math.max(baseAmount + 1, Math.round(baseAmount * CRIT_DAMAGE_MULTIPLIER)),
+      isCrit: true,
+    }
+  }
+  return { amount: baseAmount, isCrit: false }
+}
+
+export function applyLifeOnKill(player: PlayerEntityState): number {
+  const heal = player.components.stats.lifeOnKill
+  const health = player.components.health
+  if (heal <= 0 || health.isDead || health.current >= health.maximum) return 0
+  const before = health.current
+  health.current = Math.min(health.maximum, health.current + heal)
+  return health.current - before
+}
 
 export function applyDamage(
   source: GameEntityState,

@@ -44,8 +44,10 @@ export class CombatSystem {
   private readonly enemyMovementDirection = { x: 0, z: 0 }
   private activeMeleeAttackerId: EnemyId | null = null
   private hostileDamageMultiplier = 1
+  private critRandom: () => number = Math.random
 
-  constructor(world: ArenaWorld) {
+  constructor(world: ArenaWorld, critRandom: () => number = Math.random) {
+    this.critRandom = critRandom
     this.playerWorld = world
     this.enemyWorld = {
       bounds: world.bounds,
@@ -83,10 +85,10 @@ export class CombatSystem {
     const healed = updateFlask(player, Boolean(input.flaskPressed), delta)
     if (healed > 0) {
       emit({
-        type: 'skillUsed',
-        casterId: player.id,
-        slot: 'skill4',
-        skillId: 'bloodWard',
+        type: 'playerHealed',
+        targetId: player.id,
+        amount: healed,
+        source: 'flask',
         audioCue: 'skill-buff',
       })
     }
@@ -152,9 +154,9 @@ export class CombatSystem {
       this.playerWorld,
       emitWithResource,
     )
-    updateBasicAttack(state, player, input.attackPressed, delta, emitWithResource)
-    updateProjectiles(state, this.playerWorld, delta, emitWithResource)
-    updateAreaEffects(state, delta, emitWithResource)
+    updateBasicAttack(state, player, input.attackPressed, delta, emitWithResource, this.critRandom)
+    updateProjectiles(state, this.playerWorld, delta, emitWithResource, this.critRandom)
+    updateAreaEffects(state, delta, emitWithResource, this.critRandom)
 
     for (const entity of state.entities.values()) {
       if (entity.kind === 'enemy') {

@@ -160,7 +160,9 @@ function executeSkill(
 
     case 'bloodWard': {
       const health = player.components.health
+      const before = health.current
       health.current = Math.min(health.maximum, health.current + Math.round(health.maximum * 0.28))
+      const healed = health.current - before
       buffs.shieldAmount = Math.max(buffs.shieldAmount, 35)
       buffs.shieldRemaining = Math.max(buffs.shieldRemaining, 5.0)
       state.areaEffects.push({
@@ -178,6 +180,9 @@ function executeSkill(
         visualRemaining: DEFAULT_AOE_VISUAL_SECONDS,
         totalVisual: DEFAULT_AOE_VISUAL_SECONDS,
       })
+      if (healed > 0) {
+        emit({ type: 'playerHealed', targetId: player.id, amount: healed, source: 'skill', audioCue: 'skill-buff' })
+      }
       emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
       return
     }
@@ -350,12 +355,17 @@ function executeSkill(
 
     case 'shadowSurge': {
       const health = player.components.health
+      const before = health.current
       health.current = Math.min(health.maximum, health.current + Math.round(health.maximum * 0.2))
+      const healed = health.current - before
       buffs.speedBonusRemaining = Math.max(buffs.speedBonusRemaining, 5.0)
       buffs.speedBonusMultiplier = Math.max(buffs.speedBonusMultiplier, 1.3)
       buffs.damageBonusRemaining = Math.max(buffs.damageBonusRemaining, 5.0)
       buffs.damageBonusMultiplier = Math.max(buffs.damageBonusMultiplier, 1.25)
       player.combat.dodge.cooldownRemaining = 0
+      if (healed > 0) {
+        emit({ type: 'playerHealed', targetId: player.id, amount: healed, source: 'skill', audioCue: 'skill-buff' })
+      }
       emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
       return
     }

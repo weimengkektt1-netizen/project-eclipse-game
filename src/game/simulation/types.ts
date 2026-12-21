@@ -86,6 +86,8 @@ export interface PlayerCombatState {
 export interface PlayerStatsComponent {
   attackPower: number
   damageMultiplier: number
+  critChance: number
+  lifeOnKill: number
 }
 
 export interface PlayerEntityState {

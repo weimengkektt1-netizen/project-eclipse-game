@@ -14,6 +14,7 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   element.innerHTML = `
     <div class="dungeon-hud-heading">
       <span data-dungeon-name>THE GLOAM SANCTUM</span>
+      <span class="dungeon-hud-bloodmoon" data-blood-moon-badge hidden>BLOOD MOON</span>
       <span class="dungeon-hud-timer" data-dungeon-timer>00:00</span>
       <span class="dungeon-hud-marker" aria-hidden="true"></span>
     </div>
@@ -31,6 +32,7 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   container.append(element)
 
   const name = requireElement<HTMLElement>(element, '[data-dungeon-name]')
+  const bloodMoonBadge = requireElement<HTMLElement>(element, '[data-blood-moon-badge]')
   const timer = requireElement<HTMLElement>(element, '[data-dungeon-timer]')
   const room = requireElement<HTMLElement>(element, '[data-dungeon-room]')
   const objective = requireElement<HTMLElement>(element, '[data-dungeon-objective]')
@@ -45,6 +47,8 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
     update(game, dungeon, runElapsedSeconds = 0) {
       const route = getDungeonRoute(dungeon.id)
       name.textContent = route.name
+      bloodMoonBadge.hidden = !dungeon.bloodMoon
+      element.dataset.bloodMoon = String(dungeon.bloodMoon)
       timer.textContent = formatRunTime(runElapsedSeconds)
       room.textContent = route.rooms[dungeon.phase]
       objective.textContent = getObjective(game, dungeon)

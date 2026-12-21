@@ -2,7 +2,7 @@ import { isPointBlockedByArena } from '../collision'
 import { getPlayerEntity } from '../simulation/gameState'
 import type { ArenaWorld } from '../world'
 import type { GameState, HostileEntityState, ProjectileState } from '../simulation/types'
-import { applyDamage } from './damageSystem'
+import { applyDamage, applyLifeOnKill, resolvePlayerCrit } from './damageSystem'
 import { gainResource } from './resourceSystem'
 import type { CombatEvent } from './types'
 
@@ -13,6 +13,7 @@ export function updateProjectiles(
   world: ArenaWorld,
   deltaSeconds: number,
   emit: (event: CombatEvent) => void,
+  critRandom: () => number = Math.random,
 ): void {
   const delta = Math.max(0, deltaSeconds)
   if (delta === 0 || state.projectiles.length === 0) return
@@ -41,7 +42,8 @@ export function updateProjectiles(
       const hit = findProjectileTarget(state, projectile)
       if (hit) {
         projectile.hitEntityIds.add(hit.id)
-        const damage = applyDamage(player, hit, projectile.damage)
+        const hitRoll = resolvePlayerCrit(player, projectile.damage, critRandom)
+        const damage = applyDamage(player, hit, hitRoll.amount)
         if (damage > 0) {
           if (projectile.resourceGainOnHit > 0) {
             gainResource(player, projectile.resourceGainOnHit)
@@ -52,12 +54,18 @@ export function updateProjectiles(
             targetId: hit.id,
             amount: damage,
             comboStage: 1,
-            isHeavy: projectile.kind === 'piercingBolt'
+            isHeavy: hitRoll.isCrit
+              || projectile.kind === 'piercingBolt'
               || projectile.kind === 'starlightLance'
               || projectile.kind === 'duskSnipe',
+            isCrit: hitRoll.isCrit,
             audioCue: 'attack-hit',
           })
           if (hit.components.health.isDead) {
+            const healed = applyLifeOnKill(player)
+            if (healed > 0) {
+              emit({ type: 'playerHealed', targetId: player.id, amount: healed, source: 'lifeOnKill', audioCue: 'skill-buff' })
+            }
             emit({
               type: 'entityDefeated',
               attackerId: projectile.ownerId,
@@ -83,6 +91,7 @@ export function updateAreaEffects(
   state: GameState,
   deltaSeconds: number,
   emit: (event: CombatEvent) => void,
+  critRandom: () => number = Math.random,
 ): void {
   const delta = Math.max(0, deltaSeconds)
   if (state.areaEffects.length === 0) return
@@ -108,7 +117,10 @@ export function updateAreaEffects(
             entity.combat.slowRemaining = Math.max(entity.combat.slowRemaining, effect.slowDuration)
           }
 
-          const damage = effect.damage > 0 ? applyDamage(player, entity, effect.damage) : 0
+          const hitRoll = effect.damage > 0
+            ? resolvePlayerCrit(player, effect.damage, critRandom)
+            : { amount: 0, isCrit: false }
+          const damage = hitRoll.amount > 0 ? applyDamage(player, entity, hitRoll.amount) : 0
           if (damage > 0) {
             emit({
               type: 'attackHit',
@@ -117,9 +129,14 @@ export function updateAreaEffects(
               amount: damage,
               comboStage: 3,
               isHeavy: true,
+              isCrit: hitRoll.isCrit,
               audioCue: 'attack-hit',
             })
             if (entity.components.health.isDead) {
+              const healed = applyLifeOnKill(player)
+              if (healed > 0) {
+                emit({ type: 'playerHealed', targetId: player.id, amount: healed, source: 'lifeOnKill', audioCue: 'skill-buff' })
+              }
               emit({
                 type: 'entityDefeated',
                 attackerId: effect.ownerId,

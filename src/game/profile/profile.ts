@@ -52,6 +52,7 @@ export interface CharacterProfile {
 export interface RosterState {
   selectedClass: PlayerClassId
   selectedDungeon: DungeonId
+  bloodMoon?: boolean
   characters: Record<PlayerClassId, CharacterProfile>
   settings: ProfileSettings
 }
@@ -71,10 +72,12 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
 export function createRosterState(
   selectedClass: PlayerClassId = 'barbarian',
   selectedDungeon: DungeonId = 'gloamSanctum',
+  bloodMoon = false,
 ): RosterState {
   return {
     selectedClass,
     selectedDungeon,
+    bloodMoon,
     characters: {
       barbarian: createCharacterProfile('barbarian'),
       wizard: createCharacterProfile('wizard'),

@@ -5,7 +5,7 @@ import { allocateEntityId, getPlayerEntity } from '../simulation/gameState'
 import type { GameState } from '../simulation/types'
 import type { DungeonWorldRuntime } from './dungeonWorld'
 import { DUNGEON_THRESHOLDS } from './dungeonRoom'
-import { getDungeonRoute } from './dungeonRoutes'
+import { BLOOD_MOON_MODIFIER, getDungeonRoute } from './dungeonRoutes'
 import type { DungeonGateId, DungeonState } from './types'
 
 export function updateDungeonFlow(
@@ -52,7 +52,8 @@ export function updateDungeonFlow(
       if (playerZ <= DUNGEON_THRESHOLDS.eliteStartZ) {
         const id = allocateEntityId(game)
         const elite = createAshenReaverEliteEntity(id, { x: 0, z: -3.5 })
-        scaleHostileHealth(elite.components.health, getDungeonRoute(dungeon.id).enemyHealthMultiplier)
+        const bmMult = dungeon.bloodMoon ? BLOOD_MOON_MODIFIER.enemyHealthMultiplier : 1
+        scaleHostileHealth(elite.components.health, getDungeonRoute(dungeon.id).enemyHealthMultiplier * bmMult)
         game.entities.set(id, elite)
         dungeon.eliteEnemyId = id
         dungeon.phase = 'elite'
@@ -70,7 +71,8 @@ export function updateDungeonFlow(
       if (playerZ <= DUNGEON_THRESHOLDS.bossStartZ) {
         const id = allocateEntityId(game)
         const boss = createAshenWardenEntity(id)
-        scaleHostileHealth(boss.components.health, getDungeonRoute(dungeon.id).bossHealthMultiplier)
+        const bmMult = dungeon.bloodMoon ? BLOOD_MOON_MODIFIER.enemyHealthMultiplier : 1
+        scaleHostileHealth(boss.components.health, getDungeonRoute(dungeon.id).bossHealthMultiplier * bmMult)
         game.entities.set(id, boss)
         dungeon.bossEntityId = id
         dungeon.phase = 'boss'
@@ -88,10 +90,11 @@ export function updateDungeonFlow(
 
 function spawnNormalWave(game: GameState, dungeon: DungeonState): void {
   const route = getDungeonRoute(dungeon.id)
+  const bmMult = dungeon.bloodMoon ? BLOOD_MOON_MODIFIER.enemyHealthMultiplier : 1
   for (const position of route.normalSpawns) {
     const id = allocateEntityId(game)
     const enemy = createAshenReaverEntity(id, position)
-    scaleHostileHealth(enemy.components.health, route.enemyHealthMultiplier)
+    scaleHostileHealth(enemy.components.health, route.enemyHealthMultiplier * bmMult)
     game.entities.set(id, enemy)
     dungeon.normalEnemyIds.push(id)
   }

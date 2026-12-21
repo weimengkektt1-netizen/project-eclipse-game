@@ -1,4 +1,5 @@
 import {
+  CylinderGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -14,6 +15,7 @@ const RARITY_COLORS: Readonly<Record<ItemRarity, number>> = {
   common: 0xcfc8bb,
   magic: 0x6fa6e0,
   rare: 0xf0c060,
+  legendary: 0xff8a2b,
 }
 
 /**
@@ -24,8 +26,10 @@ export class DropPresentation {
   private readonly scene: Scene
   private readonly gemGeometry = new OctahedronGeometry(0.2, 0)
   private readonly ringGeometry = new RingGeometry(0.34, 0.42, 24, 1)
+  private readonly beamGeometry = new CylinderGeometry(0.05, 0.16, 2.6, 8, 1, true)
   private readonly gemMaterials: Record<ItemRarity, MeshStandardMaterial>
   private readonly ringMaterials: Record<ItemRarity, MeshBasicMaterial>
+  private readonly beamMaterials: Record<'rare' | 'legendary', MeshBasicMaterial>
   private readonly active = new Map<number, Group>()
   private readonly pool: Group[] = []
   private elapsed = 0
@@ -37,11 +41,27 @@ export class DropPresentation {
       common: this.createGemMaterial('common'),
       magic: this.createGemMaterial('magic'),
       rare: this.createGemMaterial('rare'),
+      legendary: this.createGemMaterial('legendary'),
     }
     this.ringMaterials = {
       common: this.createRingMaterial('common'),
       magic: this.createRingMaterial('magic'),
       rare: this.createRingMaterial('rare'),
+      legendary: this.createRingMaterial('legendary'),
+    }
+    this.beamMaterials = {
+      rare: new MeshBasicMaterial({
+        color: RARITY_COLORS.rare,
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false,
+      }),
+      legendary: new MeshBasicMaterial({
+        color: RARITY_COLORS.legendary,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+      }),
     }
   }
 
@@ -81,17 +101,26 @@ export class DropPresentation {
     this.pool.length = 0
     this.gemGeometry.dispose()
     this.ringGeometry.dispose()
+    this.beamGeometry.dispose()
     for (const material of Object.values(this.gemMaterials)) material.dispose()
     for (const material of Object.values(this.ringMaterials)) material.dispose()
+    for (const material of Object.values(this.beamMaterials)) material.dispose()
   }
 
   private acquire(rarity: ItemRarity): Group {
     const group = this.pool.pop() ?? this.createGroup()
     const gem = group.children[0] as Mesh
     const ring = group.children[1] as Mesh
+    const beam = group.children[2] as Mesh
     gem.material = this.gemMaterials[rarity]
     ring.material = this.ringMaterials[rarity]
-    group.scale.setScalar(rarity === 'rare' ? 1.18 : 1)
+    if (rarity === 'legendary' || rarity === 'rare') {
+      beam.material = this.beamMaterials[rarity]
+      beam.visible = true
+    } else {
+      beam.visible = false
+    }
+    group.scale.setScalar(rarity === 'legendary' ? 1.32 : rarity === 'rare' ? 1.18 : 1)
     group.visible = true
     this.scene.add(group)
     return group
@@ -109,7 +138,10 @@ export class DropPresentation {
     const gem = new Mesh(this.gemGeometry, this.gemMaterials.common)
     const ring = new Mesh(this.ringGeometry, this.ringMaterials.common)
     ring.position.y = 0.03
-    group.add(gem, ring)
+    const beam = new Mesh(this.beamGeometry, this.beamMaterials.rare)
+    beam.position.y = 1.35
+    beam.visible = false
+    group.add(gem, ring, beam)
     return group
   }
 
@@ -117,7 +149,7 @@ export class DropPresentation {
     return new MeshStandardMaterial({
       color: RARITY_COLORS[rarity],
       emissive: RARITY_COLORS[rarity],
-      emissiveIntensity: rarity === 'common' ? 0.25 : 0.6,
+      emissiveIntensity: rarity === 'legendary' ? 1.0 : rarity === 'common' ? 0.25 : 0.6,
       roughness: 0.35,
       metalness: 0.4,
     })
@@ -127,7 +159,7 @@ export class DropPresentation {
     return new MeshBasicMaterial({
       color: RARITY_COLORS[rarity],
       transparent: true,
-      opacity: rarity === 'common' ? 0.35 : 0.6,
+      opacity: rarity === 'legendary' ? 0.85 : rarity === 'common' ? 0.35 : 0.6,
       depthWrite: false,
     })
   }

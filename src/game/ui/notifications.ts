@@ -1,4 +1,4 @@
-export type NotificationTone = 'info' | 'warning' | 'level' | 'common' | 'magic' | 'rare'
+export type NotificationTone = 'info' | 'warning' | 'level' | 'common' | 'magic' | 'rare' | 'legendary'
 
 export interface Notifications {
   element: HTMLElement

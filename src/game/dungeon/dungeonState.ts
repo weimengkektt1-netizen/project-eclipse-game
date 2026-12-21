@@ -1,10 +1,11 @@
 import { getDungeonRoute } from './dungeonRoutes'
 import type { DungeonId, DungeonState } from './types'
 
-export function createDungeonState(id: DungeonId = 'gloamSanctum'): DungeonState {
+export function createDungeonState(id: DungeonId = 'gloamSanctum', bloodMoon = false): DungeonState {
   const route = getDungeonRoute(id)
   return {
     id,
+    bloodMoon,
     name: route.name,
     phase: 'entrance',
     normalEnemyIds: [],
@@ -21,10 +22,11 @@ export function createDungeonState(id: DungeonId = 'gloamSanctum'): DungeonState
   }
 }
 
-export function resetDungeonState(state: DungeonState, id?: DungeonId): void {
+export function resetDungeonState(state: DungeonState, id?: DungeonId, bloodMoon?: boolean): void {
   const nextId = id ?? state.id
   const route = getDungeonRoute(nextId)
   state.id = nextId
+  if (bloodMoon !== undefined) state.bloodMoon = bloodMoon
   state.name = route.name
   state.phase = 'entrance'
   state.normalEnemyIds.length = 0

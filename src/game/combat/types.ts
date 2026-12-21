@@ -46,6 +46,7 @@ export type CombatEvent =
     amount: number
     comboStage: number
     isHeavy: boolean
+    isCrit?: boolean
     audioCue: 'attack-hit'
   }
   | {
@@ -54,6 +55,13 @@ export type CombatEvent =
     targetId: EntityId
     amount: number
     audioCue: 'player-hit'
+  }
+  | {
+    type: 'playerHealed'
+    targetId: EntityId
+    amount: number
+    source: 'flask' | 'skill' | 'lifeOnKill'
+    audioCue: 'skill-buff'
   }
   | {
     type: 'entityDefeated'

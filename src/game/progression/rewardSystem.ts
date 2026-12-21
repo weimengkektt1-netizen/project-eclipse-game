@@ -56,8 +56,10 @@ export function getRewardSource(entity: HostileEntityState): LootSource {
 
 export interface RewardModifiers {
   xpMultiplier?: number
+  goldMultiplier?: number
   bonusItemLevel?: number
   bossGuaranteedRares?: number
+  legendaryBonusChance?: number
 }
 
 /**
@@ -127,19 +129,26 @@ function grantEntityRewards(
   const xpAmount = Math.round(XP_REWARDS[source] * (modifiers.xpMultiplier ?? 1))
   const xp = grantXp(profile.progression, xpAmount)
   emit({ type: 'xpGained', source, amount: xp.granted, x: position.x, z: position.z })
-  const goldAmount = Math.round(GOLD_REWARDS[source] * (modifiers.xpMultiplier ?? 1))
+  const goldMult = modifiers.goldMultiplier ?? modifiers.xpMultiplier ?? 1
+  const goldAmount = Math.round(GOLD_REWARDS[source] * goldMult)
   profile.gold += goldAmount
   emit({ type: 'goldGained', source, amount: goldAmount })
   if (xp.levelsGained > 0) {
     emit({ type: 'levelUp', level: xp.level, previousLevel: xp.previousLevel })
   }
 
+  const legendaryBonus = modifiers.legendaryBonusChance ?? 0
   const items = source === 'ashenWarden' && (modifiers.bossGuaranteedRares ?? 1) >= 2
     ? [
       rollItem('rare', itemLevel, random, () => allocateItemId(profile)),
-      rollItem('rare', itemLevel, random, () => allocateItemId(profile)),
+      rollItem(
+        legendaryBonus > 0 && random.next() < legendaryBonus ? 'legendary' : 'rare',
+        itemLevel,
+        random,
+        () => allocateItemId(profile),
+      ),
     ]
-    : rollLoot(source, itemLevel, random, () => allocateItemId(profile))
+    : rollLoot(source, itemLevel, random, () => allocateItemId(profile), legendaryBonus)
   const startAngle = random.next() * Math.PI * 2
   items.forEach((item, index) => {
     const angle = startAngle + (index * Math.PI * 2) / Math.max(1, items.length)

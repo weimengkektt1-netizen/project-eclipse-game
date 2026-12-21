@@ -6,6 +6,7 @@ export interface PauseMenuView {
   showTelemetry: boolean
   renderQuality: RenderQualityPreset
   selectedDungeon: DungeonId
+  bloodMoon: boolean
   audio: Readonly<AudioSettings>
   audioState: string
   saveStatus: string
@@ -21,6 +22,7 @@ export interface PauseMenuCallbacks {
   onOpenClassSelect(): void
   onReturnToLobby?: () => void
   onSelectDungeon(id: DungeonId): void
+  onToggleBloodMoon(enabled: boolean): void
   onRenderQualityChange(preset: RenderQualityPreset): void
   onToggleTelemetry(show: boolean): void
   onAudioChange(next: Partial<AudioSettings>): void
@@ -92,6 +94,10 @@ export function createPauseMenu(
           <button class="pause-pill" type="button" data-dungeon-choice="gloamSanctum">GLOAM SANCTUM · TIER I</button>
           <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">CINDER VAULT · TIER II (+50% XP)</button>
         </div>
+        <label class="pause-toggle pause-bloodmoon-toggle">
+          <input type="checkbox" data-blood-moon />
+          <span>BLOOD MOON CHALLENGE (+40% FOE HP · +60% XP/GOLD · +25% LEGENDARY)</span>
+        </label>
       </div>
 
       <div class="pause-section">
@@ -140,6 +146,7 @@ export function createPauseMenu(
   const sfxSlider = query<HTMLInputElement>('[data-sfx-slider]')
   const saveStatus = query('[data-save-status]')
   const dungeonTier = query('[data-dungeon-tier]')
+  const bloodMoonToggle = query<HTMLInputElement>('[data-blood-moon]')
   const telemetryToggle = query<HTMLInputElement>('[data-telemetry]')
   const dungeonButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-dungeon-choice]')]
   const qualityButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-quality-choice]')]
@@ -203,6 +210,10 @@ export function createPauseMenu(
     sfxLabel.textContent = `${Math.round(val * 100)}%`
     callbacks.onAudioChange({ sfxVolume: val })
   }
+  const handleBloodMoon = (): void => {
+    setOpen(false)
+    callbacks.onToggleBloodMoon(bloodMoonToggle.checked)
+  }
   const handleTelemetry = (): void => callbacks.onToggleTelemetry(telemetryToggle.checked)
 
   overlay.addEventListener('click', handleOverlayClick)
@@ -215,6 +226,7 @@ export function createPauseMenu(
   mutedToggle.addEventListener('change', handleMuted)
   masterSlider.addEventListener('input', handleMaster)
   sfxSlider.addEventListener('input', handleSfx)
+  bloodMoonToggle.addEventListener('change', handleBloodMoon)
   telemetryToggle.addEventListener('change', handleTelemetry)
 
   function render(view: PauseMenuView): void {
@@ -232,7 +244,8 @@ export function createPauseMenu(
     masterSlider.disabled = view.audio.muted
     sfxSlider.disabled = view.audio.muted
     saveStatus.textContent = view.saveStatus
-    dungeonTier.textContent = view.selectedDungeon === 'cinderVault' ? 'TIER II' : 'TIER I'
+    dungeonTier.textContent = `${view.selectedDungeon === 'cinderVault' ? 'TIER II' : 'TIER I'}${view.bloodMoon ? ' · BLOOD MOON' : ''}`
+    bloodMoonToggle.checked = view.bloodMoon
     for (const btn of dungeonButtons) {
       btn.classList.toggle('is-active', btn.dataset.dungeonChoice === view.selectedDungeon)
     }
@@ -261,6 +274,7 @@ export function createPauseMenu(
       mutedToggle.removeEventListener('change', handleMuted)
       masterSlider.removeEventListener('input', handleMaster)
       sfxSlider.removeEventListener('input', handleSfx)
+      bloodMoonToggle.removeEventListener('change', handleBloodMoon)
       telemetryToggle.removeEventListener('change', handleTelemetry)
       overlay.remove()
     },

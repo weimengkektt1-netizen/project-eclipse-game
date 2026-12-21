@@ -22,11 +22,11 @@ import {
   TorusGeometry,
 } from 'three'
 import type { ArenaObstacle, ArenaWorld } from './world'
-import { getDungeonRoute } from './dungeon/dungeonRoutes'
+import { BLOOD_MOON_MODIFIER, getDungeonRoute } from './dungeon/dungeonRoutes'
 import type { DungeonId } from './dungeon/types'
 
 export interface EnvironmentController {
-  setAtmosphere(dungeonId: DungeonId): void
+  setAtmosphere(dungeonId: DungeonId, bloodMoon?: boolean): void
 }
 
 const FLOOR_TOP = 0
@@ -146,8 +146,8 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
   scene.add(createFloorMarkings())
 
   return {
-    setAtmosphere(dungeonId) {
-      const { atmosphere } = getDungeonRoute(dungeonId)
+    setAtmosphere(dungeonId, bloodMoon = false) {
+      const atmosphere = bloodMoon ? BLOOD_MOON_MODIFIER.atmosphere : getDungeonRoute(dungeonId).atmosphere
       backgroundColor.setHex(atmosphere.background)
       fog.color.setHex(atmosphere.fog)
       fog.density = atmosphere.fogDensity

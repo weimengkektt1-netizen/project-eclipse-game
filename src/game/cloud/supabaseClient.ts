@@ -47,7 +47,7 @@ export interface LeaderboardEntry {
   classId: PlayerClassId
   level: number
   clears: number
-  bestTier: 1 | 2
+  bestTier: number
   fastestClearSeconds: number | null
   powerScore: number
   updatedAt: string
@@ -277,7 +277,7 @@ export class SupabaseCloudClient {
     characterId: string,
     heroName: string,
     profile: CharacterProfile,
-    bestTier: 1 | 2,
+    bestTier: number,
   ): Promise<void> {
     const session = this.session
     if (!session || !this.isConfigured()) return
@@ -416,7 +416,8 @@ export function createCloudCharacterRepository(
       const active = nextRoster.characters[character.classId] ?? getActiveCharacter(nextRoster)
       active.settings = structuredClone(nextRoster.settings)
       await client.saveCharacter(character.id, active, nextRoster.selectedDungeon)
-      const bestTier: 1 | 2 = nextRoster.selectedDungeon === 'cinderVault' && active.dungeon.clears > 0 ? 2 : 1
+      const baseTier = nextRoster.selectedDungeon === 'cinderVault' && active.dungeon.clears > 0 ? 2 : 1
+      const bestTier = baseTier + (nextRoster.bloodMoon && active.dungeon.clears > 0 ? 1 : 0)
       await client.upsertLeaderboardEntry(character.id, character.name, active, bestTier)
     },
     async clear() {
@@ -485,7 +486,7 @@ function parseLeaderboardRow(raw: unknown): LeaderboardEntry | null {
     classId,
     level: typeof raw.level === 'number' ? raw.level : 1,
     clears: typeof raw.clears === 'number' ? raw.clears : 0,
-    bestTier: raw.best_tier === 2 ? 2 : 1,
+    bestTier: typeof raw.best_tier === 'number' && raw.best_tier >= 1 ? Math.floor(raw.best_tier) : 1,
     fastestClearSeconds: typeof raw.fastest_clear_seconds === 'number'
       ? raw.fastest_clear_seconds
       : typeof raw.fastest_clear_seconds === 'string' && Number.isFinite(Number(raw.fastest_clear_seconds))

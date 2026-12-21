@@ -1,6 +1,6 @@
 import { getClassDefinition } from '../simulation/classes'
 import { allocateEffectId } from '../simulation/gameState'
-import { applyDamage } from './damageSystem'
+import { applyDamage, applyLifeOnKill, resolvePlayerCrit } from './damageSystem'
 import { gainResource } from './resourceSystem'
 import { findRangedAim } from './targeting'
 import type { CombatEvent } from './types'
@@ -60,6 +60,7 @@ export function updateBasicAttack(
   attackPressed: boolean,
   deltaSeconds: number,
   emit: (event: CombatEvent) => void,
+  critRandom: () => number = Math.random,
 ): void {
   const attack = player.combat.basicAttack
   const delta = Math.max(0, deltaSeconds)
@@ -88,7 +89,7 @@ export function updateBasicAttack(
     startAttack(player, emit)
   }
 
-  advanceAttack(state, player, delta, emit)
+  advanceAttack(state, player, delta, emit, critRandom)
 }
 
 export function getAttackTuning(stage: 1 | 2 | 3, classId: PlayerClassId = 'barbarian'): Readonly<AttackTuning> {
@@ -142,6 +143,7 @@ function advanceAttack(
   player: PlayerEntityState,
   deltaSeconds: number,
   emit: (event: CombatEvent) => void,
+  critRandom: () => number,
 ): void {
   const attack = player.combat.basicAttack
   let remaining = deltaSeconds
@@ -154,7 +156,8 @@ function advanceAttack(
       if (player.classId === 'barbarian') {
         const target = findMeleeTarget(state, player, tuning)
         if (target) {
-          const damage = applyDamage(player, target, getScaledAttackDamage(player, tuning))
+          const hitRoll = resolvePlayerCrit(player, getScaledAttackDamage(player, tuning), critRandom)
+          const damage = applyDamage(player, target, hitRoll.amount)
           if (damage > 0) {
             attack.hitResolved = true
             gainResource(player, getClassDefinition('barbarian').resource.gainOnBasicHit)
@@ -164,10 +167,15 @@ function advanceAttack(
               targetId: target.id,
               amount: damage,
               comboStage: stage,
-              isHeavy: stage === 3,
+              isHeavy: stage === 3 || hitRoll.isCrit,
+              isCrit: hitRoll.isCrit,
               audioCue: 'attack-hit',
             })
             if (target.components.health.isDead) {
+              const healed = applyLifeOnKill(player)
+              if (healed > 0) {
+                emit({ type: 'playerHealed', targetId: player.id, amount: healed, source: 'lifeOnKill', audioCue: 'skill-buff' })
+              }
               emit({
                 type: 'entityDefeated',
                 attackerId: player.id,

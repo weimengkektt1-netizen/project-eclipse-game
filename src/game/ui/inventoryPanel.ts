@@ -231,6 +231,8 @@ export function createInventoryPanel(
       statRow('MAX VITALITY', String(stats.maxHealth)),
       statRow('ATTACK POWER', `+${stats.attackPower}`),
       statRow('DAMAGE', `+${stats.damagePercent}%`),
+      statRow('CRIT CHANCE', `${stats.critChance}%`),
+      statRow('LIFE ON KILL', `+${stats.lifeOnKill}`),
     )
 
     capacity.textContent = `${inventory.items.length} / ${INVENTORY_CAPACITY}`
@@ -252,7 +254,11 @@ export function createInventoryPanel(
         level.textContent = upg > 0 ? `+${upg} i${item.itemLevel}` : `i${item.itemLevel}`
         cell.append(slot, level)
         const delta = compareWithEquipped(item, inventory.equipment[item.slot])
-        const score = delta.attackPower * 2 + delta.maxHealth * 0.5 + delta.damagePercent * 1.5
+        const score = delta.attackPower * 2
+          + delta.maxHealth * 0.5
+          + delta.damagePercent * 1.5
+          + delta.critChance * 2
+          + delta.lifeOnKill * 1.5
         if (score > 0) cell.classList.add('is-upgrade')
         cell.setAttribute('aria-label', `${item.name}, ${item.rarity} ${SLOT_LABELS[item.slot]}`)
       } else {

@@ -1,6 +1,7 @@
 import {
   AFFIXES,
   ITEM_BASES,
+  LEGENDARY_NAMES,
   RARE_NAME_FIRST,
   RARE_NAME_SECOND,
   RARITY_AFFIX_COUNT,
@@ -29,14 +30,14 @@ interface LootTableEntry {
 /** Each entry is an independent roll. Prototype values. */
 export const LOOT_TABLES: Readonly<Record<LootSource, readonly LootTableEntry[]>> = {
   ashenReaver: [
-    { chance: 0.4, rarityWeights: { common: 70, magic: 27, rare: 3 } },
+    { chance: 0.4, rarityWeights: { common: 70, magic: 26, rare: 3, legendary: 1 } },
   ],
   ashenReaverElite: [
-    { chance: 1, rarityWeights: { common: 0, magic: 75, rare: 25 } },
+    { chance: 1, rarityWeights: { common: 0, magic: 70, rare: 24, legendary: 6 } },
   ],
   ashenWarden: [
-    { chance: 1, rarityWeights: { common: 0, magic: 0, rare: 1 } },
-    { chance: 1, rarityWeights: { common: 0, magic: 60, rare: 40 } },
+    { chance: 1, rarityWeights: { common: 0, magic: 0, rare: 1, legendary: 0 } },
+    { chance: 1, rarityWeights: { common: 0, magic: 50, rare: 35, legendary: 15 } },
   ],
 }
 
@@ -47,11 +48,20 @@ export function rollLoot(
   itemLevel: number,
   random: RandomSource,
   allocateId: ItemIdAllocator,
+  legendaryBonusChance = 0,
 ): ItemInstance[] {
   const drops: ItemInstance[] = []
   for (const entry of LOOT_TABLES[source]) {
     if (random.next() >= entry.chance) continue
-    const rarity = pickWeighted(random, entry.rarityWeights)
+    let rarity = pickWeighted(random, entry.rarityWeights)
+    if (
+      legendaryBonusChance > 0
+      && rarity !== 'legendary'
+      && (source === 'ashenReaverElite' || source === 'ashenWarden')
+      && random.next() < legendaryBonusChance
+    ) {
+      rarity = 'legendary'
+    }
     drops.push(rollItem(rarity, itemLevel, random, allocateId))
   }
   return drops
@@ -117,6 +127,10 @@ function createItemName(
     const first = RARE_NAME_FIRST[Math.floor(random.next() * RARE_NAME_FIRST.length)]
     const second = RARE_NAME_SECOND[Math.floor(random.next() * RARE_NAME_SECOND.length)]
     return `${first} ${second}`
+  }
+  if (rarity === 'legendary') {
+    const names = LEGENDARY_NAMES[base.slot]
+    return names[Math.floor(random.next() * names.length)]
   }
   return base.name
 }
