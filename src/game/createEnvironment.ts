@@ -22,6 +22,12 @@ import {
   TorusGeometry,
 } from 'three'
 import type { ArenaObstacle, ArenaWorld } from './world'
+import { getDungeonRoute } from './dungeon/dungeonRoutes'
+import type { DungeonId } from './dungeon/types'
+
+export interface EnvironmentController {
+  setAtmosphere(dungeonId: DungeonId): void
+}
 
 const FLOOR_TOP = 0
 const TILE_THICKNESS = 0.16
@@ -36,11 +42,14 @@ interface InstanceSpec {
   color: number
 }
 
-export function createEnvironment(scene: Scene, world: ArenaWorld): void {
-  scene.background = new Color(0x0d1219)
-  scene.fog = new FogExp2(0x0d1219, 0.023)
+export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentController {
+  const backgroundColor = new Color(0x0d1219)
+  const fog = new FogExp2(0x0d1219, 0.023)
+  scene.background = backgroundColor
+  scene.fog = fog
 
-  scene.add(new HemisphereLight(0xb8c5d0, 0x1b1b20, 1.15))
+  const hemiLight = new HemisphereLight(0xb8c5d0, 0x1b1b20, 1.15)
+  scene.add(hemiLight)
 
   const moonlight = new DirectionalLight(0xc5d1dc, 2.05)
   moonlight.position.set(-7, 17, 8)
@@ -135,6 +144,19 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): void {
     if (obstacle.kind === 'brazier') createBrazier(scene, obstacle)
   }
   scene.add(createFloorMarkings())
+
+  return {
+    setAtmosphere(dungeonId) {
+      const { atmosphere } = getDungeonRoute(dungeonId)
+      backgroundColor.setHex(atmosphere.background)
+      fog.color.setHex(atmosphere.fog)
+      fog.density = atmosphere.fogDensity
+      hemiLight.color.setHex(atmosphere.hemiSky)
+      hemiLight.groundColor.setHex(atmosphere.hemiGround)
+      moonlight.color.setHex(atmosphere.keyLight)
+      shrineGlow.color.setHex(atmosphere.shrineGlow)
+    },
+  }
 }
 
 function createTileInstances(world: ArenaWorld, random: () => number): InstanceSpec[] {

@@ -2,6 +2,9 @@ import './game.css'
 import { createGame } from './game/createGame'
 import type { RunningGame } from './game/createGame'
 import { openSaveRepository } from './game/persistence/saveRepository'
+import { registerOfflineServiceWorker } from './game/pwa/registerSw'
+
+registerOfflineServiceWorker()
 
 const app = document.querySelector<HTMLElement>('#app')
 

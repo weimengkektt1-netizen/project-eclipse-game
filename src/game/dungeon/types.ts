@@ -1,5 +1,6 @@
 import type { EntityId } from '../simulation/types'
 
+export type DungeonId = 'gloamSanctum' | 'cinderVault'
 export type DungeonGateId = 'combatGate' | 'bossGate' | 'exitGate'
 export type DungeonPhase =
   | 'entrance'
@@ -12,7 +13,7 @@ export type DungeonPhase =
   | 'defeat'
 
 export interface DungeonState {
-  id: 'gloamSanctum'
+  id: DungeonId
   name: string
   phase: DungeonPhase
   normalEnemyIds: EntityId[]

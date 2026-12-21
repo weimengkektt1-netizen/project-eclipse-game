@@ -1,20 +1,10 @@
 import type { GameState } from '../simulation/types'
-import type { DungeonPhase, DungeonState } from './types'
+import { getDungeonRoute } from './dungeonRoutes'
+import type { DungeonState } from './types'
 
 export interface DungeonHud {
   element: HTMLElement
   update(game: GameState, dungeon: Readonly<DungeonState>): void
-}
-
-const ROOM_BY_PHASE: Readonly<Record<DungeonPhase, string>> = {
-  entrance: 'THE SUNKEN GATE',
-  combat: 'ASHEN COURT',
-  combatCleared: 'ASHEN COURT',
-  elite: 'THE WARDEN\'S APPROACH',
-  eliteCleared: 'THE WARDEN\'S APPROACH',
-  boss: 'WARDEN SANCTUM',
-  complete: 'SANCTUM EXIT',
-  defeat: 'THE GLOAM SANCTUM',
 }
 
 export function createDungeonHud(container: HTMLElement): DungeonHud {
@@ -30,7 +20,7 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
     <span class="dungeon-hud-objective" data-dungeon-objective>MOVE TOWARD THE ASHEN COURT</span>
     <div class="dungeon-boss-hud" data-boss-hud hidden>
       <div class="dungeon-boss-heading">
-        <span>ASHEN WARDEN</span>
+        <span data-boss-name>ASHEN WARDEN</span>
         <strong data-boss-health>520 / 520</strong>
       </div>
       <div class="dungeon-boss-track"><span data-boss-health-fill></span></div>
@@ -43,6 +33,7 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   const room = requireElement<HTMLElement>(element, '[data-dungeon-room]')
   const objective = requireElement<HTMLElement>(element, '[data-dungeon-objective]')
   const bossHud = requireElement<HTMLElement>(element, '[data-boss-hud]')
+  const bossName = requireElement<HTMLElement>(element, '[data-boss-name]')
   const bossHealth = requireElement<HTMLElement>(element, '[data-boss-health]')
   const bossHealthFill = requireElement<HTMLElement>(element, '[data-boss-health-fill]')
   const bossEnrage = requireElement<HTMLElement>(element, '[data-boss-enrage]')
@@ -50,14 +41,16 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   return {
     element,
     update(game, dungeon) {
-      name.textContent = dungeon.name
-      room.textContent = ROOM_BY_PHASE[dungeon.phase]
+      const route = getDungeonRoute(dungeon.id)
+      name.textContent = route.name
+      room.textContent = route.rooms[dungeon.phase]
       objective.textContent = getObjective(game, dungeon)
       const boss = dungeon.bossEntityId === null
         ? null
         : game.entities.get(dungeon.bossEntityId)
       bossHud.hidden = dungeon.phase !== 'boss' || boss?.kind !== 'boss'
       if (boss?.kind === 'boss') {
+        bossName.textContent = route.bossName
         bossHealth.textContent = `${boss.components.health.current} / ${boss.components.health.maximum}`
         bossHealthFill.style.transform =
           `scaleX(${boss.components.health.current / boss.components.health.maximum})`
@@ -69,9 +62,10 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
 }
 
 function getObjective(game: GameState, dungeon: Readonly<DungeonState>): string {
+  const route = getDungeonRoute(dungeon.id)
   switch (dungeon.phase) {
     case 'entrance':
-      return 'MOVE TOWARD THE ASHEN COURT'
+      return `MOVE TOWARD ${route.rooms.combat}`
     case 'combat':
       return `${dungeon.normalEnemiesDefeated} / ${dungeon.normalEnemyTotal} ASHEN REAVERS DEFEATED`
     case 'combatCleared':
@@ -79,9 +73,9 @@ function getObjective(game: GameState, dungeon: Readonly<DungeonState>): string 
     case 'elite':
       return 'DEFEAT THE ELITE REAVER'
     case 'eliteCleared':
-      return 'ELITE DEFEATED · WARDEN SANCTUM OPEN'
+      return `ELITE DEFEATED · ${route.rooms.boss} OPEN`
     case 'boss':
-      return getBossObjective(game, dungeon)
+      return getBossObjective(game, dungeon, route.bossName)
     case 'complete':
       return dungeon.exitReached ? 'EXIT REACHED · DUNGEON CLEARED' : 'DUNGEON CLEARED · EXIT OPEN'
     case 'defeat':
@@ -89,13 +83,17 @@ function getObjective(game: GameState, dungeon: Readonly<DungeonState>): string 
   }
 }
 
-function getBossObjective(game: GameState, dungeon: Readonly<DungeonState>): string {
+function getBossObjective(
+  game: GameState,
+  dungeon: Readonly<DungeonState>,
+  bossLabel: string,
+): string {
   const boss = dungeon.bossEntityId === null
     ? null
     : game.entities.get(dungeon.bossEntityId)
   return boss?.kind === 'boss' && boss.combat.enraged
-    ? 'ASHEN WARDEN · ENRAGED'
-    : 'DEFEAT THE ASHEN WARDEN'
+    ? `${bossLabel} · ENRAGED`
+    : `DEFEAT THE ${bossLabel}`
 }
 
 function requireElement<T extends HTMLElement>(parent: ParentNode, selector: string): T {

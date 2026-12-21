@@ -9,7 +9,9 @@ import {
   createCharacterProfile,
   getActiveCharacter,
 } from '../profile/profile'
-import type { CharacterProfile, DungeonCheckpoint, RosterState } from '../profile/profile'
+import type { CharacterProfile, DungeonCheckpoint, RenderQualityPreset, RosterState } from '../profile/profile'
+import { DUNGEON_IDS } from '../dungeon/dungeonRoutes'
+import type { DungeonId } from '../dungeon/types'
 import { PLAYER_CLASS_IDS } from '../simulation/classes'
 import type { PlayerClassId } from '../simulation/types'
 
@@ -127,7 +129,11 @@ export function validateRoster(raw: unknown): RosterState | string {
   const showTelemetry = typeof settingsRaw.showTelemetry === 'boolean'
     ? settingsRaw.showTelemetry
     : true
+  const renderQuality = parseRenderQuality(settingsRaw.renderQuality)
   const audio = parseAudioSettings(settingsRaw.audio)
+  const selectedDungeon: DungeonId = DUNGEON_IDS.includes(raw.selectedDungeon as DungeonId)
+    ? raw.selectedDungeon as DungeonId
+    : 'gloamSanctum'
 
   const characters = {} as Record<PlayerClassId, CharacterProfile>
   for (const classId of PLAYER_CLASS_IDS) {
@@ -135,20 +141,23 @@ export function validateRoster(raw: unknown): RosterState | string {
     if (entry === undefined) {
       characters[classId] = createCharacterProfile(classId)
       characters[classId].settings.showTelemetry = showTelemetry
+      characters[classId].settings.renderQuality = renderQuality
       characters[classId].settings.audio = { ...audio }
       continue
     }
     const validated = validateProfile(entry, classId)
     if (typeof validated === 'string') return `${classId}: ${validated}`
     validated.settings.showTelemetry = showTelemetry
+    validated.settings.renderQuality = renderQuality
     validated.settings.audio = { ...audio }
     characters[classId] = validated
   }
 
   return {
     selectedClass: raw.selectedClass,
+    selectedDungeon,
     characters,
-    settings: { showTelemetry, audio },
+    settings: { showTelemetry, renderQuality, audio },
   }
 }
 
@@ -220,6 +229,7 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
       showTelemetry: typeof settingsRaw.showTelemetry === 'boolean'
         ? settingsRaw.showTelemetry
         : defaults.settings.showTelemetry,
+      renderQuality: parseRenderQuality(settingsRaw.renderQuality),
       audio: parseAudioSettings(settingsRaw.audio),
     },
   }
@@ -282,6 +292,11 @@ function validateRoll(raw: unknown): ItemStatRoll | string {
     roll.affixId = raw.affixId
   }
   return roll
+}
+
+function parseRenderQuality(raw: unknown): RenderQualityPreset {
+  if (raw === 'low' || raw === 'balanced' || raw === 'high') return raw
+  return 'balanced'
 }
 
 function parseAudioSettings(raw: unknown): AudioSettings {

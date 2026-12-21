@@ -4,7 +4,7 @@ import { createInventoryState } from '../loot/inventory'
 import type { InventoryState } from '../loot/inventory'
 import { createProgressionState } from '../progression/progression'
 import type { ProgressionState } from '../progression/progression'
-import type { DungeonPhase } from '../dungeon/types'
+import type { DungeonId, DungeonPhase } from '../dungeon/types'
 import type { PlayerClassId } from '../simulation/types'
 
 /** Furthest point of the Gloam Sanctum route the character has ever reached. */
@@ -18,8 +18,17 @@ export const DUNGEON_CHECKPOINT_ORDER: readonly DungeonCheckpoint[] = [
   'cleared',
 ]
 
+export type RenderQualityPreset = 'low' | 'balanced' | 'high'
+
+export const RENDER_QUALITY_PIXEL_RATIO: Readonly<Record<RenderQualityPreset, number>> = {
+  low: 0.65,
+  balanced: 0.85,
+  high: 1.0,
+}
+
 export interface ProfileSettings {
   showTelemetry: boolean
+  renderQuality: RenderQualityPreset
   audio: AudioSettings
 }
 
@@ -39,6 +48,7 @@ export interface CharacterProfile {
 
 export interface RosterState {
   selectedClass: PlayerClassId
+  selectedDungeon: DungeonId
   characters: Record<PlayerClassId, CharacterProfile>
   settings: ProfileSettings
 }
@@ -50,19 +60,23 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     inventory: createInventoryState(),
     nextItemSeq: 1,
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none' },
-    settings: { showTelemetry: true, audio: { ...DEFAULT_AUDIO_SETTINGS } },
+    settings: { showTelemetry: true, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }
 }
 
-export function createRosterState(selectedClass: PlayerClassId = 'barbarian'): RosterState {
+export function createRosterState(
+  selectedClass: PlayerClassId = 'barbarian',
+  selectedDungeon: DungeonId = 'gloamSanctum',
+): RosterState {
   return {
     selectedClass,
+    selectedDungeon,
     characters: {
       barbarian: createCharacterProfile('barbarian'),
       wizard: createCharacterProfile('wizard'),
       demonHunter: createCharacterProfile('demonHunter'),
     },
-    settings: { showTelemetry: true, audio: { ...DEFAULT_AUDIO_SETTINGS } },
+    settings: { showTelemetry: true, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }
 }
 

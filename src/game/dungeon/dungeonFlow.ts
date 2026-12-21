@@ -5,13 +5,8 @@ import { allocateEntityId, getPlayerEntity } from '../simulation/gameState'
 import type { GameState } from '../simulation/types'
 import type { DungeonWorldRuntime } from './dungeonWorld'
 import { DUNGEON_THRESHOLDS } from './dungeonRoom'
+import { getDungeonRoute } from './dungeonRoutes'
 import type { DungeonGateId, DungeonState } from './types'
-
-const NORMAL_ENEMY_SPAWNS = [
-  { x: -1.65, z: 3.5 },
-  { x: 0.15, z: 2.75 },
-  { x: 1.8, z: 3.6 },
-] as const
 
 export function updateDungeonFlow(
   game: GameState,
@@ -56,7 +51,9 @@ export function updateDungeonFlow(
     case 'combatCleared':
       if (playerZ <= DUNGEON_THRESHOLDS.eliteStartZ) {
         const id = allocateEntityId(game)
-        game.entities.set(id, createAshenReaverEliteEntity(id, { x: 0, z: -3.5 }))
+        const elite = createAshenReaverEliteEntity(id, { x: 0, z: -3.5 })
+        scaleHostileHealth(elite.components.health, getDungeonRoute(dungeon.id).enemyHealthMultiplier)
+        game.entities.set(id, elite)
         dungeon.eliteEnemyId = id
         dungeon.phase = 'elite'
       }
@@ -72,7 +69,9 @@ export function updateDungeonFlow(
     case 'eliteCleared':
       if (playerZ <= DUNGEON_THRESHOLDS.bossStartZ) {
         const id = allocateEntityId(game)
-        game.entities.set(id, createAshenWardenEntity(id))
+        const boss = createAshenWardenEntity(id)
+        scaleHostileHealth(boss.components.health, getDungeonRoute(dungeon.id).bossHealthMultiplier)
+        game.entities.set(id, boss)
         dungeon.bossEntityId = id
         dungeon.phase = 'boss'
       }
@@ -88,11 +87,21 @@ export function updateDungeonFlow(
 }
 
 function spawnNormalWave(game: GameState, dungeon: DungeonState): void {
-  for (const position of NORMAL_ENEMY_SPAWNS) {
+  const route = getDungeonRoute(dungeon.id)
+  for (const position of route.normalSpawns) {
     const id = allocateEntityId(game)
-    game.entities.set(id, createAshenReaverEntity(id, position))
+    const enemy = createAshenReaverEntity(id, position)
+    scaleHostileHealth(enemy.components.health, route.enemyHealthMultiplier)
+    game.entities.set(id, enemy)
     dungeon.normalEnemyIds.push(id)
   }
+}
+
+function scaleHostileHealth(health: { current: number; maximum: number }, multiplier: number): void {
+  if (multiplier === 1) return
+  const scaled = Math.round(health.maximum * multiplier)
+  health.maximum = scaled
+  health.current = scaled
 }
 
 function countDefeated(game: GameState, ids: readonly number[]): number {

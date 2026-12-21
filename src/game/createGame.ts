@@ -36,7 +36,9 @@ import { createBossPresentation, updateBossPresentation } from './combat/createB
 import type { BossPresentation } from './combat/createBossPresentation'
 import type { CombatEvent } from './combat/types'
 import { createDungeonState, resetDungeonState } from './dungeon/dungeonState'
+import { getDungeonRoute } from './dungeon/dungeonRoutes'
 import { updateDungeonFlow } from './dungeon/dungeonFlow'
+import type { DungeonId } from './dungeon/types'
 import { createDungeonWorld } from './dungeon/dungeonWorld'
 import {
   createDungeonPresentation,
@@ -63,13 +65,14 @@ import type { RewardEvent } from './progression/rewardSystem'
 import { applyDerivedStats, computeDerivedStats } from './progression/stats'
 import type { DerivedStats } from './progression/stats'
 import {
+  RENDER_QUALITY_PIXEL_RATIO,
   allocateItemId,
   checkpointForPhase,
   createRosterState,
   getActiveCharacter,
   recordCheckpoint,
 } from './profile/profile'
-import type { CharacterProfile, RosterState } from './profile/profile'
+import type { CharacterProfile, RenderQualityPreset, RosterState } from './profile/profile'
 import { createSaveScheduler } from './persistence/saveScheduler'
 import type { SaveReason } from './persistence/saveScheduler'
 import type { LoadResult, SaveRepository } from './persistence/saveRepository'
@@ -161,6 +164,7 @@ interface DebugState {
     returningHome: boolean
   }
   dungeon: {
+    id: DungeonId
     phase: string
     normalEnemiesDefeated: number
     normalEnemyTotal: number
@@ -196,6 +200,7 @@ interface DebugState {
     defeats: number
     furthestCheckpoint: string
     showTelemetry: boolean
+    renderQuality: RenderQualityPreset
   }
   save: {
     backend: string
@@ -249,7 +254,9 @@ interface EclipseDebugApi {
   toggleClassSelect(open?: boolean): void
   togglePause(open?: boolean): void
   setAudio(settings: Partial<AudioSettings>): void
+  setRenderQuality(preset: RenderQualityPreset): void
   switchClass(classId: PlayerClassId): void
+  switchDungeon(dungeonId: DungeonId): void
   restartRun(): void
   newCharacter(): Promise<void>
   flushSave(): Promise<void>
@@ -263,7 +270,6 @@ declare global {
 }
 
 const MAX_DELTA = 0.05
-const RENDER_PIXEL_RATIO = 0.85
 const BASE_CAMERA_FOV = 44
 const BASE_CAMERA_ASPECT = 16 / 9
 const MAX_CAMERA_FOV = 58
@@ -316,7 +322,7 @@ function mergeActionInputs(
 }
 
 export function createGame(root: HTMLElement, options: CreateGameOptions = {}): RunningGame {
-  document.title = 'PROJECT ECLIPSE | Stage 08'
+  document.title = 'PROJECT ECLIPSE | Stage 09'
 
   const repository = options.repository ?? null
   const initialLoad = options.initialLoad ?? null
@@ -343,7 +349,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
       <div class="brand-subtitle">A DARK FANTASY ACTION RPG</div>
     </div>
-    <div class="stage-label"><span class="stage-dot"></span> STAGE 08 / OFFLINE LOOP</div>
+    <div class="stage-label"><span class="stage-dot"></span> STAGE 09 / ANDROID READY</div>
   `
   shell.append(brand)
 
@@ -416,11 +422,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   location.innerHTML = `
     <span class="location-rule"></span>
     <div>
-      <strong>THE GLOAM SANCTUM</strong>
-      <span>ASHEN WARDEN DUNGEON</span>
+      <strong data-location-name>THE GLOAM SANCTUM</strong>
+      <span data-location-sub>TIER I · ASHEN WARDEN DUNGEON</span>
     </div>
   `
   shell.append(location)
+
+  const portraitNotice = document.createElement('div')
+  portraitNotice.className = 'portrait-notice'
+  portraitNotice.setAttribute('role', 'status')
+  portraitNotice.innerHTML = `
+    <span>ROTATE TO LANDSCAPE FOR BEST EXPERIENCE</span>
+    <button type="button" data-dismiss-portrait aria-label="Dismiss orientation hint">✕</button>
+  `
+  shell.append(portraitNotice)
 
   const controls = document.createElement('div')
   controls.className = 'controls-hint'
@@ -462,6 +477,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const bagCount = combatHud.querySelector<HTMLElement>('[data-bag-count]')
   const classToggle = combatHud.querySelector<HTMLButtonElement>('[data-class-toggle]')
   const menuToggle = combatHud.querySelector<HTMLButtonElement>('[data-menu-toggle]')
+  const locationName = location.querySelector<HTMLElement>('[data-location-name]')
+  const locationSub = location.querySelector<HTMLElement>('[data-location-sub]')
+  const dismissPortrait = portraitNotice.querySelector<HTMLButtonElement>('[data-dismiss-portrait]')
 
   if (
     !fpsValue
@@ -489,9 +507,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     || !bagCount
     || !classToggle
     || !menuToggle
+    || !locationName
+    || !locationSub
+    || !dismissPortrait
   ) {
     throw new Error('The performance panel is missing a required field.')
   }
+
+  const handleDismissPortrait = (): void => {
+    portraitNotice.classList.add('is-dismissed')
+  }
+  dismissPortrait.addEventListener('click', handleDismissPortrait)
 
   const desktopSkillEls = new Map<SkillActionSlot, {
     button: HTMLButtonElement
@@ -510,12 +536,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   debugPanel.hidden = !roster.settings.showTelemetry
 
+  const getEffectivePixelRatio = (): number => {
+    const cap = RENDER_QUALITY_PIXEL_RATIO[roster.settings.renderQuality]
+    return Math.min(window.devicePixelRatio || 1, cap)
+  }
+
   const renderer = new WebGLRenderer({
     canvas,
     antialias: false,
     powerPreference: 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, RENDER_PIXEL_RATIO))
+  renderer.setPixelRatio(getEffectivePixelRatio())
   renderer.setSize(window.innerWidth, window.innerHeight, false)
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = ACESFilmicToneMapping
@@ -523,7 +554,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   renderer.shadowMap.enabled = false
 
   const scene = new Scene()
-  createEnvironment(scene, ARENA_WORLD)
+  const environment = createEnvironment(scene, ARENA_WORLD)
+  environment.setAtmosphere(roster.selectedDungeon)
 
   const gameState = createGameState(roster.selectedClass)
   let playerEntity = getPlayerEntity(gameState)
@@ -534,7 +566,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   )
   applyDerivedStats(playerEntity, derivedStats, true)
 
-  const dungeonState = createDungeonState()
+  const dungeonState = createDungeonState(roster.selectedDungeon)
   const dungeonWorld = createDungeonWorld(ARENA_WORLD)
   const dungeonPresentation: DungeonPresentation = createDungeonPresentation(scene)
   const rewardState = createRewardState()
@@ -564,6 +596,16 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let bossPresentation: BossPresentation | null = null
   const damageNumbers = new DamageNumberPool(scene)
   const combatSystem = new CombatSystem(dungeonWorld.collisionWorld)
+  combatSystem.setHostileDamageMultiplier(getDungeonRoute(roster.selectedDungeon).damageMultiplier)
+
+  const syncDungeonPresentationMeta = (): void => {
+    const route = getDungeonRoute(roster.selectedDungeon)
+    environment.setAtmosphere(route.id)
+    combatSystem.setHostileDamageMultiplier(route.damageMultiplier)
+    locationName.textContent = route.name
+    locationSub.textContent = route.subtitle
+  }
+  syncDungeonPresentationMeta()
 
   const notifications = createNotifications(shell)
   let runXpGained = 0
@@ -592,6 +634,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     })
     pauseMenu.render({
       showTelemetry: roster.settings.showTelemetry,
+      renderQuality: roster.settings.renderQuality,
+      selectedDungeon: roster.selectedDungeon,
       audio: audioEngine.getSettings(),
       audioState: audioEngine.getState(),
       saveStatus: formatSaveStatus(),
@@ -743,7 +787,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     clearHostilePresentations()
     playerEntity = resetGameState(gameState, roster.selectedClass)
     syncDerivedStats(true)
-    resetDungeonState(dungeonState)
+    resetDungeonState(dungeonState, roster.selectedDungeon)
+    syncDungeonPresentationMeta()
     dungeonWorld.closeAllGates()
     resetDungeonPresentation(dungeonPresentation)
     combatSystem.reset()
@@ -782,6 +827,25 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     notifications.notify('HERO SELECTED', 'info', `${def.name} · Level ${profile.progression.level}`)
   }
 
+  const switchDungeon = (nextDungeon: DungeonId): void => {
+    if (nextDungeon === roster.selectedDungeon && !runResultOverlay.isVisible) return
+    roster.selectedDungeon = nextDungeon
+    restartRun()
+    requestSave('settings')
+    void flushSave()
+    const route = getDungeonRoute(nextDungeon)
+    notifications.notify(route.name, 'info', route.subtitle)
+  }
+
+  const applyRenderQuality = (preset: RenderQualityPreset): void => {
+    roster.settings.renderQuality = preset
+    for (const char of Object.values(roster.characters)) char.settings.renderQuality = preset
+    renderer.setPixelRatio(getEffectivePixelRatio())
+    renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight), false)
+    requestSave('settings')
+    refreshInventoryPanel()
+  }
+
   const startNewCharacter = async (): Promise<void> => {
     saveScheduler?.cancelPending()
     await flushSave()
@@ -790,6 +854,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     profile = getActiveCharacter(roster)
     audioEngine.setSettings(roster.settings.audio)
     debugPanel.hidden = !roster.settings.showTelemetry
+    renderer.setPixelRatio(getEffectivePixelRatio())
+    renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight), false)
     rebuildPlayerPresentation(roster.selectedClass)
     restartRun()
     notifications.notify('NEW CHARACTER', 'info', 'Local save cleared · Level 1 Barbarian')
@@ -836,6 +902,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     },
     onOpenInventory: () => inventoryPanel.open(),
     onOpenClassSelect: () => classSelectPanel.open(),
+    onSelectDungeon: (id) => {
+      audioEngine.play('ui-click')
+      switchDungeon(id)
+    },
+    onRenderQualityChange: (preset) => {
+      audioEngine.play('ui-click')
+      applyRenderQuality(preset)
+    },
     onToggleTelemetry: applyTelemetrySetting,
     onAudioChange: applyAudioSettings,
     onOpenChange(open) {
@@ -1028,7 +1102,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     const width = Math.max(1, window.innerWidth)
     const height = Math.max(1, window.innerHeight)
     updateCameraProjection(width, height)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, RENDER_PIXEL_RATIO))
+    renderer.setPixelRatio(getEffectivePixelRatio())
     renderer.setSize(width, height, false)
   }
 
@@ -1189,7 +1263,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (checkpoint && recordCheckpoint(profile, checkpoint)) {
         requestSave('checkpoint')
       }
-      updateRewards(gameState, rewardState, profile, randomSource, handleRewardEvent)
+      const route = getDungeonRoute(dungeonState.id)
+      updateRewards(gameState, rewardState, profile, randomSource, handleRewardEvent, {
+        xpMultiplier: route.xpMultiplier,
+        bonusItemLevel: route.bonusItemLevel,
+        bossGuaranteedRares: route.bossGuaranteedRares,
+      })
 
       if (!runEnded && (gameState.mode === 'victory' || gameState.mode === 'defeat')) {
         runEnded = true
@@ -1448,6 +1527,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       enemies,
       boss: bossState,
       dungeon: {
+        id: dungeonState.id,
         phase: dungeonState.phase,
         normalEnemiesDefeated: dungeonState.normalEnemiesDefeated,
         normalEnemyTotal: dungeonState.normalEnemyTotal,
@@ -1496,6 +1576,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         defeats: profile.dungeon.defeats,
         furthestCheckpoint: profile.dungeon.furthestCheckpoint,
         showTelemetry: profile.settings.showTelemetry,
+        renderQuality: roster.settings.renderQuality,
       },
       save: {
         backend: repository?.kind ?? 'none',
@@ -1656,7 +1737,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       else pauseMenu.close()
     },
     setAudio: applyAudioSettings,
+    setRenderQuality: applyRenderQuality,
     switchClass,
+    switchDungeon,
     restartRun,
     newCharacter: startNewCharacter,
     flushSave,
@@ -1687,6 +1770,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       bagToggle.removeEventListener('click', handleBagToggle)
       classToggle.removeEventListener('click', handleClassToggle)
       menuToggle.removeEventListener('click', handleMenuToggle)
+      dismissPortrait.removeEventListener('click', handleDismissPortrait)
       desktopSkillBar.removeEventListener('click', handleDesktopSkillClick)
       saveScheduler?.dispose()
       audioEngine.dispose()

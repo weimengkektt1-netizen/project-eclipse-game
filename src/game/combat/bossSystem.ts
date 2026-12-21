@@ -15,6 +15,7 @@ export function updateBoss(
   world: ArenaWorld,
   moveDirection: PlanarDirection,
   emit: (event: CombatEvent) => void,
+  damageMultiplier = 1,
 ): void {
   const combat = boss.combat
   const delta = Math.max(0, deltaSeconds)
@@ -133,7 +134,7 @@ export function updateBoss(
       if (!combat.strikeResolved) {
         combat.strikeResolved = true
         if (canBossHitPlayer(boss, player, attack)) {
-          const amount = applyDamage(boss, player, definition[attack].damage)
+          const amount = applyDamage(boss, player, Math.round(definition[attack].damage * damageMultiplier))
           if (amount > 0) {
             emit({
               type: 'playerDamaged',

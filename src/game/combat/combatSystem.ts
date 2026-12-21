@@ -41,6 +41,7 @@ export class CombatSystem {
   private readonly playerMovementDirection = { x: 0, z: 0 }
   private readonly enemyMovementDirection = { x: 0, z: 0 }
   private activeMeleeAttackerId: EnemyId | null = null
+  private hostileDamageMultiplier = 1
 
   constructor(world: ArenaWorld) {
     this.playerWorld = world
@@ -58,6 +59,10 @@ export class CombatSystem {
 
   reset(): void {
     this.activeMeleeAttackerId = null
+  }
+
+  setHostileDamageMultiplier(multiplier: number): void {
+    this.hostileDamageMultiplier = Math.max(0.5, multiplier)
   }
 
   update(
@@ -150,6 +155,7 @@ export class CombatSystem {
           this.activeMeleeAttackerId === null
             || this.activeMeleeAttackerId === entity.id,
           emitWithResource,
+          this.hostileDamageMultiplier,
         )
         if (entity.combat.state === 'attack') {
           this.activeMeleeAttackerId = entity.id
@@ -164,6 +170,7 @@ export class CombatSystem {
           this.bossWorld,
           this.enemyMovementDirection,
           emitWithResource,
+          this.hostileDamageMultiplier,
         )
       }
     }

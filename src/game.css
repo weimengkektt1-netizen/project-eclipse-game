@@ -154,7 +154,7 @@ body {
   z-index: 2;
   top: calc(clamp(68px, 9.5vh, 92px) + env(safe-area-inset-top, 0px));
   left: calc(clamp(20px, 3vw, 42px) + env(safe-area-inset-left, 0px));
-  width: min(214px, calc(50vw - 28px));
+  width: min(246px, calc(50vw - 24px));
   padding: 8px 10px 9px;
   border: 1px solid rgba(191, 176, 154, 0.18);
   background: rgba(11, 15, 21, 0.78);
@@ -1604,21 +1604,24 @@ kbd {
 
 .hud-action-row {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   margin-top: 6px;
 }
 
 .hud-action-row .hud-bag-button {
   flex: 1 1 auto;
+  min-width: 0;
   margin-top: 0;
+  padding: 4px 6px;
+  gap: 5px;
 }
 
 .hud-class-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 5px 8px;
+  gap: 4px;
+  padding: 4px 6px;
   border: 1px solid rgba(204, 184, 152, 0.34);
   background: rgba(20, 25, 34, 0.9);
   color: #e6dccb;
@@ -1917,7 +1920,7 @@ kbd {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 5px 7px;
+  padding: 4px 6px;
   border: 1px solid rgba(204, 184, 152, 0.34);
   background: rgba(20, 25, 34, 0.9);
   color: #e6dccb;
@@ -2170,5 +2173,87 @@ kbd {
 
   .debug-panel .metric strong {
     font-size: 10px;
+  }
+}
+
+
+/* Stage 9: Dungeon Route / Quality Selector Pills & Portrait Orientation Notice */
+
+.pause-pill-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.pause-quality-row {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.pause-pill {
+  padding: 6px 7px;
+  border: 1px solid rgba(196, 180, 156, 0.24);
+  background: rgba(16, 21, 30, 0.9);
+  color: rgba(218, 210, 198, 0.78);
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: border-color 100ms ease, background 100ms ease, color 100ms ease;
+}
+
+.pause-pill:hover {
+  border-color: rgba(226, 184, 118, 0.65);
+  color: #f3e4cb;
+}
+
+.pause-pill.is-active {
+  border-color: #e5be84;
+  background: rgba(108, 72, 38, 0.75);
+  color: #f7ead4;
+  font-weight: 600;
+}
+
+.portrait-notice {
+  position: absolute;
+  z-index: 15;
+  top: calc(92px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(226, 184, 118, 0.52);
+  background: rgba(14, 19, 28, 0.94);
+  color: #f0d7b5;
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.portrait-notice button {
+  padding: 2px 6px;
+  border: 1px solid rgba(206, 186, 156, 0.35);
+  background: rgba(26, 32, 44, 0.9);
+  color: #e6dccb;
+  font: 9px Consolas, monospace;
+  cursor: pointer;
+}
+
+.portrait-notice.is-dismissed {
+  display: none !important;
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .portrait-notice {
+    top: auto;
+    bottom: calc(172px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+  }
+
+  .debug-panel {
+    top: calc(108px + env(safe-area-inset-top, 0px));
+    width: 152px;
+    padding: 8px 9px;
   }
 }

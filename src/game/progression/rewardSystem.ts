@@ -2,7 +2,7 @@ import { getPlayerEntity } from '../simulation/gameState'
 import type { EntityId, GameState, HostileEntityState } from '../simulation/types'
 import { addItem } from '../loot/inventory'
 import type { ItemInstance } from '../loot/items'
-import { rollLoot } from '../loot/lootTable'
+import { rollItem, rollLoot } from '../loot/lootTable'
 import type { LootSource } from '../loot/lootTable'
 import type { RandomSource } from '../loot/random'
 import { XP_REWARDS, grantXp } from './progression'
@@ -47,6 +47,12 @@ export function getRewardSource(entity: HostileEntityState): LootSource {
   return entity.kind === 'boss' ? entity.bossType : entity.enemyType
 }
 
+export interface RewardModifiers {
+  xpMultiplier?: number
+  bonusItemLevel?: number
+  bossGuaranteedRares?: number
+}
+
 /**
  * Grants XP and rolls loot exactly once for each defeated hostile, then resolves pickups.
  * Runs in the simulation step; never touches storage, DOM, or Three.js.
@@ -57,12 +63,13 @@ export function updateRewards(
   profile: CharacterProfile,
   random: RandomSource,
   emit: (event: RewardEvent) => void,
+  modifiers: RewardModifiers = {},
 ): void {
   for (const entity of game.entities.values()) {
     if (entity.kind === 'player' || !entity.components.health.isDead) continue
     if (rewards.rewardedEntityIds.has(entity.id)) continue
     rewards.rewardedEntityIds.add(entity.id)
-    grantEntityRewards(entity, rewards, profile, random, emit)
+    grantEntityRewards(entity, rewards, profile, random, emit, modifiers)
   }
 
   const player = getPlayerEntity(game)
@@ -105,18 +112,24 @@ function grantEntityRewards(
   profile: CharacterProfile,
   random: RandomSource,
   emit: (event: RewardEvent) => void,
+  modifiers: RewardModifiers,
 ): void {
   const source = getRewardSource(entity)
   const position = entity.components.transform.position
-  // Item level is the character level at the moment of the kill.
-  const itemLevel = profile.progression.level
-  const xp = grantXp(profile.progression, XP_REWARDS[source])
+  const itemLevel = profile.progression.level + (modifiers.bonusItemLevel ?? 0)
+  const xpAmount = Math.round(XP_REWARDS[source] * (modifiers.xpMultiplier ?? 1))
+  const xp = grantXp(profile.progression, xpAmount)
   emit({ type: 'xpGained', source, amount: xp.granted, x: position.x, z: position.z })
   if (xp.levelsGained > 0) {
     emit({ type: 'levelUp', level: xp.level, previousLevel: xp.previousLevel })
   }
 
-  const items = rollLoot(source, itemLevel, random, () => allocateItemId(profile))
+  const items = source === 'ashenWarden' && (modifiers.bossGuaranteedRares ?? 1) >= 2
+    ? [
+      rollItem('rare', itemLevel, random, () => allocateItemId(profile)),
+      rollItem('rare', itemLevel, random, () => allocateItemId(profile)),
+    ]
+    : rollLoot(source, itemLevel, random, () => allocateItemId(profile))
   const startAngle = random.next() * Math.PI * 2
   items.forEach((item, index) => {
     const angle = startAngle + (index * Math.PI * 2) / Math.max(1, items.length)

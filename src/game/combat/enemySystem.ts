@@ -21,6 +21,7 @@ export function updateEnemy(
   moveDirection: PlanarDirection,
   canStartAttack: boolean,
   emit: (event: CombatEvent) => void,
+  damageMultiplier = 1,
 ): void {
   const combat = enemy.combat
   const delta = Math.max(0, deltaSeconds)
@@ -127,7 +128,7 @@ export function updateEnemy(
         if (!combat.strikeResolved) {
           combat.strikeResolved = true
           if (canHitPlayer(enemy, player, definition.attackRange)) {
-            const damage = applyDamage(enemy, player, definition.damage)
+            const damage = applyDamage(enemy, player, Math.round(definition.damage * damageMultiplier))
             if (damage > 0) {
               emit({
                 type: 'playerDamaged',

@@ -8,7 +8,7 @@ The first playable vertical slice uses one original dungeon space, one Barbarian
 
 Dependencies below are actual prerequisites, not just sequence numbers. Stages may overlap only when their inputs and validation targets are stable.
 
-**Current status:** Stages 1-8 and the Mobile Controls Foundation are implemented and build cleanly with 0 new npm dependencies. The complete offline single-player loop is in place: three playable classes (Barbarian, Wizard, Demon Hunter) each with distinct silhouettes, resources (Rage/Mana/Focus), Dodges, and **all 4 active skill slots** (12 tested skills with cooldown/resource feedback, buffs, shields, and enemy slow), XP/levels, randomized loot drops, 12-slot inventory & 3-slot equipment, Pause Menu, original procedural Web Audio with mute/volume controls, and versioned multi-class IndexedDB persistence (`v3`). Twenty-three automated unit tests pass via `npm test`, and live desktop (`1280x720`) and mobile-landscape (`720x450`) browser verification passed with 0 console errors. Stage 9 (physical Android device readiness, native multitouch, safe-area/cutout validation, and sustained on-device 30 FPS benchmarking) has not started.
+**Current status:** Stages 1-9 implementation is complete and verified in desktop and mobile-emulated production builds (`npm run build`, 26/26 unit tests via `npm test`, and live Vite production preview at `http://localhost:4173/project-eclipse-game/` with 0 console/network errors). Stage 9 adds offline PWA delivery (`manifest.webmanifest`, `sw.js`, production SW registration), Vite/Rolldown Three.js vendor chunk splitting (`index` ~157 kB / `vendor-three` ~546 kB), a persisted `LOW / BALANCED / HIGH` render quality preset (`0.65× / 0.85× / 1.0×` DPR caps), a dismissible portrait orientation notice, GitHub Actions CI test gating before Pages deploy, and a second playable Tier II dungeon route (**The Cinder Vault** with volcanic atmosphere, 4-enemy waves, scaled Elite/Cinder Warden Boss, +50% XP, +1 item level, and dual guaranteed Rare Boss drops). Physical Android device verification (real hardware 30 FPS/memory/thermal profiling, native multitouch, and display cutouts) remains the final open hardware gate; Stage 10 multiplayer planning remains unstarted.
 
 ## Stage 0 - Preproduction and scope approval
 
@@ -293,22 +293,23 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Verified `720x450` mobile-landscape layout: all 4 named touch skill buttons (`CLEAVE/ROAR/SLAM/WARD`, `VOLLEY/SNARE/SNIPE/SURGE`), single-line `BAG 0 / 12` + `HERO` + `MENU` row clear of joystick, readable mobile Pause Menu, and untruncated telemetry coordinates.
 - Remaining unverified gates (carried into Stage 9): physical Android device testing (native multitouch, mobile browser Web Audio gesture/backgrounding on device, safe-area cutouts, and sustained 30 FPS/memory/thermal profiling).
 
-## Stage 9 - Android readiness and distribution
+## Stage 9 - Android readiness, offline PWA delivery, and Tier II dungeon — implemented; physical-device gate open
 
 **Deliverables**
 
-- Produce a normal Vite production build and document the approved browser/PWA delivery approach. No native wrapper or store release is assumed.
-- Validate local assets, orientation/responsive behavior, safe areas, input, persistence, memory, and sustained frame pacing on the agreed low-end and mid-range Android devices.
-- Keep single-HTML packaging optional and separate from the supported mobile delivery path.
+- Added offline-capable landscape PWA delivery (`public/manifest.webmanifest`, `public/sw.js`, `src/game/pwa/registerSw.ts`, and mobile/PWA meta tags in `index.html`) using relative paths compatible with both localhost and GitHub Pages (`/project-eclipse-game/`).
+- Configured Vite 8 / Rolldown chunk splitting (`vite.config.ts`) separating Three.js (`vendor-three` ~546 kB / 135 kB gzip) from application code (`index` ~157 kB / 47 kB gzip), and added `npm test` to `.github/workflows/deploy-pages.yml` before Pages deployment.
+- Added persisted `LOW (0.65×)` / `BALANCED (0.85×)` / `HIGH (1.0×)` render quality presets in `PauseMenu` for low-end and mid-range Android devices, plus a non-blocking dismissible portrait orientation notice (`390x844` / portrait phones).
+- Added a second playable Tier II dungeon route (**The Cinder Vault** in `src/game/dungeon/dungeonRoutes.ts`) selectable in `PauseMenu` and persisted in `RosterState.selectedDungeon`: shifts scene fog/lighting to warm volcanic ember hues, spawns 4-enemy waves and scaled Elite/Cinder Warden Boss (`1.35×` / `1.45×` HP, `1.25×` damage), and awards `+50%` XP, `+1` item level, and 2 guaranteed Rare Boss drops.
 
 **Dependencies:** Stages 1-8 reviewed; approved Android browser/runtime and test devices.
 
-**Testing / acceptance**
+**Testing / acceptance completed**
 
-- Replay the offline game on actual Android devices in landscape, including a different aspect ratio and safe-area/cutout conditions.
-- Verify all class actions, multi-touch, browser/system gesture conflicts, audio, saves, and resume after backgrounding on-device.
-- Measure sustained frame pacing with device/browser, scene, viewport, render scale, memory, and thermal observations. The minimum target remains 30 FPS; report misses and keep acceptance open rather than claim success.
-- Confirm production assets load locally and save behavior matches the localhost build.
+- `npm run build` passes cleanly with code-split production bundles (`index-62RdCZIS.js` 156.69 kB, `vendor-three-C09pguS3.js` 545.90 kB, `index-C-bhmnc3.css` 33.02 kB; 0 new npm dependencies).
+- `npm test` passes 26/26 automated unit tests (`stage6` + `stage7` + `stage8` + `stage9`): Tier II Cinder Vault 4-enemy/Elite/Cinder Warden scaling & dual-rare rewards, `selectedDungeon` & `renderQuality` persistence, and PWA manifest/Service Worker validation.
+- Live production-preview verification (`npm run preview` at `http://localhost:4173/project-eclipse-game/`, `1280x720` and `390x844`) passed with 0 console/page errors and 0 failed network requests: verified code-split bundle loading, Cinder Vault atmosphere shift & 4-enemy Cinder Hall wave, `LOW (0.65×)` render quality + Cinder Vault + Wizard `HP / MANA` persistence across reload, dismissible portrait banner, and clean `NEW CHARACTER` reset.
+- **Remaining physical-device acceptance gate (unverified):** replay on agreed low-end and mid-range physical Android devices in landscape (installable PWA / Chrome offline launch, real multitouch, display cutout safe areas, background/resume Web Audio, and sustained ≥30 FPS / memory / thermal measurements).
 
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 

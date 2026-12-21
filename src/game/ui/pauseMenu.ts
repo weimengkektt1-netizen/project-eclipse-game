@@ -1,7 +1,11 @@
 import type { AudioSettings } from '../audio/audioEngine'
+import type { DungeonId } from '../dungeon/types'
+import type { RenderQualityPreset } from '../profile/profile'
 
 export interface PauseMenuView {
   showTelemetry: boolean
+  renderQuality: RenderQualityPreset
+  selectedDungeon: DungeonId
   audio: Readonly<AudioSettings>
   audioState: string
   saveStatus: string
@@ -15,6 +19,8 @@ export interface PauseMenuCallbacks {
   onRestartRun(): void
   onOpenInventory(): void
   onOpenClassSelect(): void
+  onSelectDungeon(id: DungeonId): void
+  onRenderQualityChange(preset: RenderQualityPreset): void
   onToggleTelemetry(show: boolean): void
   onAudioChange(next: Partial<AudioSettings>): void
   onOpenChange(open: boolean): void
@@ -77,8 +83,24 @@ export function createPauseMenu(
 
       <div class="pause-section">
         <div class="pause-section-heading">
-          <span>DISPLAY &amp; LOCAL STORAGE</span>
+          <span>DUNGEON ROUTE</span>
+          <em data-dungeon-tier>TIER I</em>
+        </div>
+        <div class="pause-pill-row" role="group" aria-label="Select dungeon route">
+          <button class="pause-pill" type="button" data-dungeon-choice="gloamSanctum">GLOAM SANCTUM · TIER I</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">CINDER VAULT · TIER II (+50% XP)</button>
+        </div>
+      </div>
+
+      <div class="pause-section">
+        <div class="pause-section-heading">
+          <span>DISPLAY &amp; PERFORMANCE</span>
           <em data-save-status>OFFLINE</em>
+        </div>
+        <div class="pause-pill-row pause-quality-row" role="group" aria-label="Render quality preset">
+          <button class="pause-pill" type="button" data-quality-choice="low">LOW (0.65×)</button>
+          <button class="pause-pill" type="button" data-quality-choice="balanced">BALANCED (0.85×)</button>
+          <button class="pause-pill" type="button" data-quality-choice="high">HIGH (1.0×)</button>
         </div>
         <label class="pause-toggle">
           <input type="checkbox" data-telemetry />
@@ -113,7 +135,10 @@ export function createPauseMenu(
   const sfxLabel = query('[data-sfx-label]')
   const sfxSlider = query<HTMLInputElement>('[data-sfx-slider]')
   const saveStatus = query('[data-save-status]')
+  const dungeonTier = query('[data-dungeon-tier]')
   const telemetryToggle = query<HTMLInputElement>('[data-telemetry]')
+  const dungeonButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-dungeon-choice]')]
+  const qualityButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-quality-choice]')]
 
   let isOpen = false
   let lastView: PauseMenuView | null = null
@@ -128,7 +153,20 @@ export function createPauseMenu(
   }
 
   const handleOverlayClick = (event: MouseEvent): void => {
-    if (event.target === overlay) setOpen(false)
+    if (event.target === overlay) {
+      setOpen(false)
+      return
+    }
+    const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button') : null
+    if (!target) return
+    if (target.dataset.dungeonChoice) {
+      setOpen(false)
+      callbacks.onSelectDungeon(target.dataset.dungeonChoice as DungeonId)
+      return
+    }
+    if (target.dataset.qualityChoice) {
+      callbacks.onRenderQualityChange(target.dataset.qualityChoice as RenderQualityPreset)
+    }
   }
   const handleResume = (): void => {
     setOpen(false)
@@ -185,6 +223,13 @@ export function createPauseMenu(
     masterSlider.disabled = view.audio.muted
     sfxSlider.disabled = view.audio.muted
     saveStatus.textContent = view.saveStatus
+    dungeonTier.textContent = view.selectedDungeon === 'cinderVault' ? 'TIER II' : 'TIER I'
+    for (const btn of dungeonButtons) {
+      btn.classList.toggle('is-active', btn.dataset.dungeonChoice === view.selectedDungeon)
+    }
+    for (const btn of qualityButtons) {
+      btn.classList.toggle('is-active', btn.dataset.qualityChoice === view.renderQuality)
+    }
     telemetryToggle.checked = view.showTelemetry
   }
 

@@ -1,13 +1,15 @@
-import type { DungeonState } from './types'
+import { getDungeonRoute } from './dungeonRoutes'
+import type { DungeonId, DungeonState } from './types'
 
-export function createDungeonState(): DungeonState {
+export function createDungeonState(id: DungeonId = 'gloamSanctum'): DungeonState {
+  const route = getDungeonRoute(id)
   return {
-    id: 'gloamSanctum',
-    name: 'THE GLOAM SANCTUM',
+    id,
+    name: route.name,
     phase: 'entrance',
     normalEnemyIds: [],
     normalEnemiesDefeated: 0,
-    normalEnemyTotal: 3,
+    normalEnemyTotal: route.normalSpawns.length,
     eliteEnemyId: null,
     bossEntityId: null,
     openedGates: {
@@ -19,10 +21,15 @@ export function createDungeonState(): DungeonState {
   }
 }
 
-export function resetDungeonState(state: DungeonState): void {
+export function resetDungeonState(state: DungeonState, id?: DungeonId): void {
+  const nextId = id ?? state.id
+  const route = getDungeonRoute(nextId)
+  state.id = nextId
+  state.name = route.name
   state.phase = 'entrance'
   state.normalEnemyIds.length = 0
   state.normalEnemiesDefeated = 0
+  state.normalEnemyTotal = route.normalSpawns.length
   state.eliteEnemyId = null
   state.bossEntityId = null
   state.openedGates.combatGate = false
