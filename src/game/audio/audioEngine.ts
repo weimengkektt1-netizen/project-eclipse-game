@@ -32,6 +32,9 @@ export type AudioEngineState = 'unavailable' | 'uninitialized' | 'suspended' | '
 export class AudioEngine implements CombatAudioSink {
   private context: AudioContext | null = null
   private masterGain: GainNode | null = null
+  private bgmGain: GainNode | null = null
+  private bgmTimer: number | null = null
+  private bgmStep = 0
   private noiseBuffer: AudioBuffer | null = null
   private settings: AudioSettings
   private unlocked = false
@@ -63,8 +66,12 @@ export class AudioEngine implements CombatAudioSink {
         this.context = new AudioCtx()
         this.masterGain = this.context.createGain()
         this.masterGain.connect(this.context.destination)
+        this.bgmGain = this.context.createGain()
+        this.bgmGain.gain.value = 0.16
+        this.bgmGain.connect(this.masterGain)
         this.syncGain()
         this.noiseBuffer = createNoiseBuffer(this.context)
+        this.startGothicAmbience()
       } catch {
         this.context = null
         return
@@ -127,12 +134,14 @@ export class AudioEngine implements CombatAudioSink {
         this.playTone(t, 'triangle', 580, 260, 0.09, 0.14)
         return
       case 'attack-hit':
-        this.playNoise(t, 0.06, 1200, 0.16)
-        this.playTone(t, 'square', 170, 68, 0.07, 0.15)
+        this.playNoise(t, 0.075, 1350, 0.19)
+        this.playTone(t, 'sine', 115, 42, 0.09, 0.24)
+        this.playTone(t, 'square', 220, 88, 0.065, 0.13)
         return
       case 'skill-cleave':
-        this.playNoise(t, 0.22, 480, 0.24)
-        this.playTone(t, 'sawtooth', 140, 46, 0.24, 0.22)
+        this.playNoise(t, 0.26, 520, 0.26)
+        this.playTone(t, 'sine', 95, 34, 0.26, 0.28)
+        this.playTone(t, 'sawtooth', 165, 52, 0.24, 0.2)
         return
       case 'skill-nova':
         this.playTone(t, 'sine', 260, 520, 0.24, 0.16)
@@ -183,8 +192,11 @@ export class AudioEngine implements CombatAudioSink {
         this.playTone(t, 'sine', 520, 740, 0.1, 0.12)
         return
       case 'rare-drop':
-        this.playTone(t, 'sine', 587, 880, 0.18, 0.16)
-        this.playTone(t + 0.1, 'triangle', 880, 1175, 0.24, 0.14)
+        // Majestic dark-fantasy legendary chime chord fanfare (D5 - A5 - D6 - F6)
+        this.playTone(t, 'sine', 587.3, 587.3, 0.45, 0.16)
+        this.playTone(t + 0.07, 'triangle', 880, 880, 0.42, 0.15)
+        this.playTone(t + 0.15, 'sine', 1174.7, 1174.7, 0.52, 0.16)
+        this.playTone(t + 0.24, 'triangle', 1396.9, 1396.9, 0.55, 0.11)
         return
       case 'equip':
         this.playTone(t, 'triangle', 340, 460, 0.08, 0.11)
@@ -212,10 +224,15 @@ export class AudioEngine implements CombatAudioSink {
       window.removeEventListener('keydown', this.handleGesture)
       document.removeEventListener('visibilitychange', this.handleVisibilityChange)
     }
+    if (this.bgmTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.bgmTimer)
+      this.bgmTimer = null
+    }
     if (this.context) {
       void this.context.close().catch(() => {})
       this.context = null
       this.masterGain = null
+      this.bgmGain = null
       this.noiseBuffer = null
     }
   }
@@ -231,6 +248,59 @@ export class AudioEngine implements CombatAudioSink {
     } else if (this.unlocked && !this.settings.muted && this.context.state === 'suspended') {
       void this.context.resume().catch(() => {})
     }
+  }
+
+  private startGothicAmbience(): void {
+    if (this.bgmTimer !== null || typeof window === 'undefined') return
+    // Slow solemn D-minor dark cathedral organ/cello progression + distant war-drum pulse
+    const progression: ReadonlyArray<readonly [number, number, number]> = [
+      [73.42, 110.0, 174.61], // Dm
+      [58.27, 87.31, 174.61], // Bb
+      [65.41, 98.0, 196.0],   // C
+      [55.0, 82.41, 164.81],  // A
+    ]
+    const playBar = (): void => {
+      if (this.disposed || this.settings.muted || !this.context || !this.bgmGain || this.context.state !== 'running') {
+        return
+      }
+      const t = this.context.currentTime
+      const chord = progression[this.bgmStep % progression.length]
+      this.bgmStep += 1
+      for (const freq of chord) {
+        const osc = this.context.createOscillator()
+        const filter = this.context.createBiquadFilter()
+        const gain = this.context.createGain()
+        osc.type = 'sawtooth'
+        osc.frequency.setValueAtTime(freq, t)
+        filter.type = 'lowpass'
+        filter.frequency.setValueAtTime(260, t)
+        filter.frequency.linearRampToValueAtTime(420, t + 1.8)
+        filter.frequency.linearRampToValueAtTime(220, t + 3.8)
+        gain.gain.setValueAtTime(0.0001, t)
+        gain.gain.linearRampToValueAtTime(0.14, t + 0.9)
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.95)
+        osc.connect(filter)
+        filter.connect(gain)
+        gain.connect(this.bgmGain)
+        osc.start(t)
+        osc.stop(t + 4.0)
+      }
+      // Subtle solemn cathedral war-drum thud on beat 1
+      const drumOsc = this.context.createOscillator()
+      const drumGain = this.context.createGain()
+      drumOsc.type = 'sine'
+      drumOsc.frequency.setValueAtTime(64, t)
+      drumOsc.frequency.exponentialRampToValueAtTime(34, t + 0.45)
+      drumGain.gain.setValueAtTime(0.001, t)
+      drumGain.gain.linearRampToValueAtTime(0.28, t + 0.03)
+      drumGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55)
+      drumOsc.connect(drumGain)
+      drumGain.connect(this.bgmGain)
+      drumOsc.start(t)
+      drumOsc.stop(t + 0.58)
+    }
+    playBar()
+    this.bgmTimer = window.setInterval(playBar, 3900)
   }
 
   private syncGain(): void {

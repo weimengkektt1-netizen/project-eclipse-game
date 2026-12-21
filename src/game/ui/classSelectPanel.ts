@@ -17,6 +17,12 @@ export interface ClassSelectPanel {
   dispose(): void
 }
 
+const CLASS_ZH: Readonly<Record<PlayerClassId, string>> = {
+  barbarian: '野蛮人',
+  wizard: '法师',
+  demonHunter: '恶魔猎手',
+}
+
 export function createClassSelectPanel(
   container: HTMLElement,
   callbacks: ClassSelectCallbacks,
@@ -28,13 +34,13 @@ export function createClassSelectPanel(
   overlay.setAttribute('aria-modal', 'true')
   overlay.setAttribute('aria-labelledby', 'class-select-title')
   overlay.innerHTML = `
-    <section class="class-select-panel">
+    <section class="class-select-panel diablo-ornate">
       <header class="class-select-header">
         <div>
-          <h2 id="class-select-title">SELECT HERO</h2>
-          <span class="class-select-subtitle">EACH CLASS KEEPS ITS OWN LEVEL, GEAR, AND SAVED PROGRESS</span>
+          <h2 id="class-select-title">选择英雄职业</h2>
+          <span class="class-select-subtitle">三大职业各自独立保存等级、神装、天赋与传奇宝石进度</span>
         </div>
-        <button class="inventory-close" type="button" data-close aria-label="Close class select">✕ <kbd>C</kbd></button>
+        <button class="inventory-close" type="button" data-close aria-label="关闭职业选择">✕ <kbd>C</kbd></button>
       </header>
       <div class="class-cards" data-cards></div>
     </section>
@@ -91,29 +97,29 @@ export function createClassSelectPanel(
       card.classList.toggle('is-selected', isSelected)
       card.innerHTML = `
         <div class="class-card-hero-head">
-          <div class="class-card-portrait">${getHeroPortrait(classId, 52)}</div>
+          <div class="class-card-portrait">${getHeroPortrait(classId, 58)}</div>
           <div class="class-card-head-meta">
             <div class="class-card-top">
               <span class="class-card-role">${def.role}</span>
-              <span class="class-card-level">LVL ${char.progression.level}</span>
+              <span class="class-card-level">Lv.${char.progression.level}</span>
             </div>
-            <h3>${def.name.toUpperCase()}</h3>
+            <h3>${CLASS_ZH[classId]}</h3>
           </div>
         </div>
         <dl class="class-card-metrics">
-          <div><dt>VITALITY</dt><dd>${def.health.maximum}</dd></div>
-          <div><dt>RESOURCE</dt><dd>${def.resource.label}</dd></div>
-          <div><dt>SPEED</dt><dd>${def.movementSpeed.toFixed(2)}</dd></div>
-          <div><dt>CLEARS</dt><dd>${char.dungeon.clears}</dd></div>
+          <div><dt>基础生命</dt><dd>${def.health.maximum}</dd></div>
+          <div><dt>能量体系</dt><dd>${def.resource.label}</dd></div>
+          <div><dt>移速</dt><dd>${def.movementSpeed.toFixed(2)}</dd></div>
+          <div><dt>通关次数</dt><dd>${char.dungeon.clears}</dd></div>
         </dl>
         <div class="class-card-kit">
-          <div><strong>BASIC · ${def.basicAttackName}</strong><span>${def.basicAttackSummary}</span></div>
-          <div><strong>[1] ${def.skills.skill1.name}</strong><span>${def.skills.skill1.description} (${def.skills.skill1.cost} ${def.resource.label})</span></div>
+          <div><strong>普攻 · ${def.basicAttackName}</strong><span>${def.basicAttackSummary}</span></div>
+          <div><strong>[1] ${def.skills.skill1.name}</strong><span>${def.skills.skill1.description}</span></div>
           <div><strong>[2] ${def.skills.skill2.name}</strong><span>${def.skills.skill2.description}</span></div>
-          <div><strong>[3] ${def.skills.skill3.name} · [4] ${def.skills.skill4.name}</strong><span>${def.skills.skill3.shortLabel} (${def.skills.skill3.cost}) / ${def.skills.skill4.shortLabel} (${def.skills.skill4.cost})</span></div>
+          <div><strong>[3] ${def.skills.skill3.name} · [4] ${def.skills.skill4.name}</strong><span>${def.skills.skill3.shortLabel} / ${def.skills.skill4.shortLabel}</span></div>
         </div>
-        <button class="inventory-button class-select-cta" type="button" data-select-class="${classId}" ${isSelected ? 'disabled' : ''}>
-          ${isSelected ? 'ACTIVE HERO' : `PLAY ${def.name.toUpperCase()}`}
+        <button class="${isSelected ? 'inventory-button inventory-button-quiet' : 'diablo-gold-btn'} class-select-cta" type="button" data-select-class="${classId}" ${isSelected ? 'disabled' : ''}>
+          ${isSelected ? '当前出战英雄' : `切换为 ${CLASS_ZH[classId]}`}
         </button>
       `
       return card

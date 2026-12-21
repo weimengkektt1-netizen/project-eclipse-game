@@ -77,6 +77,20 @@ export function getClassIcon(classId: PlayerClassId, size = 18): string {
   }
 }
 
+const EQUIPMENT_ART_FILES: Readonly<Record<EquipmentSlot, string>> = {
+  weapon: 'eq-weapon.jpg',
+  armor: 'eq-armor.jpg',
+  amulet: 'eq-amulet.jpg',
+}
+
+export function getEquipmentArtUrl(slot: EquipmentSlot): string {
+  return artAssetUrl(EQUIPMENT_ART_FILES[slot])
+}
+
+export function getEquipmentIcon(slot: EquipmentSlot, size = 44): string {
+  return `<img class="painted-eq-art" src="${getEquipmentArtUrl(slot)}" width="${size}" height="${size}" alt="" draggable="false" loading="eager" />`
+}
+
 export function getSlotIcon(slot: EquipmentSlot, size = 18): string {
   switch (slot) {
     case 'weapon':
@@ -106,13 +120,7 @@ export function getSkillIcon(skillId: ClassSkillId | 'basic' | 'dodge' | 'ultima
   const g = uid('sk')
   switch (skillId) {
     case 'sunderCleave':
-      return iconBox(`
-        <defs><radialGradient id="${g}" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#8c2618"/><stop offset="100%" stop-color="#1b0d10"/></radialGradient></defs>
-        <rect x="2" y="2" width="44" height="44" rx="8" fill="url(#${g})" stroke="#e08946" stroke-width="2"/>
-        <path d="M9 34 C15 16 28 11 40 13 C31 18 22 26 17 37 Z" fill="#ff6f38"/>
-        <path d="M12 31 C18 18 29 14 39 15" fill="none" stroke="#ffe18c" stroke-width="2.8" stroke-linecap="round"/>
-        <path d="M15 37 L35 17" stroke="#d8e0e8" stroke-width="3" stroke-linecap="round"/>
-      `, size)
+      return `<img class="painted-skill-art" src="${artAssetUrl('skill-cleave.jpg')}" width="${size}" height="${size}" alt="" draggable="false" loading="eager" />`
     case 'ironRoar':
       return iconBox(`
         <defs><radialGradient id="${g}" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#9e4d18"/><stop offset="100%" stop-color="#1c110d"/></radialGradient></defs>
@@ -137,13 +145,7 @@ export function getSkillIcon(skillId: ClassSkillId | 'basic' | 'dodge' | 'ultima
         <path d="M24 17 V31 M17 24 H31" stroke="#ff828e" stroke-width="4" stroke-linecap="round"/>
       `, size)
     case 'eclipseNova':
-      return iconBox(`
-        <defs><radialGradient id="${g}" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#5d38c4"/><stop offset="100%" stop-color="#110e29"/></radialGradient></defs>
-        <rect x="2" y="2" width="44" height="44" rx="8" fill="url(#${g})" stroke="#9e82ff" stroke-width="2"/>
-        <circle cx="24" cy="24" r="14" fill="none" stroke="#7cb8ff" stroke-width="2.2" opacity="0.8"/>
-        <path d="M24 7 L28 19 L41 24 L28 29 L24 41 L20 29 L7 24 L20 19 Z" fill="#b49cff"/>
-        <circle cx="24" cy="24" r="5" fill="#ffffff"/>
-      `, size)
+      return `<img class="painted-skill-art" src="${artAssetUrl('skill-nova.jpg')}" width="${size}" height="${size}" alt="" draggable="false" loading="eager" />`
     case 'frostRing':
       return iconBox(`
         <defs><radialGradient id="${g}" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#1c6e9e"/><stop offset="100%" stop-color="#0d1b2e"/></radialGradient></defs>
@@ -167,12 +169,7 @@ export function getSkillIcon(skillId: ClassSkillId | 'basic' | 'dodge' | 'ultima
         <polygon points="24,15 31,24 24,33 17,24" fill="#c7f2ff"/>
       `, size)
     case 'piercingVolley':
-      return iconBox(`
-        <defs><radialGradient id="${g}" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#8c4e18"/><stop offset="100%" stop-color="#1c120d"/></radialGradient></defs>
-        <rect x="2" y="2" width="44" height="44" rx="8" fill="url(#${g})" stroke="#f2b252" stroke-width="2"/>
-        <path d="M9 33 L37 13 M9 24 H39 M9 15 L37 35" stroke="#ffd26a" stroke-width="2.8" stroke-linecap="round"/>
-        <polygon points="41,24 34,20 35,24 34,28" fill="#ffffff"/>
-      `, size)
+      return `<img class="painted-skill-art" src="${artAssetUrl('skill-volley.jpg')}" width="${size}" height="${size}" alt="" draggable="false" loading="eager" />`
     case 'caltropSnare':
       return iconBox(`
         <defs><radialGradient id="${g}" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#5c2838"/><stop offset="100%" stop-color="#180e16"/></radialGradient></defs>

@@ -33,7 +33,7 @@ import type { DerivedStats } from '../progression/stats'
 import { SKILL_SLOTS, getClassDefinition } from '../simulation/classes'
 import { ULTIMATE_DEFINITIONS } from '../combat/ultimateSystem'
 import { getAttackTuning } from '../combat/attackSystem'
-import { getGemIcon, getHeroPortrait, getSkillIcon, getSlotIcon, getUiIcon } from './icons'
+import { getEquipmentIcon, getGemIcon, getHeroPortrait, getSkillIcon, getSlotIcon, getUiIcon } from './icons'
 import { createHeroShowcase } from './heroPreviewCanvas'
 import type { CharacterProfile } from '../profile/profile'
 import type { PlayerClassId } from '../simulation/types'
@@ -414,12 +414,21 @@ export function createInventoryPanel(
         button.dataset.rarity = item.rarity
       }
       button.classList.toggle('is-selected', !!item && item.id === selectedId)
+      const row = document.createElement('div')
+      row.className = 'equipment-slot-row'
+      const thumb = document.createElement('span')
+      thumb.className = 'equipment-slot-thumb'
+      thumb.innerHTML = item ? getEquipmentIcon(slot, 34) : getSlotIcon(slot, 20)
+      const textWrap = document.createElement('div')
+      textWrap.className = 'equipment-slot-text'
       const label = document.createElement('span')
       label.className = 'equipment-slot-label'
-      label.innerHTML = `${getSlotIcon(slot, 13)} ${SLOT_SHORT[slot]}`
+      label.textContent = SLOT_SHORT[slot]
       const name = document.createElement('strong')
       name.textContent = item ? getItemDisplayName(item) : '空槽位'
-      button.append(label, name)
+      textWrap.append(label, name)
+      row.append(thumb, textWrap)
+      button.append(row)
       button.setAttribute('aria-label', `${SLOT_SHORT[slot]}: ${item ? getItemDisplayName(item) : '空'}`)
       return button
     }))
@@ -633,13 +642,17 @@ export function createInventoryPanel(
         cell.dataset.itemId = item.id
         cell.dataset.rarity = item.rarity
         cell.classList.toggle('is-selected', item.id === selectedId)
+        cell.classList.add('has-art')
+        const artWrap = document.createElement('span')
+        artWrap.className = 'inventory-cell-art'
+        artWrap.innerHTML = getEquipmentIcon(item.slot, 54)
         const slot = document.createElement('span')
         slot.className = 'inventory-cell-slot'
-        slot.innerHTML = `${getSlotIcon(item.slot, 13)} ${SLOT_SHORT[item.slot]}`
+        slot.textContent = SLOT_SHORT[item.slot]
         const level = document.createElement('em')
         const upg = getItemUpgradeLevel(item)
-        level.textContent = upg > 0 ? `★+${upg} i${item.itemLevel}` : `i${item.itemLevel}`
-        cell.append(slot, level)
+        level.textContent = upg > 0 ? `+${upg} · ${item.itemLevel}` : `Lv.${item.itemLevel}`
+        cell.append(artWrap, slot, level)
         const delta = compareWithEquipped(item, inventory.equipment[item.slot])
         const score = delta.attackPower * 2
           + delta.maxHealth * 0.5
@@ -674,17 +687,26 @@ export function createInventoryPanel(
     const isEquipped = inventory.equipment[item.slot]?.id === item.id
     const nodes: HTMLElement[] = []
 
+    const detailHead = document.createElement('div')
+    detailHead.className = 'inventory-detail-head'
+    const iconBox = document.createElement('span')
+    iconBox.className = 'inventory-detail-art'
+    iconBox.dataset.rarity = item.rarity
+    iconBox.innerHTML = getEquipmentIcon(item.slot, 52)
+    const headText = document.createElement('div')
+
     const name = document.createElement('strong')
     name.className = 'inventory-item-name'
     name.dataset.rarity = item.rarity
     name.textContent = getItemDisplayName(item)
-    nodes.push(name)
 
     const meta = document.createElement('span')
     meta.className = 'inventory-item-meta'
     const upg = getItemUpgradeLevel(item)
     meta.textContent = `${RARITY_ZH[item.rarity] ?? item.rarity}${SLOT_SHORT[item.slot]} · 装等 ${item.itemLevel}${upg > 0 ? ` · 强化 +${upg}` : ''}${isEquipped ? ' · 已穿戴' : ''}`
-    nodes.push(meta)
+    headText.append(name, meta)
+    detailHead.append(iconBox, headText)
+    nodes.push(detailHead)
 
     const lines = document.createElement('ul')
     lines.className = 'inventory-item-stats'

@@ -51,78 +51,78 @@ export function createPauseMenu(
   overlay.setAttribute('aria-modal', 'true')
   overlay.setAttribute('aria-labelledby', 'pause-title')
   overlay.innerHTML = `
-    <section class="pause-panel">
+    <section class="pause-panel diablo-ornate">
       <header class="pause-header">
         <div>
-          <h2 id="pause-title">PAUSED</h2>
-          <span class="pause-subtitle" data-hero-meta>LEVEL 1 BARBARIAN · 0 CLEARS</span>
+          <h2 id="pause-title">圣所菜单</h2>
+          <span class="pause-subtitle" data-hero-meta>Lv.1 野蛮人 · 0 次通关</span>
         </div>
-        <button class="inventory-close" type="button" data-resume aria-label="Resume game">RESUME <kbd>ESC</kbd></button>
+        <button class="inventory-close" type="button" data-resume aria-label="继续冒险">继续 <kbd>ESC</kbd></button>
       </header>
 
       <div class="pause-actions">
-        <button class="inventory-button" type="button" data-resume-primary>RESUME GAME</button>
-        <button class="inventory-button inventory-button-quiet" type="button" data-open-inventory>INVENTORY <kbd>I</kbd></button>
-        <button class="inventory-button inventory-button-quiet" type="button" data-open-class>SELECT HERO <kbd>C</kbd></button>
-        <button class="inventory-button inventory-button-quiet" type="button" data-restart>RESTART DUNGEON</button>
-        <button class="inventory-button inventory-button-quiet pause-lobby-btn" type="button" data-return-lobby hidden>CHARACTER LOBBY</button>
+        <button class="diablo-gold-btn" type="button" data-resume-primary>继续冒险</button>
+        <button class="inventory-button inventory-button-quiet" type="button" data-open-inventory>英雄圣典 <kbd>I</kbd></button>
+        <button class="inventory-button inventory-button-quiet" type="button" data-open-class>切换英雄 <kbd>C</kbd></button>
+        <button class="inventory-button inventory-button-quiet" type="button" data-restart>重置副本</button>
+        <button class="inventory-button inventory-button-quiet pause-lobby-btn" type="button" data-return-lobby hidden>返回英雄殿堂</button>
       </div>
 
       <div class="pause-section">
         <div class="pause-section-heading">
-          <span>AUDIO · ORIGINAL PROCEDURAL SFX</span>
-          <em data-audio-state>READY</em>
+          <span>音效与暗黑哥特配乐</span>
+          <em data-audio-state>就绪</em>
         </div>
         <label class="pause-toggle">
           <input type="checkbox" data-audio-muted />
-          <span>MUTE ALL AUDIO</span>
+          <span>全局静音</span>
         </label>
         <label class="pause-slider">
-          <span>MASTER VOLUME <strong data-master-label>70%</strong></span>
+          <span>主音量 <strong data-master-label>70%</strong></span>
           <input type="range" min="0" max="100" step="5" value="70" data-master-slider />
         </label>
         <label class="pause-slider">
-          <span>EFFECTS VOLUME <strong data-sfx-label>80%</strong></span>
+          <span>战斗音效 <strong data-sfx-label>80%</strong></span>
           <input type="range" min="0" max="100" step="5" value="80" data-sfx-slider />
         </label>
       </div>
 
       <div class="pause-section">
         <div class="pause-section-heading">
-          <span>DUNGEON ROUTE</span>
-          <em data-dungeon-tier>TIER I</em>
+          <span>秘境副本选择</span>
+          <em data-dungeon-tier>一阶秘境</em>
         </div>
-        <div class="pause-pill-row" role="group" aria-label="Select dungeon route">
-          <button class="pause-pill" type="button" data-dungeon-choice="gloamSanctum">GLOAM SANCTUM · T1</button>
-          <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">CINDER VAULT · T2 (+50%)</button>
-          <button class="pause-pill" type="button" data-dungeon-choice="eclipseSpire">ECLIPSE SPIRE · T3 (LEGENDARY)</button>
+        <div class="pause-pill-row" role="group" aria-label="选择地牢副本">
+          <button class="pause-pill" type="button" data-dungeon-choice="gloamSanctum">幽暗圣所 · 一阶</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">余烬地窖 · 二阶 (+50%)</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="eclipseSpire">暗蚀尖塔 · 三阶 (必掉传奇)</button>
         </div>
         <label class="pause-toggle pause-bloodmoon-toggle">
           <input type="checkbox" data-blood-moon />
-          <span>BLOOD MOON CHALLENGE (+40% FOE HP · +60% XP/GOLD · +25% LEGENDARY)</span>
+          <span>血月降临难度（怪物生命 +40% · 经验/金币 +60% · 传奇掉率 +25%）</span>
         </label>
       </div>
 
       <div class="pause-section">
         <div class="pause-section-heading">
-          <span>DISPLAY &amp; PERFORMANCE</span>
-          <em data-save-status>OFFLINE</em>
+          <span>画质与显示设置</span>
+          <em data-save-status>本地存档</em>
         </div>
-        <div class="pause-pill-row pause-quality-row" role="group" aria-label="Render quality preset">
-          <button class="pause-pill" type="button" data-quality-choice="low">LOW (0.65×)</button>
-          <button class="pause-pill" type="button" data-quality-choice="balanced">BALANCED (0.85×)</button>
-          <button class="pause-pill" type="button" data-quality-choice="high">HIGH (1.0×)</button>
+        <div class="pause-pill-row pause-quality-row" role="group" aria-label="渲染画质预设">
+          <button class="pause-pill" type="button" data-quality-choice="low">流畅 (0.65×)</button>
+          <button class="pause-pill" type="button" data-quality-choice="balanced">均衡 + 辉光 (0.85×)</button>
+          <button class="pause-pill" type="button" data-quality-choice="high">极致 + 辉光 (1.0×)</button>
         </div>
-        <button class="inventory-button inventory-button-quiet pause-fullscreen-btn" type="button" data-pause-fullscreen>ENTER FULLSCREEN · 进入全屏</button>
+        <button class="inventory-button inventory-button-quiet pause-fullscreen-btn" type="button" data-pause-fullscreen>开启全屏沉浸模式</button>
         <label class="pause-toggle">
           <input type="checkbox" data-telemetry />
-          <span>SHOW LIVE TELEMETRY PANEL</span>
+          <span>显示实时帧率与性能监视</span>
         </label>
       </div>
 
       <footer class="pause-footer">
-        <span>OFFLINE SINGLE-PLAYER · NO NETWORK REQUIRED</span>
-        <span>KEYS: WASD · SPACE · 1–4 · I · C · ESC</span>
+        <span>暗蚀纪元 · 永恒圣所</span>
+        <span>快捷键：WASD · 空格闪避 · Q血瓶 · R大招 · 1–4技能 · I/K/T/G/B · ESC</span>
       </footer>
     </section>
   `
@@ -239,8 +239,8 @@ export function createPauseMenu(
   function render(view: PauseMenuView): void {
     lastView = view
     if (!isOpen) return
-    heroMeta.textContent = `LEVEL ${view.level} ${view.className.toUpperCase()} · ${view.clears} CLEARS`
-    audioState.textContent = view.audioState.toUpperCase()
+    heroMeta.textContent = `Lv.${view.level} ${view.className} · 已通关 ${view.clears} 次`
+    audioState.textContent = view.audio.muted ? '已静音' : view.audioState === 'running' ? '播放中' : '就绪'
     mutedToggle.checked = view.audio.muted
     const masterPct = Math.round(view.audio.masterVolume * 100)
     const sfxPct = Math.round(view.audio.sfxVolume * 100)
@@ -252,11 +252,11 @@ export function createPauseMenu(
     sfxSlider.disabled = view.audio.muted
     saveStatus.textContent = view.saveStatus
     const tierLabel = view.selectedDungeon === 'eclipseSpire'
-      ? 'TIER III'
+      ? '三阶秘境'
       : view.selectedDungeon === 'cinderVault'
-        ? 'TIER II'
-        : 'TIER I'
-    dungeonTier.textContent = `${tierLabel}${view.bloodMoon ? ' · BLOOD MOON' : ''}`
+        ? '二阶秘境'
+        : '一阶秘境'
+    dungeonTier.textContent = `${tierLabel}${view.bloodMoon ? ' · 血月降临' : ''}`
     bloodMoonToggle.checked = view.bloodMoon
     for (const btn of dungeonButtons) {
       btn.classList.toggle('is-active', btn.dataset.dungeonChoice === view.selectedDungeon)

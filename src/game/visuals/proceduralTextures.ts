@@ -170,3 +170,58 @@ export function createGothicStoneTextures(): GothicStoneTextureSet | null {
 
   return { floorMap, floorBump, wallMap, wallBump }
 }
+
+export interface ArmorMetalTextureSet {
+  metalBump: CanvasTexture
+}
+
+let cachedArmorTex: ArmorMetalTextureSet | null | undefined
+
+/**
+ * Generates a fine hammered-steel & etched-rune bump map for hero & boss plate armor.
+ */
+export function getArmorMetalTextures(): ArmorMetalTextureSet | null {
+  if (cachedArmorTex !== undefined) return cachedArmorTex
+  const size = 128
+  const canvas = createCanvas(size)
+  if (!canvas) {
+    cachedArmorTex = null
+    return null
+  }
+  const ctx = canvas.getContext('2d')
+  if (!ctx) {
+    cachedArmorTex = null
+    return null
+  }
+
+  ctx.fillStyle = '#808080'
+  ctx.fillRect(0, 0, size, size)
+
+  // Hammered dimples & brushed metallic grain
+  for (let i = 0; i < 650; i += 1) {
+    const x = hash2d(i, 1, 91) * size
+    const y = hash2d(i, 2, 97) * size
+    const r = 1.5 + hash2d(i, 3, 101) * 4.5
+    const bright = hash2d(i, 4, 103) > 0.48
+    ctx.fillStyle = bright ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)'
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Horizontal gothic filigree engraving lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'
+  ctx.lineWidth = 1.5
+  for (let y = 16; y < size; y += 32) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(size, y)
+    ctx.stroke()
+  }
+
+  const metalBump = new CanvasTexture(canvas)
+  metalBump.wrapS = RepeatWrapping
+  metalBump.wrapT = RepeatWrapping
+  cachedArmorTex = { metalBump }
+  return cachedArmorTex
+}

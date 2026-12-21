@@ -7,6 +7,7 @@ import {
   DodecahedronGeometry,
   DoubleSide,
   Group,
+  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -14,10 +15,12 @@ import {
   PointLight,
   SphereGeometry,
   TorusGeometry,
+  Vector2,
 } from 'three'
 import type { ItemInstance, ItemRarity } from './loot/items'
 import { getItemUpgradeLevel } from './loot/items'
 import type { PlayerClassId, PlayerEntityState } from './simulation/types'
+import { getArmorMetalTextures } from './visuals/proceduralTextures'
 
 export interface PlayerRig {
   torso: Group
@@ -314,23 +317,24 @@ function createBarbarianProxy(): PlayerProxy {
   body.name = 'player-body'
   root.add(body)
 
-  const steel = new MeshStandardMaterial({ color: 0x5c8496, roughness: 0.4, metalness: 0.56 })
-  const darkIron = new MeshStandardMaterial({ color: 0x2c3845, roughness: 0.58, metalness: 0.5 })
-  const bronze = new MeshStandardMaterial({ color: 0xdea45e, roughness: 0.36, metalness: 0.68 })
-  const leather = new MeshStandardMaterial({ color: 0x5c3a29, roughness: 0.84, metalness: 0.1 })
-  const fur = new MeshStandardMaterial({ color: 0x736960, roughness: 0.92, metalness: 0.04 })
-  const skin = new MeshStandardMaterial({ color: 0xd4a988, roughness: 0.8 })
-  const capeMat = new MeshStandardMaterial({ color: 0x822430, roughness: 0.8, metalness: 0.08 })
+  const metalBump = getArmorMetalTextures()?.metalBump ?? null
+  const steel = new MeshStandardMaterial({ color: 0x4b6476, roughness: 0.32, metalness: 0.72, bumpMap: metalBump, bumpScale: 0.035 })
+  const darkIron = new MeshStandardMaterial({ color: 0x242c37, roughness: 0.44, metalness: 0.68, bumpMap: metalBump, bumpScale: 0.04 })
+  const bronze = new MeshStandardMaterial({ color: 0xe6ac5a, roughness: 0.28, metalness: 0.82, bumpMap: metalBump, bumpScale: 0.03 })
+  const leather = new MeshStandardMaterial({ color: 0x4e3022, roughness: 0.82, metalness: 0.12 })
+  const fur = new MeshStandardMaterial({ color: 0x61554c, roughness: 0.94, metalness: 0.03 })
+  const skin = new MeshStandardMaterial({ color: 0xc99a78, roughness: 0.76 })
+  const capeMat = new MeshStandardMaterial({ color: 0x8a1c2a, roughness: 0.74, metalness: 0.12 })
   const runeGlow = new MeshStandardMaterial({
-    color: 0x7ef0e4,
-    emissive: 0x25a9a2,
-    emissiveIntensity: 1.1,
-    roughness: 0.22,
-    metalness: 0.2,
+    color: 0xffc66e,
+    emissive: 0xe86a18,
+    emissiveIntensity: 1.15,
+    roughness: 0.18,
+    metalness: 0.25,
   })
-  const marker = createMarkerMaterial(0x74d9ce, 0x267d77)
+  const marker = createMarkerMaterial(0xe5a254, 0x994a16)
 
-  // Articulated legs (hip pivot at y=0.68)
+  // Articulated sculpted legs (hip pivot at y=0.68)
   const leftLeg = createArmoredLeg(-0.17, 0.68, darkIron, leather, bronze, 1.08)
   const rightLeg = createArmoredLeg(0.17, 0.68, darkIron, leather, bronze, 1.08)
   body.add(leftLeg, rightLeg)
@@ -340,54 +344,63 @@ function createBarbarianProxy(): PlayerProxy {
   torso.position.set(0, 0.78, 0)
   body.add(torso)
 
-  // Heavy belt + tassets
-  addMesh(torso, new CylinderGeometry(0.3, 0.32, 0.16, 8), leather, [0, 0.02, 0])
-  addMesh(torso, new BoxGeometry(0.16, 0.13, 0.08), bronze, [0, 0.02, 0.29])
-  addMesh(torso, new BoxGeometry(0.28, 0.22, 0.07), darkIron, [0, -0.14, 0.25])
-  addMesh(torso, new BoxGeometry(0.28, 0.22, 0.07), darkIron, [0, -0.14, -0.24])
+  // Heavy gilded war-belt + layered gothic tassets
+  addMesh(torso, new CylinderGeometry(0.28, 0.31, 0.15, 14), leather, [0, 0.02, 0])
+  addMesh(torso, new TorusGeometry(0.3, 0.042, 8, 18), bronze, [0, 0.04, 0]).rotation.x = Math.PI / 2
+  addMesh(torso, new OctahedronGeometry(0.095, 0), bronze, [0, 0.02, 0.3], [1.1, 0.9, 0.5])
+  addMesh(torso, new CylinderGeometry(0.26, 0.34, 0.26, 12, 1, false, -0.7, 1.4), darkIron, [0, -0.14, 0.04])
+  addMesh(torso, new CylinderGeometry(0.26, 0.34, 0.26, 12, 1, false, Math.PI - 0.7, 1.4), darkIron, [0, -0.14, -0.04])
 
-  // Broad V-tapered cuirass + fur collar + baldric + chest rune core
-  addMesh(torso, new CylinderGeometry(0.37, 0.28, 0.56, 8), steel, [0, 0.34, 0])
-  addMesh(torso, new BoxGeometry(0.56, 0.34, 0.34), darkIron, [0, 0.42, 0.04])
-  addMesh(torso, new BoxGeometry(0.46, 0.24, 0.08), bronze, [0, 0.44, 0.22])
-  addMesh(torso, new TorusGeometry(0.32, 0.095, 6, 12), fur, [0, 0.64, -0.02]).rotation.x = Math.PI / 2
-  addMesh(torso, new OctahedronGeometry(0.085, 0), runeGlow, [0, 0.42, 0.28])
+  // Sculpted LatheGeometry muscular gothic plate cuirass + gilded pectoral trim + glowing sternum rune
+  const cuirassProfile = [
+    new Vector2(0.22, 0.0),
+    new Vector2(0.27, 0.12),
+    new Vector2(0.34, 0.3),
+    new Vector2(0.41, 0.48),
+    new Vector2(0.36, 0.6),
+    new Vector2(0.22, 0.66),
+  ]
+  addMesh(torso, new LatheGeometry(cuirassProfile, 16), steel, [0, 0.04, 0], [1.08, 1, 0.82])
+  addMesh(torso, new SphereGeometry(0.28, 14, 10, 0, Math.PI, 0.4, 1.4), darkIron, [0, 0.42, 0.12], [1.12, 0.95, 0.72])
+  addMesh(torso, new TorusGeometry(0.25, 0.032, 8, 18, Math.PI), bronze, [0, 0.45, 0.2], [1.15, 0.75, 0.6]).rotation.z = Math.PI
+  addMesh(torso, new TorusGeometry(0.34, 0.095, 8, 16), fur, [0, 0.65, -0.02]).rotation.x = Math.PI / 2
+  addMesh(torso, new OctahedronGeometry(0.09, 0), runeGlow, [0, 0.43, 0.33], [0.9, 1.25, 0.55])
 
-  // Billowing war cape (pivots from upper back)
+  // Billowing crimson war cape (pivots from upper back)
   const cape = new Group()
-  cape.position.set(0, 0.62, -0.22)
-  const capeUpper = addMesh(cape, new BoxGeometry(0.58, 0.52, 0.06), capeMat, [0, -0.24, -0.04])
-  capeUpper.rotation.x = 0.08
-  const capeLower = addMesh(cape, new BoxGeometry(0.68, 0.44, 0.05), capeMat, [0, -0.66, -0.09])
-  capeLower.rotation.x = 0.12
-  addMesh(cape, new BoxGeometry(0.62, 0.06, 0.07), bronze, [0, -0.86, -0.11])
+  cape.position.set(0, 0.64, -0.22)
+  const capeUpper = addMesh(cape, new CylinderGeometry(0.26, 0.36, 0.56, 10, 1, true, Math.PI * 0.68, Math.PI * 0.64), capeMat, [0, -0.26, 0.04])
+  capeUpper.rotation.x = 0.1
+  const capeLower = addMesh(cape, new CylinderGeometry(0.36, 0.46, 0.46, 10, 1, true, Math.PI * 0.65, Math.PI * 0.7), capeMat, [0, -0.7, 0.0])
+  capeLower.rotation.x = 0.14
+  addMesh(cape, new TorusGeometry(0.45, 0.022, 6, 14, Math.PI * 0.68), bronze, [0, -0.92, -0.03]).rotation.set(Math.PI / 2, 0, Math.PI * 0.66)
   torso.add(cape)
 
-  // Sculpted horned war-helm head
+  // Sculpted horned war-helm head with curved bull horns
   const head = new Group()
   head.position.set(0, 0.72, 0.02)
   torso.add(head)
-  addMesh(head, new SphereGeometry(0.2, 12, 10), skin, [0, 0.14, 0])
-  addMesh(head, new SphereGeometry(0.225, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), darkIron, [0, 0.18, -0.01])
-  addMesh(head, new BoxGeometry(0.07, 0.18, 0.06), bronze, [0, 0.15, 0.2]) // nasal guard
-  addMesh(head, new BoxGeometry(0.34, 0.06, 0.08), bronze, [0, 0.23, 0.16]) // brow ridge
-  // Glowing berserker eyes
-  addMesh(head, new BoxGeometry(0.065, 0.032, 0.04), runeGlow, [-0.07, 0.16, 0.185])
-  addMesh(head, new BoxGeometry(0.065, 0.032, 0.04), runeGlow, [0.07, 0.16, 0.185])
-  // Curved twin steel horns
-  const leftHorn = addMesh(head, new ConeGeometry(0.058, 0.32, 6), bronze, [-0.24, 0.34, 0.02])
-  leftHorn.rotation.z = 0.68
-  leftHorn.rotation.x = 0.2
-  const rightHorn = addMesh(head, new ConeGeometry(0.058, 0.32, 6), bronze, [0.24, 0.34, 0.02])
-  rightHorn.rotation.z = -0.68
-  rightHorn.rotation.x = 0.2
+  addMesh(head, new SphereGeometry(0.2, 16, 14), skin, [0, 0.14, 0])
+  addMesh(head, new SphereGeometry(0.23, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), darkIron, [0, 0.18, -0.01])
+  addMesh(head, new ConeGeometry(0.08, 0.16, 6), bronze, [0, 0.4, 0]) // helm crest spike
+  addMesh(head, new BoxGeometry(0.055, 0.18, 0.06), bronze, [0, 0.15, 0.21]) // nasal guard
+  addMesh(head, new TorusGeometry(0.21, 0.028, 8, 18, Math.PI), bronze, [0, 0.22, 0.02]).rotation.x = Math.PI / 2 // gilded brow band
+  // Glowing molten berserker eyes
+  addMesh(head, new SphereGeometry(0.028, 8, 8), runeGlow, [-0.072, 0.155, 0.185], [1.4, 0.65, 0.7])
+  addMesh(head, new SphereGeometry(0.028, 8, 8), runeGlow, [0.072, 0.155, 0.185], [1.4, 0.65, 0.7])
+  // Sculpted curved bull horns (Torus arc segments)
+  const leftHorn = addMesh(head, new TorusGeometry(0.17, 0.042, 8, 14, Math.PI * 0.78), bronze, [-0.26, 0.29, 0.02])
+  leftHorn.rotation.set(0.22, 0.2, Math.PI * 0.85)
+  const rightHorn = addMesh(head, new TorusGeometry(0.17, 0.042, 8, 14, Math.PI * 0.78), bronze, [0.26, 0.29, 0.02])
+  rightHorn.rotation.set(0.22, -0.2, -Math.PI * 0.63)
 
-  // Left arm + spiked pauldron + forearm buckler
+  // Left arm + domed layered gothic pauldron + spiked crest + forearm buckler
   const leftArm = new Group()
   leftArm.position.set(-0.44, 0.56, 0)
   torso.add(leftArm)
-  addMesh(leftArm, new DodecahedronGeometry(0.18, 0), bronze, [-0.04, 0.04, 0], [1.1, 0.85, 1.05])
-  addMesh(leftArm, new ConeGeometry(0.05, 0.18, 5), darkIron, [-0.14, 0.18, 0]).rotation.z = 0.55
+  addMesh(leftArm, new SphereGeometry(0.21, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), bronze, [-0.04, 0.02, 0], [1.15, 0.92, 1.08])
+  addMesh(leftArm, new TorusGeometry(0.21, 0.026, 6, 16), darkIron, [-0.04, 0.01, 0]).rotation.x = Math.PI / 2
+  addMesh(leftArm, new ConeGeometry(0.045, 0.19, 6), darkIron, [-0.14, 0.2, 0]).rotation.z = 0.52
   addMesh(leftArm, new CylinderGeometry(0.11, 0.1, 0.44, 6), skin, [0, -0.22, 0])
   addMesh(leftArm, new CylinderGeometry(0.125, 0.11, 0.22, 6), darkIron, [0, -0.36, 0])
   // Arm buckler shield
@@ -714,10 +727,11 @@ function createArmoredLeg(
 ): Group {
   const leg = new Group()
   leg.position.set(x, hipY, 0)
-  addMesh(leg, new CylinderGeometry(0.105 * scale, 0.095 * scale, 0.32, 6), thighMat, [0, -0.16, 0])
-  addMesh(leg, new BoxGeometry(0.13 * scale, 0.1, 0.13 * scale), trimMat, [0, -0.32, 0.03]) // knee guard
-  addMesh(leg, new CylinderGeometry(0.095 * scale, 0.115 * scale, 0.32, 6), greaveMat, [0, -0.49, 0])
-  addMesh(leg, new BoxGeometry(0.15 * scale, 0.11, 0.24 * scale), greaveMat, [0, -0.62, 0.05]) // armored boot
+  // Sculpted thigh cuisse + domed knee poleyn + tapered fluted greave + sabaton boot
+  addMesh(leg, new CylinderGeometry(0.115 * scale, 0.095 * scale, 0.32, 12), thighMat, [0, -0.16, 0])
+  addMesh(leg, new SphereGeometry(0.092 * scale, 10, 8), trimMat, [0, -0.32, 0.045], [1, 1.05, 0.82])
+  addMesh(leg, new CylinderGeometry(0.092 * scale, 0.105 * scale, 0.32, 12), greaveMat, [0, -0.49, 0])
+  addMesh(leg, new SphereGeometry(0.105 * scale, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), greaveMat, [0, -0.65, 0.05], [0.88, 0.9, 1.55])
   return leg
 }
 
@@ -789,7 +803,7 @@ function addHeroPresentationExtras(
 function attachResonanceWings(proxy: PlayerProxy): void {
   const wingsRoot = new Group()
   wingsRoot.name = 'hero-resonance-wings'
-  wingsRoot.position.set(0, 0.46, -0.24)
+  wingsRoot.position.set(0, 0.48, -0.25)
   wingsRoot.visible = false
 
   const wingMaterial = new MeshBasicMaterial({
@@ -800,25 +814,49 @@ function attachResonanceWings(proxy: PlayerProxy): void {
     depthWrite: false,
     side: DoubleSide,
   })
+  const corePlumeMat = new MeshBasicMaterial({
+    color: 0xfff5d6,
+    transparent: true,
+    opacity: 0.9,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+  })
 
   const buildWingSide = (sign: 1 | -1): Group => {
     const side = new Group()
-    side.position.set(sign * 0.12, 0.04, 0)
-    // 5 tapered radiant spectral energy feathers fanning gracefully outward
+    side.position.set(sign * 0.11, 0.06, 0)
+
+    // Upper sweeping angelic arch frame (curved glowing energy spine)
+    const arch = new Mesh(new TorusGeometry(0.68, 0.035, 6, 18, Math.PI * 0.62), corePlumeMat)
+    arch.position.set(sign * 0.45, 0.14, -0.06)
+    arch.rotation.z = sign > 0 ? 0.35 : Math.PI - 0.35
+    arch.scale.set(1.15, 0.85, 0.35)
+    side.add(arch)
+
+    // 6 layered tapered seraphic energy plumes fanning cleanly in an arc (outer aura + incandescent inner spine)
     const specs: Array<[number, number, number, number, number]> = [
-      [0.44, 0.34, 1.15, 0.16, 0.56],
-      [0.54, 0.16, 1.32, 0.17, 0.24],
-      [0.52, -0.04, 1.18, 0.15, -0.06],
-      [0.44, -0.22, 0.94, 0.13, -0.36],
-      [0.34, -0.36, 0.68, 0.11, -0.62],
+      [0.48, 0.46, 1.24, 0.13, 0.72],
+      [0.62, 0.28, 1.44, 0.145, 0.44],
+      [0.64, 0.06, 1.38, 0.14, 0.16],
+      [0.56, -0.15, 1.18, 0.125, -0.14],
+      [0.46, -0.34, 0.94, 0.11, -0.42],
+      [0.34, -0.48, 0.72, 0.095, -0.68],
     ]
     for (const [ox, oy, len, width, angleZ] of specs) {
-      const feather = new Mesh(new ConeGeometry(width, len, 4), wingMaterial)
-      feather.scale.set(1, 1, 0.22)
-      feather.position.set(sign * ox, oy, -0.08)
-      feather.rotation.z = sign * (-Math.PI / 2 + angleZ)
-      feather.rotation.x = 0.14
-      side.add(feather)
+      const outer = new Mesh(new ConeGeometry(width, len, 5), wingMaterial)
+      outer.scale.set(1, 1, 0.18)
+      outer.position.set(sign * ox, oy, -0.08)
+      outer.rotation.z = sign * (-Math.PI / 2 + angleZ)
+      outer.rotation.x = 0.16
+      side.add(outer)
+
+      const inner = new Mesh(new ConeGeometry(width * 0.42, len * 0.88, 4), corePlumeMat)
+      inner.scale.set(1, 1, 0.16)
+      inner.position.set(sign * (ox * 0.94), oy + 0.01, -0.06)
+      inner.rotation.z = sign * (-Math.PI / 2 + angleZ)
+      inner.rotation.x = 0.16
+      side.add(inner)
     }
     return side
   }

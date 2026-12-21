@@ -31,21 +31,21 @@ export function createRunResultOverlay(
   element.setAttribute('aria-modal', 'true')
   element.setAttribute('aria-labelledby', 'run-result-title')
   element.innerHTML = `
-    <section class="run-result-panel">
-      <span class="run-result-kicker" data-kicker>THE GLOAM SANCTUM</span>
-      <h2 id="run-result-title" data-title>YOU HAVE FALLEN</h2>
+    <section class="run-result-panel diablo-ornate">
+      <span class="run-result-kicker" data-kicker>暗蚀圣所 · 战果结算</span>
+      <h2 id="run-result-title" data-title>英雄陨落</h2>
       <p class="run-result-flavor" data-flavor></p>
       <dl class="run-result-stats">
-        <div><dt>XP GAINED</dt><dd data-xp>0</dd></div>
-        <div><dt>GOLD / ITEMS</dt><dd data-items>0</dd></div>
-        <div><dt>LEVEL</dt><dd data-level>1</dd></div>
-        <div><dt>TIME / CLEARS</dt><dd data-clears>0</dd></div>
+        <div><dt>获得经验</dt><dd data-xp>0</dd></div>
+        <div><dt>战利品收益</dt><dd data-items>0</dd></div>
+        <div><dt>当前等级</dt><dd data-level>1</dd></div>
+        <div><dt>耗时 / 通关</dt><dd data-clears>0</dd></div>
       </dl>
       <div class="run-result-actions">
-        <button class="run-result-button" type="button" data-restart>RUN AGAIN <kbd>R</kbd></button>
-        <button class="inventory-button inventory-button-quiet run-result-class" type="button" data-change-class>CHANGE CLASS</button>
+        <button class="diablo-gold-btn" type="button" data-restart>再战秘境 <kbd>R</kbd></button>
+        <button class="inventory-button inventory-button-quiet run-result-class" type="button" data-change-class>切换职业</button>
       </div>
-      <span class="run-result-note">Progress, items and equipment are kept. The dungeon resets.</span>
+      <span class="run-result-note">已获得的经验、金币、传奇装备与宝石均已永久保存。</span>
     </section>
   `
   container.append(element)
@@ -77,13 +77,13 @@ export function createRunResultOverlay(
     },
     show(summary) {
       element.dataset.outcome = summary.outcome
-      title.textContent = summary.outcome === 'victory' ? 'SANCTUM CLEARED' : 'YOU HAVE FALLEN'
+      title.textContent = summary.outcome === 'victory' ? '秘境凯旋 · 首领伏诛' : '英雄陨落 · 重整旗鼓'
       flavor.textContent = summary.outcome === 'victory'
-        ? 'The Ashen Warden is broken. The gloam recedes — for now.'
-        : 'The ash claims another. Rise, and descend again.'
-      xp.textContent = `+${summary.xpGained}`
-      const goldPart = summary.goldGained ? `+${summary.goldGained}G · ` : ''
-      items.textContent = `${goldPart}${summary.itemsFound} ITEMS`
+        ? '灰烬守望者已在你的利刃下化为尘埃，圣所的暗蚀暂时褪去。'
+        : '灰烬吞噬了身影，但战意永不熄灭——强化装备与宝石，再度踏入圣所。'
+      xp.textContent = `+${summary.xpGained} 经验`
+      const goldPart = summary.goldGained ? `+${summary.goldGained} 金币 · ` : ''
+      items.textContent = `${goldPart}${summary.itemsFound} 件装备`
       level.textContent = summary.levelsGained > 0
         ? `${summary.level} (+${summary.levelsGained})`
         : String(summary.level)
