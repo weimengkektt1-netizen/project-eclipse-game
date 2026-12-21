@@ -47,6 +47,7 @@ export type CombatEvent =
     comboStage: number
     isHeavy: boolean
     isCrit?: boolean
+    isGemProc?: boolean
     audioCue: 'attack-hit'
   }
   | {

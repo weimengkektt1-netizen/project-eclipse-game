@@ -97,6 +97,8 @@ export interface PlayerStatsComponent {
   lifeOnKill: number
   cooldownReduction: number
   moveSpeedMultiplier: number
+  lightningCoreRank: number
+  seepingFangRank: number
 }
 
 export interface PlayerEntityState {
@@ -223,6 +225,7 @@ export interface AreaEffectState {
   resolved: boolean
   visualRemaining: number
   totalVisual: number
+  isGemProc?: boolean
 }
 
 export interface GameState {

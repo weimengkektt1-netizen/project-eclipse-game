@@ -6,6 +6,10 @@ import { createProgressionState } from '../progression/progression'
 import type { ProgressionState } from '../progression/progression'
 import { createEmptyTalents } from '../progression/talents'
 import type { TalentRanks } from '../progression/talents'
+import { createEmptyGemLoadout } from '../progression/gems'
+import type { GemLoadoutState } from '../progression/gems'
+import { createBountyBoard } from '../progression/bounties'
+import type { BountyBoardState } from '../progression/bounties'
 import type { DungeonId, DungeonPhase } from '../dungeon/types'
 import type { PlayerClassId } from '../simulation/types'
 
@@ -44,6 +48,10 @@ export interface CharacterProfile {
   gold: number
   /** Allocated talent tree ranks (1 point earned per hero level). */
   talents: TalentRanks
+  /** Socketed and stashed Legendary Gems. */
+  gems: GemLoadoutState
+  /** Diablo Immortal style rotating Bounty Board. */
+  bounties: BountyBoardState
   dungeon: {
     clears: number
     defeats: number
@@ -69,6 +77,8 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     nextItemSeq: 1,
     gold: 0,
     talents: createEmptyTalents(),
+    gems: createEmptyGemLoadout(),
+    bounties: createBountyBoard(1),
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null },
     settings: { showTelemetry: true, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }

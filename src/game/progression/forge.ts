@@ -113,6 +113,7 @@ export function computeHeroPowerScore(profile: Readonly<CharacterProfile>): numb
     profile.inventory.equipment,
     profile.classId,
     profile.talents,
+    profile.gems,
   )
   return stats.maxHealth
     + stats.attackPower * 6
@@ -121,4 +122,6 @@ export function computeHeroPowerScore(profile: Readonly<CharacterProfile>): numb
     + stats.lifeOnKill * 4
     + stats.cooldownReduction * 3
     + stats.moveSpeedPercent * 2
+    + stats.lightningCoreRank * 20
+    + stats.seepingFangRank * 16
 }

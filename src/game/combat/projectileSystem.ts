@@ -130,6 +130,7 @@ export function updateAreaEffects(
               comboStage: 3,
               isHeavy: true,
               isCrit: hitRoll.isCrit,
+              isGemProc: effect.isGemProc,
               audioCue: 'attack-hit',
             })
             if (entity.components.health.isDead) {

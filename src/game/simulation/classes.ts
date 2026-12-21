@@ -325,6 +325,8 @@ export function createPlayerEntity(id: EntityId, classId: PlayerClassId = 'barba
         lifeOnKill: 0,
         cooldownReduction: 0,
         moveSpeedMultiplier: 1,
+        lightningCoreRank: 0,
+        seepingFangRank: 0,
       },
     },
     combat: {

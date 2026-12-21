@@ -19,15 +19,23 @@ import {
   getSpentTalentPoints,
 } from '../progression/talents'
 import type { TalentId } from '../progression/talents'
+import {
+  GEM_CRAFT_COST,
+  LEGENDARY_GEMS,
+  MAX_GEM_RANK,
+  getGemUpgradeCost,
+} from '../progression/gems'
+import { countClaimableBounties } from '../progression/bounties'
+import type { BountyId } from '../progression/bounties'
 import { compareWithEquipped } from '../progression/stats'
 import type { DerivedStats } from '../progression/stats'
 import { SKILL_SLOTS, getClassDefinition } from '../simulation/classes'
 import { ULTIMATE_DEFINITIONS } from '../combat/ultimateSystem'
 import { getAttackTuning } from '../combat/attackSystem'
-import { getHeroPortrait, getSkillIcon, getSlotIcon, getUiIcon } from './icons'
+import { getGemIcon, getHeroPortrait, getSkillIcon, getSlotIcon, getUiIcon } from './icons'
 import type { CharacterProfile } from '../profile/profile'
 
-export type CharacterModalTab = 'bag' | 'skills' | 'talents'
+export type CharacterModalTab = 'bag' | 'skills' | 'talents' | 'gems' | 'bounties'
 
 export interface InventoryPanelCallbacks {
   onEquip(id: string): void
@@ -38,6 +46,11 @@ export interface InventoryPanelCallbacks {
   onBatchSalvageLow(): void
   onAllocateTalent(id: TalentId): void
   onResetTalents(): void
+  onCraftGem(): void
+  onSocketGem(uid: string, slot: EquipmentSlot): void
+  onUnsocketGem(slot: EquipmentSlot): void
+  onUpgradeGem(uid: string): void
+  onClaimBounty(id: BountyId): void
   onToggleTelemetry(show: boolean): void
   onNewCharacter(): void
   onOpenChange(open: boolean): void
@@ -87,9 +100,11 @@ export function createInventoryPanel(
           </div>
         </div>
         <div class="inventory-tabs" role="tablist">
-          <button class="inventory-tab is-active" type="button" data-action="tab" data-tab="bag">GEAR &amp; BAG <kbd>I</kbd></button>
+          <button class="inventory-tab is-active" type="button" data-action="tab" data-tab="bag">GEAR <kbd>I</kbd></button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="skills">SKILLS <kbd>K</kbd></button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="talents" data-talent-tab>TALENTS <kbd>T</kbd></button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="gems" data-gems-tab>GEMS <kbd>G</kbd></button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="bounties" data-bounties-tab>BOUNTIES <kbd>B</kbd></button>
         </div>
         <div class="inventory-xp"><span data-xp-label>0 / 100 XP</span><div class="inventory-xp-track"><span data-xp-fill></span></div></div>
         <div class="inventory-gold" data-gold-display>0 GOLD</div>
@@ -128,6 +143,27 @@ export function createInventoryPanel(
         </div>
         <div class="talent-grid" data-talent-grid></div>
       </div>
+      <div class="gems-body" data-gems-view hidden>
+        <div class="talent-toolbar">
+          <div class="talent-points-info">
+            <strong>LEGENDARY GEM SOCKETS · 传奇宝石镶嵌</strong>
+            <span>武器/护甲/护符各具 1 颗宝石孔位 · 可合成并升至 5 阶</span>
+          </div>
+          <button class="inventory-button inventory-button-forge" type="button" data-action="craftGem" data-craft-gem>CRAFT GEM (${GEM_CRAFT_COST}G)</button>
+        </div>
+        <div class="gem-sockets-row" data-gem-sockets></div>
+        <div class="gem-stash-head"><span>GEM STASH · 宝石背包</span><em data-gem-stash-count>0</em></div>
+        <div class="gem-stash-grid" data-gem-stash></div>
+      </div>
+      <div class="bounties-body" data-bounties-view hidden>
+        <div class="talent-toolbar">
+          <div class="talent-points-info">
+            <strong data-bounty-cycle>BOUNTY BOARD · CYCLE 1</strong>
+            <span>完成悬赏领取经验、金币与传奇宝石 · 全部领完自动刷新下一轮</span>
+          </div>
+        </div>
+        <div class="bounty-list" data-bounty-list></div>
+      </div>
       <footer class="inventory-footer">
         <span class="inventory-save" data-save>SAVE · —</span>
         <label class="inventory-toggle"><input type="checkbox" data-telemetry /> TELEMETRY</label>
@@ -157,6 +193,16 @@ export function createInventoryPanel(
   const talentPointsLabel = query('[data-talent-points]')
   const talentResetButton = query<HTMLButtonElement>('[data-reset-talents]')
   const talentGrid = query('[data-talent-grid]')
+  const gemsView = query('[data-gems-view]')
+  const gemsTabButton = query<HTMLButtonElement>('[data-gems-tab]')
+  const craftGemButton = query<HTMLButtonElement>('[data-craft-gem]')
+  const gemSocketsRoot = query('[data-gem-sockets]')
+  const gemStashCount = query('[data-gem-stash-count]')
+  const gemStashRoot = query('[data-gem-stash]')
+  const bountiesView = query('[data-bounties-view]')
+  const bountiesTabButton = query<HTMLButtonElement>('[data-bounties-tab]')
+  const bountyCycleLabel = query('[data-bounty-cycle]')
+  const bountyListRoot = query('[data-bounty-list]')
   const tabButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-tab]')]
   const slotsRoot = query('[data-slots]')
   const statsRoot = query('[data-stats]')
@@ -207,9 +253,38 @@ export function createInventoryPanel(
     const id = target.dataset.itemId ?? null
     switch (action) {
       case 'tab':
-        if (target.dataset.tab === 'bag' || target.dataset.tab === 'skills' || target.dataset.tab === 'talents') {
+        if (
+          target.dataset.tab === 'bag'
+          || target.dataset.tab === 'skills'
+          || target.dataset.tab === 'talents'
+          || target.dataset.tab === 'gems'
+          || target.dataset.tab === 'bounties'
+        ) {
           activeTab = target.dataset.tab
           rerender()
+        }
+        break
+      case 'craftGem':
+        callbacks.onCraftGem()
+        break
+      case 'socketGem':
+        if (target.dataset.gemUid && target.dataset.slot) {
+          callbacks.onSocketGem(target.dataset.gemUid, target.dataset.slot as EquipmentSlot)
+        }
+        break
+      case 'unsocketGem':
+        if (target.dataset.slot) {
+          callbacks.onUnsocketGem(target.dataset.slot as EquipmentSlot)
+        }
+        break
+      case 'upgradeGem':
+        if (target.dataset.gemUid) {
+          callbacks.onUpgradeGem(target.dataset.gemUid)
+        }
+        break
+      case 'claimBounty':
+        if (target.dataset.bountyId) {
+          callbacks.onClaimBounty(target.dataset.bountyId as BountyId)
         }
         break
       case 'allocateTalent':
@@ -312,15 +387,117 @@ export function createInventoryPanel(
 
     const availablePoints = getAvailableTalentPoints(profile.progression.level, profile.talents)
     const spentPoints = getSpentTalentPoints(profile.talents)
+    const claimableBounties = countClaimableBounties(profile.bounties)
     talentTabButton.innerHTML = availablePoints > 0
       ? `TALENTS <em class="talent-tab-badge">+${availablePoints}</em> <kbd>T</kbd>`
       : `TALENTS <kbd>T</kbd>`
+    gemsTabButton.innerHTML = profile.gems.stash.length > 0
+      ? `GEMS <em class="gem-tab-badge">${profile.gems.stash.length}</em> <kbd>G</kbd>`
+      : `GEMS <kbd>G</kbd>`
+    bountiesTabButton.innerHTML = claimableBounties > 0
+      ? `BOUNTIES <em class="talent-tab-badge">!${claimableBounties}</em> <kbd>B</kbd>`
+      : `BOUNTIES <kbd>B</kbd>`
     for (const btn of tabButtons) {
       btn.classList.toggle('is-active', btn.dataset.tab === activeTab)
     }
     bagView.hidden = activeTab !== 'bag'
     skillsView.hidden = activeTab !== 'skills'
     talentView.hidden = activeTab !== 'talents'
+    gemsView.hidden = activeTab !== 'gems'
+    bountiesView.hidden = activeTab !== 'bounties'
+
+    // Render Legendary Gems tab
+    craftGemButton.disabled = profile.gold < GEM_CRAFT_COST
+    gemSocketsRoot.replaceChildren(...EQUIPMENT_SLOTS.map((slot) => {
+      const gem = profile.gems.socketed[slot]
+      const card = document.createElement('div')
+      card.className = `gem-socket-card${gem ? ' is-filled' : ''}`
+      if (!gem) {
+        card.innerHTML = `
+          <div class="gem-socket-head"><span>${getSlotIcon(slot, 15)} ${SLOT_LABELS[slot].toUpperCase()} SOCKET</span><em>EMPTY</em></div>
+          <p class="gem-socket-empty">Select a gem from stash below to socket here.</p>
+        `
+      } else {
+        const def = LEGENDARY_GEMS[gem.gemId]
+        const upgCost = getGemUpgradeCost(gem)
+        card.innerHTML = `
+          <div class="gem-socket-head">
+            <span>${getSlotIcon(slot, 15)} ${SLOT_LABELS[slot].toUpperCase()}</span>
+            <em style="color:${def.colorHex}">RANK ${gem.rank} / ${MAX_GEM_RANK}</em>
+          </div>
+          <div class="gem-card-main">
+            <span class="gem-icon-wrap">${getGemIcon(gem.gemId, 34)}</span>
+            <div>
+              <strong style="color:${def.accentHex}">${def.zhName}</strong>
+              <span class="gem-sub">${def.name.toUpperCase()}</span>
+              <p class="gem-stat-line">${def.summaryPerRank} ×${gem.rank}</p>
+            </div>
+          </div>
+          <p class="gem-effect-desc">${def.effectSummary}</p>
+          <div class="gem-card-actions">
+            <button class="inventory-button inventory-button-forge" type="button" data-action="upgradeGem" data-gem-uid="${gem.uid}" ${upgCost === null || profile.gold < upgCost ? 'disabled' : ''}>
+              ${upgCost === null ? 'MAX R5' : `UPGRADE (${upgCost}G)`}
+            </button>
+            <button class="inventory-button inventory-button-quiet" type="button" data-action="unsocketGem" data-slot="${slot}">REMOVE</button>
+          </div>
+        `
+      }
+      return card
+    }))
+
+    gemStashCount.textContent = `${profile.gems.stash.length} IN STASH`
+    if (profile.gems.stash.length === 0) {
+      gemStashRoot.innerHTML = `<p class="inventory-hint">No spare gems in stash. Craft one for ${GEM_CRAFT_COST}G or defeat Elites, Bosses &amp; Bounties to earn Legendary Gems!</p>`
+    } else {
+      gemStashRoot.replaceChildren(...profile.gems.stash.map((gem) => {
+        const def = LEGENDARY_GEMS[gem.gemId]
+        const card = document.createElement('div')
+        card.className = 'gem-stash-card'
+        card.innerHTML = `
+          <div class="gem-card-main">
+            <span class="gem-icon-wrap">${getGemIcon(gem.gemId, 28)}</span>
+            <div>
+              <strong style="color:${def.accentHex}">${def.zhName} · R${gem.rank}</strong>
+              <span class="gem-sub">${def.summaryPerRank}</span>
+            </div>
+          </div>
+          <div class="gem-socket-btns">
+            ${EQUIPMENT_SLOTS.map((slot) => `<button class="gem-slot-btn" type="button" data-action="socketGem" data-gem-uid="${gem.uid}" data-slot="${slot}">→ ${SLOT_SHORT[slot]}</button>`).join('')}
+          </div>
+        `
+        return card
+      }))
+    }
+
+    // Render Bounties tab
+    bountyCycleLabel.textContent = `BOUNTY BOARD · CYCLE ${profile.bounties.cycle}`
+    bountyListRoot.replaceChildren(...profile.bounties.entries.map((entry) => {
+      const done = entry.progress >= entry.target
+      const frac = Math.min(1, entry.progress / Math.max(1, entry.target))
+      const row = document.createElement('article')
+      row.className = `bounty-card${entry.claimed ? ' is-claimed' : done ? ' is-ready' : ''}`
+      row.innerHTML = `
+        <div class="bounty-info">
+          <div class="bounty-head">
+            <strong>${entry.zhTitle}</strong>
+            <span>${entry.title.toUpperCase()}</span>
+          </div>
+          <div class="bounty-progress-row">
+            <div class="bounty-track"><span style="transform:scaleX(${frac})"></span></div>
+            <em>${entry.progress} / ${entry.target}</em>
+          </div>
+          <div class="bounty-rewards">
+            <span>+${entry.rewardXp} XP</span>
+            <span>+${entry.rewardGold} GOLD</span>
+            ${entry.grantsGem ? '<span class="bounty-gem-tag">+1 LEGENDARY GEM</span>' : ''}
+          </div>
+        </div>
+        <button class="inventory-button${done && !entry.claimed ? ' inventory-button-forge' : ' inventory-button-quiet'}" type="button" data-action="claimBounty" data-bounty-id="${entry.id}" ${!done || entry.claimed ? 'disabled' : ''}>
+          ${entry.claimed ? 'CLAIMED' : done ? 'CLAIM REWARD' : 'IN PROGRESS'}
+        </button>
+      `
+      return row
+    }))
 
     // Render Skills Loadout Showcase tab with live scaled damage & CDR-adjusted cooldowns
     const cdrScale = Math.max(0.5, 1 - stats.cooldownReduction / 100)

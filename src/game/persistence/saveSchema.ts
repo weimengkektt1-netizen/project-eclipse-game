@@ -16,6 +16,14 @@ import { MAX_LEVEL, getMaxXp, levelForXp } from '../progression/progression'
 import { MAX_TALENT_RANK, TALENT_IDS, createEmptyTalents } from '../progression/talents'
 import type { TalentRanks } from '../progression/talents'
 import {
+  LEGENDARY_GEM_IDS,
+  MAX_GEM_RANK,
+  createEmptyGemLoadout,
+} from '../progression/gems'
+import type { GemLoadoutState, LegendaryGemId, LegendaryGemInstance } from '../progression/gems'
+import { createBountyBoard } from '../progression/bounties'
+import type { BountyBoardState } from '../progression/bounties'
+import {
   DUNGEON_CHECKPOINT_ORDER,
   createCharacterProfile,
   getActiveCharacter,
@@ -240,6 +248,8 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
     nextItemSeq,
     gold: isNonNegativeInteger(raw.gold) ? raw.gold : 0,
     talents: parseTalents(raw.talents, level),
+    gems: parseGemLoadout(raw.gems),
+    bounties: parseBountyBoard(raw.bounties),
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,
@@ -337,6 +347,56 @@ function parseTalents(raw: unknown, level: number): TalentRanks {
     }
   }
   return talents
+}
+
+function parseGemLoadout(raw: unknown): GemLoadoutState {
+  const loadout = createEmptyGemLoadout()
+  if (!isRecord(raw)) return loadout
+  const seen = new Set<string>()
+  let maxSeq = 0
+  const parseGem = (entry: unknown): LegendaryGemInstance | null => {
+    if (!isRecord(entry)) return null
+    if (typeof entry.uid !== 'string' || !/^gem-\d+$/.test(entry.uid) || seen.has(entry.uid)) return null
+    if (!LEGENDARY_GEM_IDS.includes(entry.gemId as LegendaryGemId)) return null
+    if (!isNonNegativeInteger(entry.rank) || entry.rank < 1 || entry.rank > MAX_GEM_RANK) return null
+    seen.add(entry.uid)
+    const match = /^gem-(\d+)$/.exec(entry.uid)
+    if (match) maxSeq = Math.max(maxSeq, Number(match[1]))
+    return { uid: entry.uid, gemId: entry.gemId as LegendaryGemId, rank: entry.rank }
+  }
+  if (isRecord(raw.socketed)) {
+    for (const slot of EQUIPMENT_SLOTS) {
+      loadout.socketed[slot] = parseGem(raw.socketed[slot])
+    }
+  }
+  if (Array.isArray(raw.stash)) {
+    for (const entry of raw.stash.slice(0, 24)) {
+      const gem = parseGem(entry)
+      if (gem) loadout.stash.push(gem)
+    }
+  }
+  const storedSeq = isNonNegativeInteger(raw.nextGemSeq) ? raw.nextGemSeq : 1
+  loadout.nextGemSeq = Math.max(storedSeq, maxSeq + 1, 1)
+  return loadout
+}
+
+function parseBountyBoard(raw: unknown): BountyBoardState {
+  if (!isRecord(raw)) return createBountyBoard(1)
+  const cycle = isNonNegativeInteger(raw.cycle) && raw.cycle >= 1 ? raw.cycle : 1
+  const board = createBountyBoard(cycle)
+  if (Array.isArray(raw.entries)) {
+    for (const entry of board.entries) {
+      const saved = raw.entries.find((candidate) => isRecord(candidate) && candidate.id === entry.id)
+      if (!isRecord(saved)) continue
+      if (isNonNegativeInteger(saved.progress)) {
+        entry.progress = Math.min(entry.target, saved.progress)
+      }
+      if (typeof saved.claimed === 'boolean') {
+        entry.claimed = saved.claimed && entry.progress >= entry.target
+      }
+    }
+  }
+  return board
 }
 
 function parseRenderQuality(raw: unknown): RenderQualityPreset {

@@ -1,5 +1,5 @@
 import { getClassDefinition } from '../simulation/classes'
-import { getPlayerEntity } from '../simulation/gameState'
+import { allocateEffectId, getPlayerEntity } from '../simulation/gameState'
 import { updatePlayerMovement } from '../simulation/playerMovement'
 import type {
   CameraMovementBasis,
@@ -47,6 +47,7 @@ export class CombatSystem {
   private activeMeleeAttackerId: EnemyId | null = null
   private hostileDamageMultiplier = 1
   private critRandom: () => number = Math.random
+  private lightningHitCounter = 0
 
   constructor(world: ArenaWorld, critRandom: () => number = Math.random) {
     this.critRandom = critRandom
@@ -65,6 +66,7 @@ export class CombatSystem {
 
   reset(): void {
     this.activeMeleeAttackerId = null
+    this.lightningHitCounter = 0
   }
 
   setHostileDamageMultiplier(multiplier: number): void {
@@ -101,6 +103,31 @@ export class CombatSystem {
         gainResource(player, classDef.resource.gainOnDamaged)
       } else if (event.type === 'attackHit' && event.attackerId === player.id) {
         addUltimateCharge(player, event.isHeavy ? 9 : 13)
+        const lcRank = player.components.stats.lightningCoreRank
+        if (lcRank > 0 && !event.isGemProc) {
+          this.lightningHitCounter += 1
+          if (this.lightningHitCounter >= 4) {
+            this.lightningHitCounter = 0
+            const hitTarget = state.entities.get(event.targetId)
+            const origin = hitTarget?.components.transform.position ?? player.components.transform.position
+            state.areaEffects.push({
+              id: allocateEffectId(state),
+              ownerId: player.id,
+              kind: 'eclipseNova',
+              x: origin.x,
+              z: origin.z,
+              radius: 3.4,
+              damage: 26 * lcRank,
+              slowDuration: 0.8,
+              delayRemaining: 0,
+              totalDelay: 0,
+              resolved: false,
+              visualRemaining: 0.36,
+              totalVisual: 0.36,
+              isGemProc: true,
+            })
+          }
+        }
       } else if (event.type === 'entityDefeated' && event.attackerId === player.id) {
         addUltimateCharge(player, 12)
       }

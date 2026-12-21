@@ -94,6 +94,19 @@ import {
   resetTalents,
 } from './progression/talents'
 import {
+  LEGENDARY_GEMS,
+  craftLegendaryGem,
+  rollRandomLegendaryGem,
+  socketGem,
+  unsocketGem,
+  upgradeLegendaryGem,
+} from './progression/gems'
+import {
+  claimBounty,
+  countClaimableBounties,
+  recordBountyKill,
+} from './progression/bounties'
+import {
   RENDER_QUALITY_PIXEL_RATIO,
   allocateItemId,
   checkpointForPhase,
@@ -527,6 +540,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     <span><kbd>I</kbd> BAG</span>
     <span><kbd>K</kbd> SKILLS</span>
     <span><kbd>T</kbd> TALENTS</span>
+    <span><kbd>G</kbd> GEMS</span>
+    <span><kbd>B</kbd> BOUNTIES</span>
     <span><kbd>C</kbd> HERO</span>
     <span><kbd>ESC</kbd> PAUSE</span>
     <span>LEFT CLICK ATTACK</span>
@@ -674,6 +689,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     profile.inventory.equipment,
     roster.selectedClass,
     profile.talents,
+    profile.gems,
   )
   applyDerivedStats(playerEntity, derivedStats, true)
 
@@ -777,6 +793,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       profile.inventory.equipment,
       roster.selectedClass,
       profile.talents,
+      profile.gems,
     )
     applyDerivedStats(playerEntity, derivedStats, healToFull)
     applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
@@ -863,13 +880,28 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const handleRewardEvent = (event: RewardEvent): void => {
     switch (event.type) {
-      case 'xpGained':
+      case 'xpGained': {
         runXpGained += event.amount
         if (event.source === 'ashenReaverElite' && refillFlaskCharge(playerEntity, 1)) {
           notifications.notify('FLASK REFILLED', 'info', '+1 Vitality Flask charge')
         }
+        // Track Bounties & bonus Legendary Gem drops on Elite/Boss kills
+        const completedBounties = recordBountyKill(profile.bounties, event.source)
+        for (const b of completedBounties) {
+          notifications.notify('BOUNTY COMPLETE', 'level', `${b.zhTitle} · 按 [B] 领奖`)
+        }
+        const gemDropChance = event.source === 'ashenWarden' ? 0.55 : event.source === 'ashenReaverElite' ? 0.22 : 0
+        if (gemDropChance > 0 && randomSource.next() < gemDropChance) {
+          const gem = rollRandomLegendaryGem(profile.gems, randomSource)
+          profile.gems.stash.push(gem)
+          const gemDef = LEGENDARY_GEMS[gem.gemId]
+          audioEngine.play('rare-drop')
+          floatingText.spawn({ x: event.x, y: 0.4, z: event.z }, `${gemDef.zhName}!`, 'banner')
+          notifications.notify('LEGENDARY GEM FOUND', 'legendary', `${gemDef.zhName} (${gemDef.name}) · 按 [G] 镶嵌`)
+        }
         if (event.amount > 0) requestSave('checkpoint')
         return
+      }
       case 'goldGained':
         runGoldGained += event.amount
         floatingText.spawn(playerEntity.components.transform.position, `+${event.amount}G`, 'gold')
@@ -1273,6 +1305,87 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
+    onCraftGem() {
+      const purse = { value: profile.gold }
+      const result = craftLegendaryGem(purse, profile.gems, randomSource)
+      if (!result.ok) {
+        notifications.notify('INSUFFICIENT GOLD', 'warning', `Requires ${result.cost} Gold`)
+        return
+      }
+      profile.gold = purse.value
+      const def = LEGENDARY_GEMS[result.gem.gemId]
+      audioEngine.play('rare-drop')
+      notifications.notify('LEGENDARY GEM CRAFTED', 'legendary', `${def.zhName} (${def.name}) · -${result.cost}G`)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onSocketGem(uid, slot) {
+      const result = socketGem(profile.gems, uid, slot)
+      if (!result.ok) return
+      const def = LEGENDARY_GEMS[result.gem.gemId]
+      audioEngine.play('equip')
+      syncDerivedStats(false)
+      notifications.notify('GEM SOCKETED', 'level', `${def.zhName} → ${slot.toUpperCase()}`)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onUnsocketGem(slot) {
+      const removed = unsocketGem(profile.gems, slot)
+      if (!removed) return
+      audioEngine.play('ui-click')
+      syncDerivedStats(false)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onUpgradeGem(uid) {
+      const purse = { value: profile.gold }
+      const result = upgradeLegendaryGem(purse, profile.gems, uid)
+      if (!result.ok) {
+        if (result.reason === 'insufficientGold') {
+          notifications.notify('INSUFFICIENT GOLD', 'warning', `Requires ${result.cost} Gold`)
+        }
+        return
+      }
+      profile.gold = purse.value
+      const def = LEGENDARY_GEMS[result.gem.gemId]
+      audioEngine.play('level-up')
+      syncDerivedStats(false)
+      notifications.notify('GEM UPGRADED', 'legendary', `${def.zhName} Rank ${result.gem.rank} (-${result.goldSpent}G)`)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onClaimBounty(id) {
+      const result = claimBounty(profile.bounties, id)
+      if (!result.ok) return
+      const entry = result.entry
+      const xpRes = grantXp(profile.progression, entry.rewardXp)
+      profile.gold += entry.rewardGold
+      runXpGained += xpRes.granted
+      runGoldGained += entry.rewardGold
+      let gemDetail = ''
+      if (entry.grantsGem) {
+        const gem = rollRandomLegendaryGem(profile.gems, randomSource)
+        profile.gems.stash.push(gem)
+        gemDetail = ` · +1 ${LEGENDARY_GEMS[gem.gemId].zhName}`
+      }
+      if (xpRes.levelsGained > 0) {
+        runLevelsGained += xpRes.levelsGained
+        syncDerivedStats(true)
+      }
+      audioEngine.play('level-up')
+      notifications.notify(
+        result.cycleRefreshed ? 'BOUNTY CYCLE CLEARED!' : 'BOUNTY CLAIMED',
+        entry.grantsGem ? 'legendary' : 'level',
+        `+${entry.rewardXp} XP · +${entry.rewardGold}G${gemDetail}`,
+      )
+      requestSave('checkpoint')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
     onToggleTelemetry: applyTelemetrySetting,
     onNewCharacter() {
       void startNewCharacter()
@@ -1351,6 +1464,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (runResultOverlay.isVisible) return
       event.preventDefault()
       inventoryPanel.toggle('talents')
+    } else if (event.code === 'KeyG') {
+      if (runResultOverlay.isVisible) return
+      event.preventDefault()
+      inventoryPanel.toggle('gems')
+    } else if (event.code === 'KeyB') {
+      if (runResultOverlay.isVisible) return
+      event.preventDefault()
+      inventoryPanel.toggle('bounties')
     } else if (event.code === 'KeyC') {
       if (runResultOverlay.isVisible) return
       event.preventDefault()
@@ -1765,10 +1886,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     flaskButton.dataset.ready = String(flaskUsable)
     hudGold.textContent = `${profile.gold.toLocaleString()} G`
     const freeTalents = getAvailableTalentPoints(profile.progression.level, profile.talents)
-    bagToggle.classList.toggle('has-talents', freeTalents > 0)
-    bagCount.textContent = freeTalents > 0
-      ? `★${freeTalents}T`
-      : `${profile.inventory.items.length} / ${INVENTORY_CAPACITY}`
+    const claimableBounties = countClaimableBounties(profile.bounties)
+    bagToggle.classList.toggle('has-talents', freeTalents > 0 || claimableBounties > 0)
+    bagCount.textContent = claimableBounties > 0
+      ? `!${claimableBounties}B`
+      : freeTalents > 0
+        ? `★${freeTalents}T`
+        : `${profile.inventory.items.length} / ${INVENTORY_CAPACITY}`
     touchControls.setDodgeCooldown(
       playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId),
     )

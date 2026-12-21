@@ -12,17 +12,21 @@ export function resolvePlayerCrit(
   baseAmount: number,
   randomFn: () => number = Math.random,
 ): CritRollResult {
+  const fangBonus = player.components.stats.seepingFangRank > 0
+    ? Math.round(baseAmount * (0.08 * player.components.stats.seepingFangRank))
+    : 0
+  const adjustedBase = baseAmount + fangBonus
   const critChance = player.components.stats.critChance
-  if (baseAmount <= 0 || critChance <= 0) {
-    return { amount: baseAmount, isCrit: false }
+  if (adjustedBase <= 0 || critChance <= 0) {
+    return { amount: adjustedBase, isCrit: false }
   }
   if (randomFn() * 100 < critChance) {
     return {
-      amount: Math.max(baseAmount + 1, Math.round(baseAmount * CRIT_DAMAGE_MULTIPLIER)),
+      amount: Math.max(adjustedBase + 1, Math.round(adjustedBase * CRIT_DAMAGE_MULTIPLIER)),
       isCrit: true,
     }
   }
-  return { amount: baseAmount, isCrit: false }
+  return { amount: adjustedBase, isCrit: false }
 }
 
 export function applyLifeOnKill(player: PlayerEntityState): number {

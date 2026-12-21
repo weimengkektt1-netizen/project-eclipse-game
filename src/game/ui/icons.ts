@@ -1,4 +1,5 @@
 import type { EquipmentSlot } from '../loot/items'
+import type { LegendaryGemId } from '../progression/gems'
 import type { ClassSkillId } from '../simulation/classes'
 import type { PlayerClassId } from '../simulation/types'
 
@@ -267,6 +268,23 @@ export function getSkillIcon(skillId: ClassSkillId | 'basic' | 'dodge' | 'ultima
         <path d="M16 25 L23 32" stroke="#dfb868" stroke-width="3.2" stroke-linecap="round"/>
       `, size)
   }
+}
+
+export function getGemIcon(gemId: LegendaryGemId, size = 28): string {
+  const g = uid('gem')
+  const palette: Readonly<Record<LegendaryGemId, [string, string, string]>> = {
+    bloodJade: ['#125c39', '#3fd488', '#baffdc'],
+    lightningCore: ['#16498c', '#5cb8ff', '#e0f6ff'],
+    seepingFang: ['#3c6914', '#a6e048', '#ecffb0'],
+    phoenixAshes: ['#8c2b12', '#ff8a3d', '#ffe2ad'],
+  }
+  const [dark, mid, light] = palette[gemId]
+  return iconBox(`
+    <defs><radialGradient id="${g}" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="${light}"/><stop offset="55%" stop-color="${mid}"/><stop offset="100%" stop-color="${dark}"/></radialGradient></defs>
+    <polygon points="24,4 40,15 35,38 24,45 13,38 8,15" fill="url(#${g})" stroke="${light}" stroke-width="2"/>
+    <polygon points="24,10 34,18 30,33 24,38 18,33 14,18" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.3"/>
+    <polygon points="24,12 28,20 24,28 20,20" fill="#ffffff" opacity="0.65"/>
+  `, size)
 }
 
 export function getUiIcon(

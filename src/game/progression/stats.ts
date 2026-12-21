@@ -3,6 +3,8 @@ import type { PlayerClassId, PlayerEntityState } from '../simulation/types'
 import { LEVEL_BONUSES } from './progression'
 import { computeTalentBonuses } from './talents'
 import type { TalentRanks } from './talents'
+import { computeGemBonuses } from './gems'
+import type { GemLoadoutState } from './gems'
 import { EQUIPMENT_SLOTS, STAT_KEYS, getItemStatTotals } from '../loot/items'
 import type { EquipmentSlot, ItemInstance, StatKey } from '../loot/items'
 
@@ -20,14 +22,17 @@ export interface DerivedStats {
   cooldownReduction: number
   moveSpeedPercent: number
   moveSpeedMultiplier: number
+  lightningCoreRank: number
+  seepingFangRank: number
 }
 
-/** The single derived-stat calculation: class base + level bonuses + equipped item stats + talents. */
+/** The single derived-stat calculation: class base + level + equipped gear + talents + legendary gems. */
 export function computeDerivedStats(
   level: number,
   equipment: Readonly<Record<EquipmentSlot, ItemInstance | null>>,
   classId: PlayerClassId = 'barbarian',
   talents?: Readonly<TalentRanks>,
+  gems?: Readonly<GemLoadoutState>,
 ): DerivedStats {
   const levelsAboveOne = Math.max(0, level - 1)
   const totals: Record<StatKey, number> = {
@@ -44,25 +49,33 @@ export function computeDerivedStats(
     for (const stat of STAT_KEYS) totals[stat] += itemTotals[stat]
   }
   const talentBonuses = computeTalentBonuses(talents)
+  const gemBonuses = computeGemBonuses(gems)
 
   const damagePercent = levelsAboveOne * LEVEL_BONUSES.damagePercentPerLevel
     + totals.damagePercent
     + talentBonuses.damagePercent
+    + gemBonuses.damagePercent
   const cooldownReduction = Math.min(50, talentBonuses.cooldownReduction)
-  const moveSpeedPercent = talentBonuses.moveSpeedPercent
+  const moveSpeedPercent = talentBonuses.moveSpeedPercent + gemBonuses.moveSpeedPercent
   return {
     maxHealth: getClassDefinition(classId).health.maximum
       + levelsAboveOne * LEVEL_BONUSES.maxHealthPerLevel
       + totals.maxHealth
-      + talentBonuses.maxHealth,
-    attackPower: totals.attackPower + talentBonuses.attackPower,
+      + talentBonuses.maxHealth
+      + gemBonuses.maxHealth,
+    attackPower: totals.attackPower + talentBonuses.attackPower + gemBonuses.attackPower,
     damagePercent,
     damageMultiplier: 1 + damagePercent / 100,
-    critChance: Math.min(MAX_CRIT_CHANCE, BASE_CRIT_CHANCE + totals.critChance + talentBonuses.critChance),
-    lifeOnKill: totals.lifeOnKill + talentBonuses.lifeOnKill,
+    critChance: Math.min(
+      MAX_CRIT_CHANCE,
+      BASE_CRIT_CHANCE + totals.critChance + talentBonuses.critChance + gemBonuses.critChance,
+    ),
+    lifeOnKill: totals.lifeOnKill + talentBonuses.lifeOnKill + gemBonuses.lifeOnKill,
     cooldownReduction,
     moveSpeedPercent,
     moveSpeedMultiplier: 1 + moveSpeedPercent / 100,
+    lightningCoreRank: gemBonuses.lightningCoreRank,
+    seepingFangRank: gemBonuses.seepingFangRank,
   }
 }
 
@@ -107,4 +120,6 @@ export function applyDerivedStats(
   player.components.stats.lifeOnKill = stats.lifeOnKill
   player.components.stats.cooldownReduction = stats.cooldownReduction
   player.components.stats.moveSpeedMultiplier = stats.moveSpeedMultiplier
+  player.components.stats.lightningCoreRank = stats.lightningCoreRank
+  player.components.stats.seepingFangRank = stats.seepingFangRank
 }
