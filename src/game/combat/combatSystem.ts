@@ -18,6 +18,7 @@ import { gainResource, updatePlayerResource } from './resourceSystem'
 import { updateSkills } from './skillSystem'
 import type { CombatEvent } from './types'
 import { updateFlask } from './flaskSystem'
+import { addUltimateCharge, updateUltimate } from './ultimateSystem'
 
 const MAX_SIMULATION_DELTA = 0.05
 type EnemyId = EntityId
@@ -26,6 +27,7 @@ export interface CombatInputFrame {
   attackPressed: boolean
   dodgePressed: boolean
   flaskPressed?: boolean
+  ultimatePressed?: boolean
   skill1Pressed?: boolean
   skill2Pressed?: boolean
   skill3Pressed?: boolean
@@ -97,9 +99,15 @@ export class CombatSystem {
     const emitWithResource = (event: CombatEvent): void => {
       if (event.type === 'playerDamaged' && classDef.resource.gainOnDamaged > 0) {
         gainResource(player, classDef.resource.gainOnDamaged)
+      } else if (event.type === 'attackHit' && event.attackerId === player.id) {
+        addUltimateCharge(player, event.isHeavy ? 9 : 13)
+      } else if (event.type === 'entityDefeated' && event.attackerId === player.id) {
+        addUltimateCharge(player, 12)
       }
       emit(event)
     }
+
+    updateUltimate(state, player, Boolean(input.ultimatePressed), delta, emitWithResource)
 
     if (this.activeMeleeAttackerId !== null) {
       const activeAttacker = state.entities.get(this.activeMeleeAttackerId)

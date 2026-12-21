@@ -339,10 +339,15 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Added 6-node **Hero Talent Tree (`KeyT` / Character modal `TALENTS` tab)** granting 1 point per hero level (starting with 1 point at Level 1, max 3 ranks per node, free reset, persisted in IndexedDB & Supabase cloud): **Titan's Vigor** (`+15` Max Vitality), **Executioner's Edge** (`+4` ATK & `+5%` DMG), **Eclipse Precision** (`+6%` Crit Chance), **Soul Siphon** (`+5` Life on Kill), **Quicksilver Mastery** (`-10%` Skill Cooldowns up to `-30%`), and **Fleetfoot Stride** (`+8%` Move Speed).
   - Added Tier III endgame dungeon **The Eclipse Spire (`eclipseSpire`)** selectable in `PauseMenu`: violet/obsidian astral lighting, 5-enemy Eclipse Nave wave, boosted Elite & **Eclipse Overlord** Boss (`1.9×` HP, `1.5×` DMG), `+120%` XP & Gold, `+2` item level, and 1 guaranteed Legendary Boss drop (advancing Hall of Fame leaderboard up to Tier 4 with Blood Moon).
 
+- **Diablo Immortal Combat & QoL Pillars (`src/game/combat/killStreakSystem.ts`, `src/game/combat/ultimateSystem.ts`, `src/game/ui/minimap.ts`, `src/game/progression/forge.ts`):**
+  - Added **Massacre Kill Streak** (`3+` KILL STREAK, `5+` MASSACRE, `8+` UNSTOPPABLE, `12+` GODLIKE) with a 4.5s draining chain HUD bar and bonus XP/Gold payout on chain expiry or run completion.
+  - Added **Class Ultimate Skills (`[R]` / 5th skill bar tile)** charging 0–100% via attacks & kills to unleash a 10-second Awakened Form (`Wrath of the Berserker`, `Archon Ascendance`, `Vengeance Unleashed`) with opening AoE shockwave, `+40%` DMG, `+25%` SPD, `35%` Max HP shield, `20%` heal, and heroic scale boost.
+  - Added **Blacksmith Batch Salvage (`SALVAGE LOW`)** for one-click Common/Magic bag cleanup, **Affix Reforge (`REFORGE · 80G`)** for rerolling Rare/Legendary affixes, and a zero-WebGL-draw-call **Live Tactical Minimap (`RADAR`)** showing gates, hostiles, loot drops, and player orientation.
+
 **Testing / acceptance completed**
 
-- `npm run build` passes cleanly (`index` ~210 kB / 63.5 kB gzip, `vendor-three` 545.88 kB / 135.16 kB gzip; 0 new npm dependencies).
-- `npm test` passes 39/39 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, and `talentsAndTier3.test.ts`).
+- `npm run build` passes cleanly (`index` ~220 kB / 66.3 kB gzip, `vendor-three` 545.88 kB / 135.16 kB gzip; 0 new npm dependencies).
+- `npm test` passes 42/42 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, `talentsAndTier3.test.ts`, and `diabloImmortalLoop.test.ts`).
 - Live E2E browser verification against real Supabase (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors: verified Sign Up / Sign In, Cloud Hero creation, `Q` Flask heal + Elite charge refill, live `MM:SS` timer, Gold drops, Equip + Blacksmith Forge `+1` (`Ashen Hauberk +1`, Power `120`→`149`), two-step Salvage (`+45G`), Blood Moon crimson atmosphere & `+60%` Gold (`19 G` per Reaver), Floating Combat Text (`90!` crit, `76` hit, `-15` damage, `+46` heal, `+19G`), Inventory `CRIT CHANCE` / `LIFE ON KILL` attributes, zero-overlap `720x450` mobile-landscape HUD fit, cloud save persistence across reload, and live `排行榜 · HALL OF FAME` rendering (temporary QA account cleaned up from Supabase afterward).
 - Physical Android device testing remains unverified.
 

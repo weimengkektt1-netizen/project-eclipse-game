@@ -364,6 +364,11 @@ export function createPlayerEntity(id: EntityId, classId: PlayerClassId = 'barba
         maxCharges: 3,
         cooldownRemaining: 0,
       },
+      ultimate: {
+        charge: 0,
+        maxCharge: 100,
+        activeRemaining: 0,
+      },
       hitFlashRemaining: 0,
       deathElapsed: 0,
     },

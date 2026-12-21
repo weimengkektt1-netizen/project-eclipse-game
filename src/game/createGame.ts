@@ -26,7 +26,17 @@ import { getAttackTuning } from './combat/attackSystem'
 import { getDodgeCooldownSeconds } from './combat/dodgeSystem'
 import { applyDamage } from './combat/damageSystem'
 import { FLASK_COOLDOWN_SECONDS, refillFlaskCharge } from './combat/flaskSystem'
+import {
+  createKillStreakState,
+  flushKillStreak,
+  getKillStreakTierLabel,
+  registerKillStreak,
+  resetKillStreakState,
+  updateKillStreak,
+} from './combat/killStreakSystem'
+import { ULTIMATE_DEFINITIONS } from './combat/ultimateSystem'
 import { FloatingCombatText } from './ui/floatingCombatText'
+import { createTacticalMinimap } from './ui/minimap'
 import { EffectPresentation } from './combat/createEffectPresentation'
 import {
   createEnemyPresentation,
@@ -65,7 +75,12 @@ import {
 import type { RewardEvent } from './progression/rewardSystem'
 import { applyDerivedStats, computeDerivedStats } from './progression/stats'
 import type { DerivedStats } from './progression/stats'
-import { salvageBagItem, upgradeCharacterItem } from './progression/forge'
+import {
+  reforgeCharacterItem,
+  salvageBagItem,
+  salvageLowRarityBagItems,
+  upgradeCharacterItem,
+} from './progression/forge'
 import {
   TALENT_DEFINITIONS,
   allocateTalentPoint,
@@ -407,15 +422,32 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const desktopSkillBar = document.createElement('section')
   desktopSkillBar.className = 'desktop-skill-bar'
   desktopSkillBar.setAttribute('aria-label', 'Class active skills')
-  desktopSkillBar.innerHTML = SKILL_SLOTS.map((slot, index) => `
+  desktopSkillBar.innerHTML = `${SKILL_SLOTS.map((slot, index) => `
     <button class="desktop-skill-tile" type="button" data-skill-slot="${slot}" aria-label="Skill ${index + 1}">
       <span class="desktop-skill-top"><kbd>${index + 1}</kbd><strong data-skill-meta="${slot}">--</strong></span>
       <span class="desktop-skill-name" data-skill-name="${slot}">S${index + 1}</span>
       <span class="hud-skill-cooldown" data-skill-fill="${slot}" aria-hidden="true"></span>
     </button>
-  `).join('')
+  `).join('')}
+    <button class="desktop-skill-tile desktop-ultimate-tile" type="button" data-ultimate-button aria-label="Activate Ultimate Skill">
+      <span class="desktop-skill-top"><kbd>R</kbd><strong data-ultimate-meta>0%</strong></span>
+      <span class="desktop-skill-name" data-ultimate-name>WRATH</span>
+      <span class="hud-ultimate-fill" data-ultimate-fill aria-hidden="true"></span>
+    </button>`
   shell.append(desktopSkillBar)
   const dungeonHud: DungeonHud = createDungeonHud(shell)
+
+  const killStreakHud = document.createElement('div')
+  killStreakHud.className = 'kill-streak-hud'
+  killStreakHud.hidden = true
+  killStreakHud.innerHTML = `
+    <div class="kill-streak-head">
+      <strong data-streak-count>3</strong>
+      <span data-streak-label>KILL STREAK</span>
+    </div>
+    <div class="kill-streak-track"><span data-streak-fill></span></div>
+  `
+  shell.append(killStreakHud)
 
   const debugPanel = document.createElement('section')
   debugPanel.className = 'debug-panel'
@@ -465,6 +497,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
     <span><kbd>SPACE</kbd> DODGE</span>
     <span><kbd>Q</kbd> FLASK</span>
+    <span><kbd>R</kbd> ULTIMATE</span>
     <span><kbd>1</kbd>–<kbd>4</kbd> SKILLS</span>
     <span><kbd>I</kbd> BAG</span>
     <span><kbd>T</kbd> TALENTS</span>
@@ -508,6 +541,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const locationName = location.querySelector<HTMLElement>('[data-location-name]')
   const locationSub = location.querySelector<HTMLElement>('[data-location-sub]')
   const dismissPortrait = portraitNotice.querySelector<HTMLButtonElement>('[data-dismiss-portrait]')
+  const ultimateButton = desktopSkillBar.querySelector<HTMLButtonElement>('[data-ultimate-button]')
+  const ultimateMeta = desktopSkillBar.querySelector<HTMLElement>('[data-ultimate-meta]')
+  const ultimateName = desktopSkillBar.querySelector<HTMLElement>('[data-ultimate-name]')
+  const ultimateFill = desktopSkillBar.querySelector<HTMLElement>('[data-ultimate-fill]')
+  const streakCountEl = killStreakHud.querySelector<HTMLElement>('[data-streak-count]')
+  const streakLabelEl = killStreakHud.querySelector<HTMLElement>('[data-streak-label]')
+  const streakFillEl = killStreakHud.querySelector<HTMLElement>('[data-streak-fill]')
 
   if (
     !fpsValue
@@ -542,6 +582,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     || !locationName
     || !locationSub
     || !dismissPortrait
+    || !ultimateButton
+    || !ultimateMeta
+    || !ultimateName
+    || !ultimateFill
+    || !streakCountEl
+    || !streakLabelEl
+    || !streakFillEl
   ) {
     throw new Error('The performance panel is missing a required field.')
   }
@@ -645,6 +692,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   syncDungeonPresentationMeta()
 
   const notifications = createNotifications(shell)
+  const minimap = createTacticalMinimap(shell, ARENA_WORLD)
+  const killStreak = createKillStreakState()
   let runXpGained = 0
   let runGoldGained = 0
   let runItemsFound = 0
@@ -652,6 +701,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let runElapsedSeconds = 0
   let cameraShake = 0
   let pendingFlaskClick = false
+  let pendingUltimateClick = false
   let runEnded = false
   let pausedByInventory = false
 
@@ -732,6 +782,23 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const handleCombatEvent = (event: CombatEvent): void => {
     audioEngine.play(event.audioCue)
+    if (event.type === 'ultimateActivated') {
+      const def = ULTIMATE_DEFINITIONS[event.classId]
+      cameraShake = Math.max(cameraShake, 0.34)
+      floatingText.spawn(playerEntity.components.transform.position, `${def.shortLabel}!`, 'banner')
+      notifications.notify(def.name.toUpperCase(), 'legendary', `${def.zhName} · +40% DMG · +25% SPD · SHIELD`)
+      return
+    }
+    if (event.type === 'entityDefeated' && event.attackerId === playerEntity.id) {
+      const count = registerKillStreak(killStreak)
+      if (count === 3 || count === 5 || count === 8 || count === 12) {
+        floatingText.spawn(
+          playerEntity.components.transform.position,
+          `${count}× ${getKillStreakTierLabel(count)}!`,
+          'banner',
+        )
+      }
+    }
     if (event.type === 'skillUsed') {
       cameraShake = Math.max(cameraShake, 0.14)
     } else if (event.type === 'attackHit' && event.isCrit) {
@@ -882,6 +949,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     runElapsedSeconds = 0
     cameraShake = 0
     pendingFlaskClick = false
+    pendingUltimateClick = false
+    resetKillStreakState(killStreak)
     runEnded = false
     pausedByInventory = false
     currentSpeed = 0
@@ -1087,11 +1156,35 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
+    onReforge(id) {
+      const result = reforgeCharacterItem(profile, id, randomSource)
+      if (!result.ok) {
+        if (result.reason === 'insufficientGold') {
+          notifications.notify('INSUFFICIENT GOLD', 'warning', `Reforge requires ${result.cost} Gold`)
+        }
+        return
+      }
+      audioEngine.play('rare-drop')
+      syncDerivedStats(false)
+      notifications.notify('ITEM REFORGED', 'rare', `${result.itemName} affixes rerolled (-${result.goldSpent}G)`)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
     onSalvage(id) {
       const result = salvageBagItem(profile, id)
       if (!result.ok) return
       audioEngine.play('pickup')
       notifications.notify('ITEM SALVAGED', 'info', `${result.itemName} → +${result.goldEarned} Gold`)
+      requestSave('discard')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onBatchSalvageLow() {
+      const result = salvageLowRarityBagItems(profile)
+      if (result.count === 0) return
+      audioEngine.play('pickup')
+      notifications.notify('BATCH SALVAGE', 'info', `${result.count} Common/Magic items → +${result.goldEarned} Gold`)
       requestSave('discard')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -1164,6 +1257,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (gameState.mode !== 'playing') return
     pendingFlaskClick = true
   }
+  const handleUltimateClick = (): void => {
+    if (gameState.mode !== 'playing') return
+    pendingUltimateClick = true
+  }
   const handleDesktopSkillClick = (event: MouseEvent): void => {
     if (gameState.mode !== 'playing') return
     const button = event.target instanceof Element
@@ -1177,6 +1274,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   classToggle.addEventListener('click', handleClassToggle)
   menuToggle.addEventListener('click', handleMenuToggle)
   flaskButton.addEventListener('click', handleFlaskClick)
+  ultimateButton.addEventListener('click', handleUltimateClick)
   desktopSkillBar.addEventListener('click', handleDesktopSkillClick)
 
   const handleShortcutKeyDown = (event: KeyboardEvent): void => {
@@ -1359,6 +1457,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     movementBasis.forwardZ = cameraForward.z
     const flaskPressed = input.consumePendingFlaskPress() || pendingFlaskClick
     pendingFlaskClick = false
+    const ultimatePressed = (!runResultOverlay.isVisible && input.consumePendingUltimatePress())
+      || pendingUltimateClick
+    pendingUltimateClick = false
     currentSpeed = combatSystem.update(
       gameState,
       {
@@ -1370,6 +1471,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           || touchPresses.dodge
           || debugActionPresses.dodge,
         flaskPressed,
+        ultimatePressed,
         skill1Pressed: keyboardPresses.skill1
           || touchPresses.skill1
           || debugActionPresses.skill1,
@@ -1390,8 +1492,33 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       delta,
       handleCombatEvent,
     )
+    const settleKillStreakPayout = (payout: ReturnType<typeof updateKillStreak>): void => {
+      if (!payout) return
+      const xpRes = grantXp(profile.progression, payout.bonusXp)
+      profile.gold += payout.bonusGold
+      runXpGained += xpRes.granted
+      runGoldGained += payout.bonusGold
+      if (xpRes.levelsGained > 0) {
+        runLevelsGained += xpRes.levelsGained
+        syncDerivedStats(true)
+        audioEngine.play('level-up')
+      }
+      floatingText.spawn(
+        playerEntity.components.transform.position,
+        `${payout.tierLabel} +${payout.bonusGold}G`,
+        'gold',
+      )
+      notifications.notify(
+        `${payout.count}× ${payout.tierLabel} BONUS`,
+        'legendary',
+        `+${payout.bonusXp} XP · +${payout.bonusGold} Gold`,
+      )
+      requestSave('checkpoint')
+    }
+
     if (gameState.mode === 'playing') {
       runElapsedSeconds += delta
+      settleKillStreakPayout(updateKillStreak(killStreak, delta))
     }
     if (gameState.mode !== 'paused') {
       updateDungeonFlow(gameState, dungeonState, dungeonWorld)
@@ -1412,6 +1539,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
       if (!runEnded && (gameState.mode === 'victory' || gameState.mode === 'defeat')) {
         runEnded = true
+        settleKillStreakPayout(flushKillStreak(killStreak))
         if (gameState.mode === 'victory') {
           profile.dungeon.clears += 1
           const finished = Math.round(runElapsedSeconds * 100) / 100
@@ -1565,6 +1693,26 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     touchControls.setDodgeCooldown(
       playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId),
     )
+    const ult = playerEntity.combat.ultimate
+    const ultDef = ULTIMATE_DEFINITIONS[playerEntity.classId]
+    const ultPct = Math.round((ult.charge / ult.maxCharge) * 100)
+    const ultReady = ult.charge >= ult.maxCharge && ult.activeRemaining <= 0 && !playerEntity.components.health.isDead
+    ultimateName.textContent = ultDef.shortLabel
+    ultimateMeta.textContent = ult.activeRemaining > 0
+      ? `${ult.activeRemaining.toFixed(1)}s`
+      : ultReady ? 'READY!' : `${ultPct}%`
+    ultimateFill.style.transform = `scaleX(${ult.activeRemaining > 0 ? ult.activeRemaining / 10 : ult.charge / ult.maxCharge})`
+    ultimateButton.dataset.ready = String(ultReady)
+    ultimateButton.dataset.active = String(ult.activeRemaining > 0)
+
+    killStreakHud.hidden = killStreak.count < 2
+    if (!killStreakHud.hidden) {
+      streakCountEl.textContent = `${killStreak.count}×`
+      streakLabelEl.textContent = getKillStreakTierLabel(killStreak.count) || 'STREAK'
+      streakFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, killStreak.timerRemaining / killStreak.maxTimer))})`
+    }
+
+    minimap.update(gameState, dungeonState, rewardState.drops)
     dungeonHud.update(gameState, dungeonState, runElapsedSeconds)
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`
     renderValue.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`
@@ -1949,6 +2097,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       classToggle.removeEventListener('click', handleClassToggle)
       menuToggle.removeEventListener('click', handleMenuToggle)
       flaskButton.removeEventListener('click', handleFlaskClick)
+      ultimateButton.removeEventListener('click', handleUltimateClick)
       dismissPortrait.removeEventListener('click', handleDismissPortrait)
       desktopSkillBar.removeEventListener('click', handleDesktopSkillClick)
       saveScheduler?.dispose()
@@ -1958,6 +2107,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       classSelectPanel.dispose()
       runResultOverlay.dispose()
       notifications.dispose()
+      minimap.dispose()
       floatingText.dispose()
       dropPresentation.dispose()
       effectPresentation.dispose()

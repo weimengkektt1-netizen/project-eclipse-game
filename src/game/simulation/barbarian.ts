@@ -84,6 +84,11 @@ export function createBarbarianEntity(id: EntityId): PlayerEntityState {
         maxCharges: 3,
         cooldownRemaining: 0,
       },
+      ultimate: {
+        charge: 0,
+        maxCharge: 100,
+        activeRemaining: 0,
+      },
       hitFlashRemaining: 0,
       deathElapsed: 0,
     },

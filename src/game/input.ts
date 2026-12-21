@@ -6,6 +6,7 @@ const CONTROL_CODES = new Set([
   'KeyS',
   'KeyD',
   'KeyQ',
+  'KeyR',
   'ShiftLeft',
   'ShiftRight',
   'Space',
@@ -46,6 +47,7 @@ export class KeyboardInput {
     skill4: false,
   }
   private pendingFlaskPress = false
+  private pendingUltimatePress = false
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -83,6 +85,12 @@ export class KeyboardInput {
     return pressed
   }
 
+  consumePendingUltimatePress(): boolean {
+    const pressed = this.pendingUltimatePress
+    this.pendingUltimatePress = false
+    return pressed
+  }
+
   clearPendingActionPresses(): void {
     this.pendingActionPresses.attack = false
     this.pendingActionPresses.dodge = false
@@ -91,6 +99,7 @@ export class KeyboardInput {
     this.pendingActionPresses.skill3 = false
     this.pendingActionPresses.skill4 = false
     this.pendingFlaskPress = false
+    this.pendingUltimatePress = false
   }
 
   getHeldCodes(): string[] {
@@ -165,6 +174,7 @@ export class KeyboardInput {
       if (!this.held.has(code)) {
         if (code === 'Space') this.pendingActionPresses.dodge = true
         else if (code === 'KeyQ') this.pendingFlaskPress = true
+        else if (code === 'KeyR') this.pendingUltimatePress = true
         else if (code === 'Digit1') this.pendingActionPresses.skill1 = true
         else if (code === 'Digit2') this.pendingActionPresses.skill2 = true
         else if (code === 'Digit3') this.pendingActionPresses.skill3 = true

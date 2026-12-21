@@ -72,12 +72,19 @@ export interface FlaskState {
   cooldownRemaining: number
 }
 
+export interface UltimateState {
+  charge: number
+  maxCharge: number
+  activeRemaining: number
+}
+
 export interface PlayerCombatState {
   basicAttack: BasicAttackState
   dodge: DodgeState
   skills: Record<SkillActionSlot, SkillSlotState>
   buffs: PlayerBuffState
   flask: FlaskState
+  ultimate: UltimateState
   hitFlashRemaining: number
   deathElapsed: number
 }

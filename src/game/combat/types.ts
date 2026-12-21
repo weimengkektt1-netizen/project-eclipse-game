@@ -1,5 +1,5 @@
 import type { ClassSkillId } from '../simulation/classes'
-import type { EntityId, PlanarDirection, SkillActionSlot } from '../simulation/types'
+import type { EntityId, PlanarDirection, PlayerClassId, SkillActionSlot } from '../simulation/types'
 
 export type CombatAudioCue =
   | 'attack-swing-light'
@@ -55,6 +55,12 @@ export type CombatEvent =
     targetId: EntityId
     amount: number
     audioCue: 'player-hit'
+  }
+  | {
+    type: 'ultimateActivated'
+    casterId: EntityId
+    classId: PlayerClassId
+    audioCue: 'skill-nova'
   }
   | {
     type: 'playerHealed'

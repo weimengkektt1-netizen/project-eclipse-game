@@ -12,7 +12,7 @@ import {
 } from '../loot/items'
 import type { EquipmentSlot, ItemInstance } from '../loot/items'
 import { getXpProgress } from '../progression/progression'
-import { computeHeroPowerScore } from '../progression/forge'
+import { REFORGE_GOLD_COST, computeHeroPowerScore } from '../progression/forge'
 import {
   TALENT_DEFINITIONS,
   getAvailableTalentPoints,
@@ -30,7 +30,9 @@ export interface InventoryPanelCallbacks {
   onEquip(id: string): void
   onUnequip(slot: EquipmentSlot): void
   onUpgrade(id: string): void
+  onReforge(id: string): void
   onSalvage(id: string): void
+  onBatchSalvageLow(): void
   onAllocateTalent(id: TalentId): void
   onResetTalents(): void
   onToggleTelemetry(show: boolean): void
@@ -94,7 +96,10 @@ export function createInventoryPanel(
           <dl class="inventory-stats" data-stats></dl>
         </div>
         <div class="inventory-column inventory-bag">
-          <span class="inventory-section-label">BAG <em data-capacity>0 / ${INVENTORY_CAPACITY}</em></span>
+          <div class="inventory-bag-head">
+            <span class="inventory-section-label">BAG <em data-capacity>0 / ${INVENTORY_CAPACITY}</em></span>
+            <button class="inventory-batch-salvage" type="button" data-action="batchSalvage" data-batch-salvage hidden>SALVAGE LOW (0)</button>
+          </div>
           <div class="inventory-grid" data-grid></div>
         </div>
         <div class="inventory-column inventory-detail" data-detail></div>
@@ -137,6 +142,7 @@ export function createInventoryPanel(
   const slotsRoot = query('[data-slots]')
   const statsRoot = query('[data-stats]')
   const capacity = query('[data-capacity]')
+  const batchSalvageBtn = query<HTMLButtonElement>('[data-batch-salvage]')
   const grid = query('[data-grid]')
   const detail = query('[data-detail]')
   const saveLabel = query('[data-save]')
@@ -208,6 +214,12 @@ export function createInventoryPanel(
         break
       case 'upgrade':
         if (id) callbacks.onUpgrade(id)
+        break
+      case 'reforge':
+        if (id) callbacks.onReforge(id)
+        break
+      case 'batchSalvage':
+        callbacks.onBatchSalvageLow()
         break
       case 'salvage':
         if (!id) break
@@ -323,6 +335,9 @@ export function createInventoryPanel(
     )
 
     capacity.textContent = `${inventory.items.length} / ${INVENTORY_CAPACITY}`
+    const lowCount = inventory.items.filter((it) => it.rarity === 'common' || it.rarity === 'magic').length
+    batchSalvageBtn.hidden = lowCount === 0
+    batchSalvageBtn.textContent = `SALVAGE LOW (${lowCount})`
     const cells: HTMLElement[] = []
     for (let index = 0; index < INVENTORY_CAPACITY; index += 1) {
       const item = inventory.items[index]
@@ -462,6 +477,17 @@ export function createInventoryPanel(
       upgradeBtn.disabled = profile.gold < upgradeCost
     }
     actions.append(upgradeBtn)
+
+    if (item.rarity === 'rare' || item.rarity === 'legendary') {
+      const reforgeBtn = document.createElement('button')
+      reforgeBtn.type = 'button'
+      reforgeBtn.className = 'inventory-button inventory-button-reforge'
+      reforgeBtn.dataset.action = 'reforge'
+      reforgeBtn.dataset.itemId = item.id
+      reforgeBtn.textContent = `REFORGE (${REFORGE_GOLD_COST}G)`
+      reforgeBtn.disabled = profile.gold < REFORGE_GOLD_COST
+      actions.append(reforgeBtn)
+    }
 
     if (!isEquipped) {
       const salvageValue = getSalvageGoldValue(item)

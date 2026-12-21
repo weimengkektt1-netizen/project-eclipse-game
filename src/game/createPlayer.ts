@@ -110,9 +110,11 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   const stride = Math.sin(stridePhase) * moveFactor
   const breathe = Math.sin(elapsedTime * 2.8) * 0.018
 
-  // Body bob, lean & dodge squash
+  // Body bob, lean, dodge squash & Awakened Ultimate heroic scale
+  const ultActive = combat.ultimate.activeRemaining > 0
+  const ultScale = ultActive ? 1.12 + Math.sin(elapsedTime * 10) * 0.025 : 1
   const dodgeScale = dodge.active ? 0.9 : 1
-  const hitScale = 1 + Math.min(0.04, combat.hitFlashRemaining * 0.22)
+  const hitScale = (1 + Math.min(0.04, combat.hitFlashRemaining * 0.22)) * ultScale
   body.scale.set(
     hitScale * (dodge.active ? 0.94 : 1),
     hitScale * dodgeScale,
