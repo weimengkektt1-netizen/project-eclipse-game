@@ -4,7 +4,7 @@ import { EQUIPMENT_SLOTS } from '../loot/items'
 import { MAX_ACCOUNT_CHARACTERS } from '../cloud/supabaseClient'
 import type { CloudCharacterRecord, LeaderboardEntry, SupabaseCloudClient } from '../cloud/supabaseClient'
 import { isFullscreenActive, subscribeFullscreenChange, toggleFullscreen } from './fullscreen'
-import { getUiIcon } from './icons'
+import { getHeroPortrait, getUiIcon } from './icons'
 
 export interface AuthLobbyCallbacks {
   onEnterCloudCharacter(character: CloudCharacterRecord): void
@@ -172,11 +172,16 @@ export function mountAuthLobby(
           const isDeleteArmed = pendingDeleteId === char.id
           return `
             <article class="character-card" data-class-id="${char.classId}">
-              <div class="class-card-top">
-                <span class="class-card-role">${CLASS_CN[char.classId]} · ${def.name.toUpperCase()}</span>
-                <span class="class-card-level">LVL ${char.level}</span>
+              <div class="class-card-hero-head">
+                <div class="class-card-portrait">${getHeroPortrait(char.classId, 52)}</div>
+                <div class="class-card-head-meta">
+                  <div class="class-card-top">
+                    <span class="class-card-role">${CLASS_CN[char.classId]} · ${def.name.toUpperCase()}</span>
+                    <span class="class-card-level">LVL ${char.level}</span>
+                  </div>
+                  <h3>${escapeHtml(char.name)}</h3>
+                </div>
               </div>
-              <h3>${escapeHtml(char.name)}</h3>
               <dl class="class-card-metrics">
                 <div><dt>EXPERIENCE</dt><dd>${char.xp} XP</dd></div>
                 <div><dt>GOLD</dt><dd>${char.profile.gold} G</dd></div>
@@ -257,11 +262,16 @@ export function mountAuthLobby(
           const selected = selectedCreateClass === classId
           return `
             <button type="button" class="class-card create-class-option ${selected ? 'is-selected' : ''}" data-pick-class="${classId}" data-class-id="${classId}" aria-pressed="${selected}">
-              <div class="class-card-top">
-                <span class="class-card-role">${def.role}</span>
-                <span class="class-card-level">${CLASS_CN[classId]}</span>
+              <div class="class-card-hero-head">
+                <div class="class-card-portrait">${getHeroPortrait(classId, 50)}</div>
+                <div class="class-card-head-meta">
+                  <div class="class-card-top">
+                    <span class="class-card-role">${def.role}</span>
+                    <span class="class-card-level">${CLASS_CN[classId]}</span>
+                  </div>
+                  <h3>${def.name.toUpperCase()}</h3>
+                </div>
               </div>
-              <h3>${def.name.toUpperCase()}</h3>
               <dl class="class-card-metrics">
                 <div><dt>VITALITY</dt><dd>${def.health.maximum}</dd></div>
                 <div><dt>RESOURCE</dt><dd>${def.resource.label}</dd></div>

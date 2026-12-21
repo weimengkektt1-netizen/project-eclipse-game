@@ -24,7 +24,7 @@ import type { DerivedStats } from '../progression/stats'
 import { SKILL_SLOTS, getClassDefinition } from '../simulation/classes'
 import { ULTIMATE_DEFINITIONS } from '../combat/ultimateSystem'
 import { getAttackTuning } from '../combat/attackSystem'
-import { getClassIcon, getSkillIcon, getSlotIcon, getUiIcon } from './icons'
+import { getHeroPortrait, getSkillIcon, getSlotIcon, getUiIcon } from './icons'
 import type { CharacterProfile } from '../profile/profile'
 
 export type CharacterModalTab = 'bag' | 'skills' | 'talents'
@@ -283,11 +283,11 @@ export function createInventoryPanel(
     const progress = getXpProgress(profile.progression)
     const classDef = getClassDefinition(profile.classId)
     const className = classDef.name.toUpperCase()
-    classCrest.innerHTML = getClassIcon(profile.classId, 20)
-    levelLabel.innerHTML = `LVL ${profile.progression.level} · ${className} · <span class="power-inline">${getUiIcon('power', 12)} ${computeHeroPowerScore(profile)}</span>`
+    classCrest.innerHTML = getHeroPortrait(profile.classId, 44)
+    levelLabel.innerHTML = `LVL ${profile.progression.level} · ${className} · <span class="power-inline">${getUiIcon('power', 14)} ${computeHeroPowerScore(profile)}</span>`
     xpLabel.textContent = progress.isMaxLevel ? 'MAX LEVEL' : `${progress.current} / ${progress.required} XP`
     xpFill.style.transform = `scaleX(${progress.fraction})`
-    goldDisplay.innerHTML = `${getUiIcon('gold', 13)} ${profile.gold.toLocaleString()} G`
+    goldDisplay.innerHTML = `${getUiIcon('gold', 15)} ${profile.gold.toLocaleString()} G`
 
     slotsRoot.replaceChildren(...EQUIPMENT_SLOTS.map((slot) => {
       const item = inventory.equipment[slot]
@@ -333,7 +333,7 @@ export function createInventoryPanel(
       `
       <article class="skill-card is-core">
         <div class="skill-card-head">
-          <span class="skill-icon-box">${getSkillIcon('basic', 18)}</span>
+          <span class="skill-icon-box">${getSkillIcon('basic', 34)}</span>
           <div><strong>${classDef.basicAttackName}</strong><span>PRIMARY · LEFT CLICK / ATK</span></div>
           <em class="skill-dmg-pill">${scaleDmg(basicTuning.damage)} DMG</em>
         </div>
@@ -347,7 +347,7 @@ export function createInventoryPanel(
         return `
         <article class="skill-card">
           <div class="skill-card-head">
-            <span class="skill-icon-box">${getSkillIcon(spec.id, 18)}</span>
+            <span class="skill-icon-box">${getSkillIcon(spec.id, 34)}</span>
             <div><strong>${spec.name}</strong><span>SLOT [${idx + 1}] · ${costText} · CD ${effCd}s</span></div>
             <em class="skill-dmg-pill">${dmgText}</em>
           </div>
@@ -357,7 +357,7 @@ export function createInventoryPanel(
       `
       <article class="skill-card is-ultimate">
         <div class="skill-card-head">
-          <span class="skill-icon-box">${getSkillIcon('ultimate', 18)}</span>
+          <span class="skill-icon-box">${getSkillIcon('ultimate', 34)}</span>
           <div><strong>${ultDef.name} (${ultDef.zhName})</strong><span>ULTIMATE [R] · 100% CHARGE · 10s AWAKENED</span></div>
           <em class="skill-dmg-pill">${scaleDmg(ultDef.blastDamage)} BLAST</em>
         </div>

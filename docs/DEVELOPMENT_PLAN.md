@@ -349,9 +349,14 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Upgraded the Character modal into a unified **3-Tab Hero Sheet** (`GEAR & BAG [I]`, **`SKILLS [K]`** showing live scaled damage & CDR-adjusted cooldowns for Primary/Skills/Ultimate, and `TALENTS [T]`) with inline dark-fantasy SVG icons across class crests, slots, gold/power, skills, and talent categories.
   - Added dedicated **Mobile Touch Ultimate (`WRATH / ARCHON / VENGEANCE`)** button above the right-thumb cluster with zero overlap at `720x450`.
 
+- **Diablo Immortal Visual Art Overhaul (Hero Portraits, Multi-Tone Illustrated Skill Medallions & 3D Hero Lighting — `src/game/ui/icons.ts`, `src/game/createPlayer.ts`, `src/game/touchControls.ts`, `src/game/game.css`):**
+  - Crafted bespoke shaded SVG **Hero Portraits** for Barbarian, Wizard, and Demon Hunter integrated across the Combat HUD portrait medallion, Hero Sheet header, Class Select modal, and Cloud Character Lobby / Creation cards.
+  - Replaced monochrome wireframes with rich **multi-tone illustrated RPG Skill Medallions** (12 active skills + 3 Ultimates + Primary/Dodge/Flask + Weapon/Armor/Amulet) across the Desktop 5-tile Skill Bar, all 7 Mobile Touch buttons, and the Hero Sheet `SKILLS [K]` showcase.
+  - Added a dedicated class-tinted **Hero Rim `PointLight`** and golden **Awakened Ultimate Aura Ring** to 3D hero models with heightened PBR armor contrast so heroes read vividly against dark dungeon chambers.
+
 **Testing / acceptance completed**
 
-- `npm run build` passes cleanly (`index` ~231 kB / 70 kB gzip, `vendor-three` 545.88 kB / 135.16 kB gzip; 0 new npm dependencies).
+- `npm run build` passes cleanly (`index` ~248 kB / 73 kB gzip, `vendor-three` 545.88 kB / 135.16 kB gzip; 0 new npm dependencies).
 - `npm test` passes 42/42 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, `talentsAndTier3.test.ts`, and `diabloImmortalLoop.test.ts`).
 - Live E2E browser verification against real Supabase (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors: verified Sign Up / Sign In, Cloud Hero creation, `Q` Flask heal + Elite charge refill, live `MM:SS` timer, Gold drops, Equip + Blacksmith Forge `+1` (`Ashen Hauberk +1`, Power `120`→`149`), two-step Salvage (`+45G`), Blood Moon crimson atmosphere & `+60%` Gold (`19 G` per Reaver), Floating Combat Text (`90!` crit, `76` hit, `-15` damage, `+46` heal, `+19G`), Inventory `CRIT CHANCE` / `LIFE ON KILL` attributes, zero-overlap `720x450` mobile-landscape HUD fit, cloud save persistence across reload, and live `排行榜 · HALL OF FAME` rendering (temporary QA account cleaned up from Supabase afterward).
 - Physical Android device testing remains unverified.

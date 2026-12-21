@@ -6,8 +6,10 @@ import {
   DodecahedronGeometry,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   OctahedronGeometry,
+  PointLight,
   SphereGeometry,
   TorusGeometry,
 } from 'three'
@@ -25,6 +27,8 @@ export interface PlayerRig {
   cape?: Group
   orbiters?: Group
   weaponHalo?: Mesh
+  ultimateAura?: Mesh
+  heroLight?: PointLight
   weaponGlowMaterial: MeshStandardMaterial
   defaultWeaponColor: number
   defaultWeaponEmissive: number
@@ -113,6 +117,16 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   // Body bob, lean, dodge squash & Awakened Ultimate heroic scale
   const ultActive = combat.ultimate.activeRemaining > 0
   const ultScale = ultActive ? 1.12 + Math.sin(elapsedTime * 10) * 0.025 : 1
+  if (rig.ultimateAura) {
+    rig.ultimateAura.visible = ultActive
+    if (ultActive) {
+      const pulse = 1 + Math.sin(elapsedTime * 8) * 0.1
+      rig.ultimateAura.scale.set(pulse, pulse, 1)
+    }
+  }
+  if (rig.heroLight) {
+    rig.heroLight.intensity = ultActive ? 9.5 + Math.sin(elapsedTime * 9) * 2.0 : 4.8
+  }
   const dodgeScale = dodge.active ? 0.9 : 1
   const hitScale = (1 + Math.min(0.04, combat.hitFlashRemaining * 0.22)) * ultScale
   body.scale.set(
@@ -238,13 +252,13 @@ function createBarbarianProxy(): PlayerProxy {
   body.name = 'player-body'
   root.add(body)
 
-  const steel = new MeshStandardMaterial({ color: 0x4b6c7a, roughness: 0.48, metalness: 0.52 })
-  const darkIron = new MeshStandardMaterial({ color: 0x222b35, roughness: 0.66, metalness: 0.44 })
-  const bronze = new MeshStandardMaterial({ color: 0xc99252, roughness: 0.42, metalness: 0.62 })
-  const leather = new MeshStandardMaterial({ color: 0x4d3124, roughness: 0.86, metalness: 0.08 })
-  const fur = new MeshStandardMaterial({ color: 0x5c534c, roughness: 0.94, metalness: 0.04 })
-  const skin = new MeshStandardMaterial({ color: 0xc49c7e, roughness: 0.84 })
-  const capeMat = new MeshStandardMaterial({ color: 0x5e2028, roughness: 0.85, metalness: 0.08 })
+  const steel = new MeshStandardMaterial({ color: 0x5c8496, roughness: 0.4, metalness: 0.56 })
+  const darkIron = new MeshStandardMaterial({ color: 0x2c3845, roughness: 0.58, metalness: 0.5 })
+  const bronze = new MeshStandardMaterial({ color: 0xdea45e, roughness: 0.36, metalness: 0.68 })
+  const leather = new MeshStandardMaterial({ color: 0x5c3a29, roughness: 0.84, metalness: 0.1 })
+  const fur = new MeshStandardMaterial({ color: 0x736960, roughness: 0.92, metalness: 0.04 })
+  const skin = new MeshStandardMaterial({ color: 0xd4a988, roughness: 0.8 })
+  const capeMat = new MeshStandardMaterial({ color: 0x822430, roughness: 0.8, metalness: 0.08 })
   const runeGlow = new MeshStandardMaterial({
     color: 0x7ef0e4,
     emissive: 0x25a9a2,
@@ -346,7 +360,7 @@ function createBarbarianProxy(): PlayerProxy {
   addMesh(weapon, new OctahedronGeometry(0.08, 0), weaponGlowMaterial, [0.05, 0.84, 0.04]) // blade rune heart
   addMesh(weapon, new ConeGeometry(0.06, 0.22, 5), steel, [0, 1.12, 0]) // top spike
 
-  addFootMarker(root, marker)
+  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0x99e6e0)
   return {
     classId: 'barbarian',
     root,
@@ -360,6 +374,8 @@ function createBarbarianProxy(): PlayerProxy {
       leftLeg,
       rightLeg,
       cape,
+      ultimateAura,
+      heroLight,
       weaponGlowMaterial,
       defaultWeaponColor: 0x7ef0e4,
       defaultWeaponEmissive: 0x25a9a2,
@@ -378,9 +394,9 @@ function createWizardProxy(): PlayerProxy {
   body.name = 'player-body'
   root.add(body)
 
-  const robe = new MeshStandardMaterial({ color: 0x34316b, roughness: 0.7, metalness: 0.18 })
-  const deepRobe = new MeshStandardMaterial({ color: 0x191633, roughness: 0.82, metalness: 0.14 })
-  const gold = new MeshStandardMaterial({ color: 0xdfb868, roughness: 0.36, metalness: 0.65 })
+  const robe = new MeshStandardMaterial({ color: 0x46428f, roughness: 0.62, metalness: 0.22 })
+  const deepRobe = new MeshStandardMaterial({ color: 0x241f4a, roughness: 0.76, metalness: 0.16 })
+  const gold = new MeshStandardMaterial({ color: 0xf0c975, roughness: 0.32, metalness: 0.72 })
   const shadowFace = new MeshStandardMaterial({ color: 0x1c1a29, roughness: 0.92 })
   const arcane = new MeshStandardMaterial({
     color: 0x9ad0ff,
@@ -467,7 +483,7 @@ function createWizardProxy(): PlayerProxy {
   const weaponHalo = addMesh(weapon, new TorusGeometry(0.135, 0.02, 6, 14), weaponGlowMaterial, [0, 1.16, 0])
   addMesh(weapon, new OctahedronGeometry(0.11, 0), weaponGlowMaterial, [0, 1.16, 0])
 
-  addFootMarker(root, marker)
+  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0x8fc4ff)
   return {
     classId: 'wizard',
     root,
@@ -483,6 +499,8 @@ function createWizardProxy(): PlayerProxy {
       cape,
       orbiters,
       weaponHalo,
+      ultimateAura,
+      heroLight,
       weaponGlowMaterial,
       defaultWeaponColor: 0x9ad0ff,
       defaultWeaponEmissive: 0x3b82f6,
@@ -501,10 +519,10 @@ function createDemonHunterProxy(): PlayerProxy {
   body.name = 'player-body'
   root.add(body)
 
-  const coat = new MeshStandardMaterial({ color: 0x20222b, roughness: 0.68, metalness: 0.3 })
-  const darkLeather = new MeshStandardMaterial({ color: 0x15161d, roughness: 0.78, metalness: 0.22 })
-  const crimson = new MeshStandardMaterial({ color: 0x8b2434, roughness: 0.7, metalness: 0.14 })
-  const silver = new MeshStandardMaterial({ color: 0xc2cbd6, roughness: 0.34, metalness: 0.72 })
+  const coat = new MeshStandardMaterial({ color: 0x2c303d, roughness: 0.6, metalness: 0.36 })
+  const darkLeather = new MeshStandardMaterial({ color: 0x1d1f29, roughness: 0.72, metalness: 0.26 })
+  const crimson = new MeshStandardMaterial({ color: 0xb02c40, roughness: 0.64, metalness: 0.16 })
+  const silver = new MeshStandardMaterial({ color: 0xd6dfe8, roughness: 0.28, metalness: 0.78 })
   const amber = new MeshStandardMaterial({
     color: 0xffbc66,
     emissive: 0xd96b1f,
@@ -598,7 +616,7 @@ function createDemonHunterProxy(): PlayerProxy {
   const boltTip = addMesh(weapon, new ConeGeometry(0.052, 0.24, 5), weaponGlowMaterial, [0, 0.05, 0.52])
   boltTip.rotation.x = Math.PI / 2
 
-  addFootMarker(root, marker)
+  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0xffc078)
   return {
     classId: 'demonHunter',
     root,
@@ -612,6 +630,8 @@ function createDemonHunterProxy(): PlayerProxy {
       leftLeg,
       rightLeg,
       cape,
+      ultimateAura,
+      heroLight,
       weaponGlowMaterial,
       defaultWeaponColor: 0xffbc66,
       defaultWeaponEmissive: 0xd96b1f,
@@ -664,7 +684,11 @@ function createMarkerMaterial(color: number, emissive: number): MeshStandardMate
   })
 }
 
-function addFootMarker(root: Group, material: MeshStandardMaterial): void {
+function addHeroPresentationExtras(
+  root: Group,
+  material: MeshStandardMaterial,
+  rimLightColor: number,
+): { ultimateAura: Mesh; heroLight: PointLight } {
   const footMarker = new Mesh(new TorusGeometry(0.56, 0.032, 6, 36), material)
   footMarker.name = 'player-ground-marker'
   footMarker.rotation.x = Math.PI / 2
@@ -676,4 +700,26 @@ function addFootMarker(root: Group, material: MeshStandardMaterial): void {
   chevron.rotation.x = Math.PI / 2
   chevron.position.set(0, 0.025, 0.64)
   root.add(chevron)
+
+  // Awakened Ultimate golden halo around feet
+  const ultimateAura = new Mesh(
+    new TorusGeometry(0.84, 0.055, 6, 32),
+    new MeshBasicMaterial({
+      color: 0xffc84a,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    }),
+  )
+  ultimateAura.rotation.x = Math.PI / 2
+  ultimateAura.position.y = 0.03
+  ultimateAura.visible = false
+  root.add(ultimateAura)
+
+  // Dedicated warm/class-tinted rim light following the hero so armor, horns, and weapons pop vividly
+  const heroLight = new PointLight(rimLightColor, 4.8, 6.2, 1.8)
+  heroLight.position.set(0.35, 2.35, 0.9)
+  root.add(heroLight)
+
+  return { ultimateAura, heroLight }
 }

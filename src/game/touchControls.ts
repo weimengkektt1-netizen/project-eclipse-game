@@ -68,25 +68,32 @@ export class TouchControls {
       <div class="touch-actions" role="group" aria-label="Combat action inputs">
         <span class="touch-actions-note" data-touch-class-note>4 SKILLS ACTIVE</span>
         <button class="touch-action-button touch-ultimate" type="button" data-touch-ultimate aria-label="Ultimate Skill" data-ready="false" data-active="false">
+          <span class="touch-icon-wrap" data-touch-icon="ultimate"></span>
           <span class="touch-action-label" data-ultimate-label>ULT</span>
           <em class="touch-ultimate-pct" data-ultimate-pct>0%</em>
         </button>
         <button class="touch-action-button touch-skill touch-skill-1" type="button" data-action="skill1" aria-label="Skill 1" aria-pressed="false">
+          <span class="touch-icon-wrap" data-touch-icon="skill1"></span>
           <span class="touch-action-label" data-skill-label="skill1">S1</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
         <button class="touch-action-button touch-skill touch-skill-2" type="button" data-action="skill2" aria-label="Skill 2" aria-pressed="false">
+          <span class="touch-icon-wrap" data-touch-icon="skill2"></span>
           <span class="touch-action-label" data-skill-label="skill2">S2</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
         <button class="touch-action-button touch-skill touch-skill-3" type="button" data-action="skill3" aria-label="Skill 3" aria-pressed="false">
+          <span class="touch-icon-wrap" data-touch-icon="skill3"></span>
           <span class="touch-action-label" data-skill-label="skill3">S3</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
         <button class="touch-action-button touch-skill touch-skill-4" type="button" data-action="skill4" aria-label="Skill 4" aria-pressed="false">
+          <span class="touch-icon-wrap" data-touch-icon="skill4"></span>
           <span class="touch-action-label" data-skill-label="skill4">S4</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
         <button class="touch-action-button touch-dodge" type="button" data-action="dodge" aria-label="Dodge" aria-pressed="false">
+          <span class="touch-icon-wrap" data-touch-icon="dodge"></span>
           <span class="touch-action-label">DODGE</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
         <button class="touch-action-button touch-attack" type="button" data-action="attack" aria-label="Basic attack" aria-pressed="false">
+          <span class="touch-icon-wrap" data-touch-icon="attack"></span>
           <span class="touch-action-label">ATK</span>
         </button>
       </div>
@@ -200,6 +207,11 @@ export class TouchControls {
   setClassNote(note: string): void {
     const el = this.root.querySelector<HTMLElement>('[data-touch-class-note]')
     if (el) el.textContent = note
+  }
+
+  setActionIcon(key: SkillActionSlot | 'attack' | 'dodge' | 'ultimate', svgHtml: string): void {
+    const el = this.root.querySelector<HTMLElement>(`[data-touch-icon="${key}"]`)
+    if (el) el.innerHTML = svgHtml
   }
 
   setDodgeCooldown(remainingFraction: number): void {

@@ -37,7 +37,7 @@ import {
 import { ULTIMATE_DEFINITIONS } from './combat/ultimateSystem'
 import { FloatingCombatText } from './ui/floatingCombatText'
 import { createTacticalMinimap } from './ui/minimap'
-import { getClassIcon, getSkillIcon, getUiIcon } from './ui/icons'
+import { getClassIcon, getHeroPortrait, getSkillIcon, getUiIcon } from './ui/icons'
 import {
   isFullscreenActive,
   subscribeFullscreenChange,
@@ -391,17 +391,22 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   combatHud.className = 'combat-hud'
   combatHud.setAttribute('aria-label', 'Player class, vitality, resource, and experience')
   combatHud.innerHTML = `
-    <div class="combat-hud-heading"><span class="combat-hero-title"><em class="combat-class-icon" data-class-icon></em>LVL <em data-level-value>1</em> · <em data-class-label>BARBARIAN</em></span><strong data-health-value>100 / 100</strong></div>
-    <div class="combat-health-track"><span data-health-fill></span><span class="combat-shield-fill" data-shield-fill></span></div>
-    <div class="combat-hud-heading combat-resource-heading"><span data-resource-label>RAGE</span><strong data-resource-value>0 / 100</strong></div>
-    <div class="combat-resource-track"><span data-resource-fill></span></div>
+    <div class="combat-hud-top">
+      <div class="combat-portrait-wrap" data-hero-portrait></div>
+      <div class="combat-bars-wrap">
+        <div class="combat-hud-heading"><span class="combat-hero-title"><em class="combat-class-icon" data-class-icon></em>LVL <em data-level-value>1</em> · <em data-class-label>BARBARIAN</em></span><strong data-health-value>100 / 100</strong></div>
+        <div class="combat-health-track"><span data-health-fill></span><span class="combat-shield-fill" data-shield-fill></span></div>
+        <div class="combat-hud-heading combat-resource-heading"><span data-resource-label>RAGE</span><strong data-resource-value>0 / 100</strong></div>
+        <div class="combat-resource-track"><span data-resource-fill></span></div>
+      </div>
+    </div>
     <div class="combat-hud-heading combat-xp-heading"><span>EXPERIENCE</span><strong data-xp-value>0 / 100</strong></div>
     <div class="combat-xp-track"><span data-xp-fill></span></div>
     <div class="hud-buffs" data-hud-buffs hidden></div>
     <div class="hud-utility-row">
       <button class="hud-flask-button" type="button" data-flask-button aria-label="Drink vitality flask">
         <kbd>Q</kbd>
-        <span class="hud-flask-label">${getUiIcon('flask', 12)} FLASK</span>
+        <span class="hud-flask-label">${getUiIcon('flask', 15)} FLASK</span>
         <strong data-flask-charges>3 / 3</strong>
         <span class="hud-skill-cooldown" data-flask-fill aria-hidden="true"></span>
       </button>
@@ -438,14 +443,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   desktopSkillBar.setAttribute('aria-label', 'Class active skills')
   desktopSkillBar.innerHTML = `${SKILL_SLOTS.map((slot, index) => `
     <button class="desktop-skill-tile" type="button" data-skill-slot="${slot}" aria-label="Skill ${index + 1}">
-      <span class="desktop-skill-top"><kbd>${index + 1}</kbd><strong data-skill-meta="${slot}">--</strong></span>
-      <span class="desktop-skill-bottom"><em class="desktop-skill-icon" data-skill-icon="${slot}"></em><span class="desktop-skill-name" data-skill-name="${slot}">S${index + 1}</span></span>
+      <em class="desktop-skill-icon" data-skill-icon="${slot}"></em>
+      <span class="desktop-skill-text">
+        <span class="desktop-skill-top"><kbd>${index + 1}</kbd><strong data-skill-meta="${slot}">--</strong></span>
+        <span class="desktop-skill-name" data-skill-name="${slot}">S${index + 1}</span>
+      </span>
       <span class="hud-skill-cooldown" data-skill-fill="${slot}" aria-hidden="true"></span>
     </button>
   `).join('')}
     <button class="desktop-skill-tile desktop-ultimate-tile" type="button" data-ultimate-button aria-label="Activate Ultimate Skill">
-      <span class="desktop-skill-top"><kbd>R</kbd><strong data-ultimate-meta>0%</strong></span>
-      <span class="desktop-skill-bottom"><em class="desktop-skill-icon">${getSkillIcon('ultimate', 14)}</em><span class="desktop-skill-name" data-ultimate-name>WRATH</span></span>
+      <em class="desktop-skill-icon">${getSkillIcon('ultimate', 30)}</em>
+      <span class="desktop-skill-text">
+        <span class="desktop-skill-top"><kbd>R</kbd><strong data-ultimate-meta>0%</strong></span>
+        <span class="desktop-skill-name" data-ultimate-name>WRATH</span>
+      </span>
       <span class="hud-ultimate-fill" data-ultimate-fill aria-hidden="true"></span>
     </button>`
   shell.append(desktopSkillBar)
@@ -534,6 +545,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const webglValue = debugPanel.querySelector<HTMLElement>('[data-webgl]')
   const heldValue = debugPanel.querySelector<HTMLElement>('[data-held]')
   const actionValue = debugPanel.querySelector<HTMLElement>('[data-actions]')
+  const heroPortraitEl = combatHud.querySelector<HTMLElement>('[data-hero-portrait]')
   const classIconEl = combatHud.querySelector<HTMLElement>('[data-class-icon]')
   const levelValue = combatHud.querySelector<HTMLElement>('[data-level-value]')
   const classLabel = combatHud.querySelector<HTMLElement>('[data-class-label]')
@@ -1709,11 +1721,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
     if (renderedSkillIconsClass !== playerEntity.classId) {
       renderedSkillIconsClass = playerEntity.classId
-      if (classIconEl) classIconEl.innerHTML = getClassIcon(playerEntity.classId, 13)
+      if (heroPortraitEl) heroPortraitEl.innerHTML = getHeroPortrait(playerEntity.classId, 44)
+      if (classIconEl) classIconEl.innerHTML = getClassIcon(playerEntity.classId, 14)
       for (const slot of SKILL_SLOTS) {
         const ui = desktopSkillEls.get(slot)!
-        ui.icon.innerHTML = getSkillIcon(classDef.skills[slot].id, 14)
+        const skillId = classDef.skills[slot].id
+        ui.icon.innerHTML = getSkillIcon(skillId, 30)
+        touchControls.setActionIcon(slot, getSkillIcon(skillId, 22))
       }
+      touchControls.setActionIcon('attack', getSkillIcon('basic', 26))
+      touchControls.setActionIcon('dodge', getSkillIcon('dodge', 20))
+      touchControls.setActionIcon('ultimate', getSkillIcon('ultimate', 20))
     }
     for (const slot of SKILL_SLOTS) {
       const spec = classDef.skills[slot]

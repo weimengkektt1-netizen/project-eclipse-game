@@ -1,6 +1,7 @@
 import { CLASS_DEFINITIONS, PLAYER_CLASS_IDS } from '../simulation/classes'
 import type { PlayerClassId } from '../simulation/types'
 import type { RosterState } from '../profile/profile'
+import { getHeroPortrait } from './icons'
 
 export interface ClassSelectCallbacks {
   onSelectClass(classId: PlayerClassId): void
@@ -89,11 +90,16 @@ export function createClassSelectPanel(
       card.dataset.classId = classId
       card.classList.toggle('is-selected', isSelected)
       card.innerHTML = `
-        <div class="class-card-top">
-          <span class="class-card-role">${def.role}</span>
-          <span class="class-card-level">LVL ${char.progression.level}</span>
+        <div class="class-card-hero-head">
+          <div class="class-card-portrait">${getHeroPortrait(classId, 52)}</div>
+          <div class="class-card-head-meta">
+            <div class="class-card-top">
+              <span class="class-card-role">${def.role}</span>
+              <span class="class-card-level">LVL ${char.progression.level}</span>
+            </div>
+            <h3>${def.name.toUpperCase()}</h3>
+          </div>
         </div>
-        <h3>${def.name.toUpperCase()}</h3>
         <dl class="class-card-metrics">
           <div><dt>VITALITY</dt><dd>${def.health.maximum}</dd></div>
           <div><dt>RESOURCE</dt><dd>${def.resource.label}</dd></div>
