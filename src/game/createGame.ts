@@ -37,6 +37,12 @@ import {
 import { ULTIMATE_DEFINITIONS } from './combat/ultimateSystem'
 import { FloatingCombatText } from './ui/floatingCombatText'
 import { createTacticalMinimap } from './ui/minimap'
+import { getClassIcon, getSkillIcon, getUiIcon } from './ui/icons'
+import {
+  isFullscreenActive,
+  subscribeFullscreenChange,
+  toggleFullscreen,
+} from './ui/fullscreen'
 import { EffectPresentation } from './combat/createEffectPresentation'
 import {
   createEnemyPresentation,
@@ -385,7 +391,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   combatHud.className = 'combat-hud'
   combatHud.setAttribute('aria-label', 'Player class, vitality, resource, and experience')
   combatHud.innerHTML = `
-    <div class="combat-hud-heading"><span>LVL <em data-level-value>1</em> · <em data-class-label>BARBARIAN</em></span><strong data-health-value>100 / 100</strong></div>
+    <div class="combat-hud-heading"><span class="combat-hero-title"><em class="combat-class-icon" data-class-icon></em>LVL <em data-level-value>1</em> · <em data-class-label>BARBARIAN</em></span><strong data-health-value>100 / 100</strong></div>
     <div class="combat-health-track"><span data-health-fill></span><span class="combat-shield-fill" data-shield-fill></span></div>
     <div class="combat-hud-heading combat-resource-heading"><span data-resource-label>RAGE</span><strong data-resource-value>0 / 100</strong></div>
     <div class="combat-resource-track"><span data-resource-fill></span></div>
@@ -395,7 +401,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     <div class="hud-utility-row">
       <button class="hud-flask-button" type="button" data-flask-button aria-label="Drink vitality flask">
         <kbd>Q</kbd>
-        <span>FLASK</span>
+        <span class="hud-flask-label">${getUiIcon('flask', 12)} FLASK</span>
         <strong data-flask-charges>3 / 3</strong>
         <span class="hud-skill-cooldown" data-flask-fill aria-hidden="true"></span>
       </button>
@@ -419,19 +425,27 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   `
   shell.append(combatHud)
 
+  const fullscreenBtn = document.createElement('button')
+  fullscreenBtn.type = 'button'
+  fullscreenBtn.className = 'hud-fullscreen-btn'
+  fullscreenBtn.setAttribute('data-fullscreen-toggle', '')
+  fullscreenBtn.setAttribute('aria-label', 'Toggle fullscreen mode')
+  fullscreenBtn.innerHTML = `${getUiIcon('fullscreen', 14)}<span>全屏</span>`
+  shell.append(fullscreenBtn)
+
   const desktopSkillBar = document.createElement('section')
   desktopSkillBar.className = 'desktop-skill-bar'
   desktopSkillBar.setAttribute('aria-label', 'Class active skills')
   desktopSkillBar.innerHTML = `${SKILL_SLOTS.map((slot, index) => `
     <button class="desktop-skill-tile" type="button" data-skill-slot="${slot}" aria-label="Skill ${index + 1}">
       <span class="desktop-skill-top"><kbd>${index + 1}</kbd><strong data-skill-meta="${slot}">--</strong></span>
-      <span class="desktop-skill-name" data-skill-name="${slot}">S${index + 1}</span>
+      <span class="desktop-skill-bottom"><em class="desktop-skill-icon" data-skill-icon="${slot}"></em><span class="desktop-skill-name" data-skill-name="${slot}">S${index + 1}</span></span>
       <span class="hud-skill-cooldown" data-skill-fill="${slot}" aria-hidden="true"></span>
     </button>
   `).join('')}
     <button class="desktop-skill-tile desktop-ultimate-tile" type="button" data-ultimate-button aria-label="Activate Ultimate Skill">
       <span class="desktop-skill-top"><kbd>R</kbd><strong data-ultimate-meta>0%</strong></span>
-      <span class="desktop-skill-name" data-ultimate-name>WRATH</span>
+      <span class="desktop-skill-bottom"><em class="desktop-skill-icon">${getSkillIcon('ultimate', 14)}</em><span class="desktop-skill-name" data-ultimate-name>WRATH</span></span>
       <span class="hud-ultimate-fill" data-ultimate-fill aria-hidden="true"></span>
     </button>`
   shell.append(desktopSkillBar)
@@ -500,6 +514,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     <span><kbd>R</kbd> ULTIMATE</span>
     <span><kbd>1</kbd>–<kbd>4</kbd> SKILLS</span>
     <span><kbd>I</kbd> BAG</span>
+    <span><kbd>K</kbd> SKILLS</span>
     <span><kbd>T</kbd> TALENTS</span>
     <span><kbd>C</kbd> HERO</span>
     <span><kbd>ESC</kbd> PAUSE</span>
@@ -519,6 +534,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const webglValue = debugPanel.querySelector<HTMLElement>('[data-webgl]')
   const heldValue = debugPanel.querySelector<HTMLElement>('[data-held]')
   const actionValue = debugPanel.querySelector<HTMLElement>('[data-actions]')
+  const classIconEl = combatHud.querySelector<HTMLElement>('[data-class-icon]')
   const levelValue = combatHud.querySelector<HTMLElement>('[data-level-value]')
   const classLabel = combatHud.querySelector<HTMLElement>('[data-class-label]')
   const healthValue = combatHud.querySelector<HTMLElement>('[data-health-value]')
@@ -600,18 +616,21 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const desktopSkillEls = new Map<SkillActionSlot, {
     button: HTMLButtonElement
+    icon: HTMLElement
     name: HTMLElement
     meta: HTMLElement
     fill: HTMLElement
   }>()
   for (const slot of SKILL_SLOTS) {
     const button = desktopSkillBar.querySelector<HTMLButtonElement>(`[data-skill-slot="${slot}"]`)
+    const icon = desktopSkillBar.querySelector<HTMLElement>(`[data-skill-icon="${slot}"]`)
     const name = desktopSkillBar.querySelector<HTMLElement>(`[data-skill-name="${slot}"]`)
     const meta = desktopSkillBar.querySelector<HTMLElement>(`[data-skill-meta="${slot}"]`)
     const fill = desktopSkillBar.querySelector<HTMLElement>(`[data-skill-fill="${slot}"]`)
-    if (!button || !name || !meta || !fill) throw new Error(`Missing skill bar slot ${slot}`)
-    desktopSkillEls.set(slot, { button, name, meta, fill })
+    if (!button || !icon || !name || !meta || !fill) throw new Error(`Missing skill bar slot ${slot}`)
+    desktopSkillEls.set(slot, { button, icon, name, meta, fill })
   }
+  let renderedSkillIconsClass: PlayerClassId | null = null
 
   debugPanel.hidden = !roster.settings.showTelemetry
 
@@ -730,6 +749,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       renderQuality: roster.settings.renderQuality,
       selectedDungeon: roster.selectedDungeon,
       bloodMoon: Boolean(roster.bloodMoon),
+      isFullscreen: isFullscreenActive(),
       audio: audioEngine.getSettings(),
       audioState: audioEngine.getState(),
       saveStatus: formatSaveStatus(),
@@ -1059,6 +1079,33 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
   }
 
+  const syncFullscreenButton = (active = isFullscreenActive(), refreshPanels = true): void => {
+    fullscreenBtn.dataset.active = String(active)
+    fullscreenBtn.innerHTML = active
+      ? `${getUiIcon('exitFullscreen', 14)}<span>退出</span>`
+      : `${getUiIcon('fullscreen', 14)}<span>全屏</span>`
+    fullscreenBtn.setAttribute('aria-label', active ? 'Exit fullscreen mode' : 'Enter fullscreen mode')
+    if (refreshPanels) refreshInventoryPanel()
+  }
+
+  const handleFullscreenToggle = (): void => {
+    audioEngine.play('ui-click')
+    void toggleFullscreen(document.documentElement).then((res) => {
+      if (res === 'unsupported') {
+        notifications.notify('FULLSCREEN UNAVAILABLE', 'info', '请将网页添加到主屏幕以开启全屏体验')
+      } else if (res === 'error') {
+        notifications.notify('FULLSCREEN BLOCKED', 'warning', '当前浏览器阻止了全屏请求')
+      }
+      syncFullscreenButton()
+    })
+  }
+  const unsubscribeFullscreen = subscribeFullscreenChange((active) => {
+    syncFullscreenButton(active)
+    resize()
+  })
+  fullscreenBtn.addEventListener('click', handleFullscreenToggle)
+  syncFullscreenButton(isFullscreenActive(), false)
+
   const pauseMenu = createPauseMenu(shell, {
     onResume: () => audioEngine.play('ui-click'),
     onRestartRun: () => {
@@ -1086,6 +1133,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       audioEngine.play('ui-click')
       toggleBloodMoon(enabled)
     },
+    onToggleFullscreen: handleFullscreenToggle,
     onRenderQualityChange: (preset) => {
       audioEngine.play('ui-click')
       applyRenderQuality(preset)
@@ -1283,6 +1331,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (runResultOverlay.isVisible) return
       event.preventDefault()
       inventoryPanel.toggle('bag')
+    } else if (event.code === 'KeyK') {
+      if (runResultOverlay.isVisible) return
+      event.preventDefault()
+      inventoryPanel.toggle('skills')
     } else if (event.code === 'KeyT') {
       if (runResultOverlay.isVisible) return
       event.preventDefault()
@@ -1458,6 +1510,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     const flaskPressed = input.consumePendingFlaskPress() || pendingFlaskClick
     pendingFlaskClick = false
     const ultimatePressed = (!runResultOverlay.isVisible && input.consumePendingUltimatePress())
+      || touchControls.consumePendingUltimatePress()
       || pendingUltimateClick
     pendingUltimateClick = false
     currentSpeed = combatSystem.update(
@@ -1654,6 +1707,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     hudBuffs.hidden = buffTags.length === 0
     hudBuffs.replaceChildren(...buffTags)
 
+    if (renderedSkillIconsClass !== playerEntity.classId) {
+      renderedSkillIconsClass = playerEntity.classId
+      if (classIconEl) classIconEl.innerHTML = getClassIcon(playerEntity.classId, 13)
+      for (const slot of SKILL_SLOTS) {
+        const ui = desktopSkillEls.get(slot)!
+        ui.icon.innerHTML = getSkillIcon(classDef.skills[slot].id, 14)
+      }
+    }
     for (const slot of SKILL_SLOTS) {
       const spec = classDef.skills[slot]
       const slotState = playerEntity.combat.skills[slot]
@@ -1704,6 +1765,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     ultimateFill.style.transform = `scaleX(${ult.activeRemaining > 0 ? ult.activeRemaining / 10 : ult.charge / ult.maxCharge})`
     ultimateButton.dataset.ready = String(ultReady)
     ultimateButton.dataset.active = String(ult.activeRemaining > 0)
+    touchControls.setUltimateState(
+      ultDef.shortLabel.slice(0, 5),
+      ult.activeRemaining > 0 ? ult.activeRemaining / 10 : ult.charge / ult.maxCharge,
+      ultReady,
+      ult.activeRemaining > 0,
+      ult.activeRemaining,
+    )
 
     killStreakHud.hidden = killStreak.count < 2
     if (!killStreakHud.hidden) {
@@ -2098,6 +2166,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       menuToggle.removeEventListener('click', handleMenuToggle)
       flaskButton.removeEventListener('click', handleFlaskClick)
       ultimateButton.removeEventListener('click', handleUltimateClick)
+      fullscreenBtn.removeEventListener('click', handleFullscreenToggle)
+      unsubscribeFullscreen()
       dismissPortrait.removeEventListener('click', handleDismissPortrait)
       desktopSkillBar.removeEventListener('click', handleDesktopSkillClick)
       saveScheduler?.dispose()

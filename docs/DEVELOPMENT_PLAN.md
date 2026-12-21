@@ -344,9 +344,14 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Added **Class Ultimate Skills (`[R]` / 5th skill bar tile)** charging 0–100% via attacks & kills to unleash a 10-second Awakened Form (`Wrath of the Berserker`, `Archon Ascendance`, `Vengeance Unleashed`) with opening AoE shockwave, `+40%` DMG, `+25%` SPD, `35%` Max HP shield, `20%` heal, and heroic scale boost.
   - Added **Blacksmith Batch Salvage (`SALVAGE LOW`)** for one-click Common/Magic bag cleanup, **Affix Reforge (`REFORGE · 80G`)** for rerolling Rare/Legendary affixes, and a zero-WebGL-draw-call **Live Tactical Minimap (`RADAR`)** showing gates, hostiles, loot drops, and player orientation.
 
+- **Unified Hero Sheet UI Overhaul & Mobile Fullscreen (`src/game/ui/fullscreen.ts`, `src/game/ui/icons.ts`, `src/game/ui/inventoryPanel.ts`, `src/game/touchControls.ts`, `src/game/ui/authLobby.ts`):**
+  - Added cross-browser **Fullscreen toggle (`全屏 / 退出`)** with optional landscape orientation lock across Auth/Character Lobby, in-game top-right HUD (desktop & mobile), and `PauseMenu`.
+  - Upgraded the Character modal into a unified **3-Tab Hero Sheet** (`GEAR & BAG [I]`, **`SKILLS [K]`** showing live scaled damage & CDR-adjusted cooldowns for Primary/Skills/Ultimate, and `TALENTS [T]`) with inline dark-fantasy SVG icons across class crests, slots, gold/power, skills, and talent categories.
+  - Added dedicated **Mobile Touch Ultimate (`WRATH / ARCHON / VENGEANCE`)** button above the right-thumb cluster with zero overlap at `720x450`.
+
 **Testing / acceptance completed**
 
-- `npm run build` passes cleanly (`index` ~220 kB / 66.3 kB gzip, `vendor-three` 545.88 kB / 135.16 kB gzip; 0 new npm dependencies).
+- `npm run build` passes cleanly (`index` ~231 kB / 70 kB gzip, `vendor-three` 545.88 kB / 135.16 kB gzip; 0 new npm dependencies).
 - `npm test` passes 42/42 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, `talentsAndTier3.test.ts`, and `diabloImmortalLoop.test.ts`).
 - Live E2E browser verification against real Supabase (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors: verified Sign Up / Sign In, Cloud Hero creation, `Q` Flask heal + Elite charge refill, live `MM:SS` timer, Gold drops, Equip + Blacksmith Forge `+1` (`Ashen Hauberk +1`, Power `120`→`149`), two-step Salvage (`+45G`), Blood Moon crimson atmosphere & `+60%` Gold (`19 G` per Reaver), Floating Combat Text (`90!` crit, `76` hit, `-15` damage, `+46` heal, `+19G`), Inventory `CRIT CHANCE` / `LIFE ON KILL` attributes, zero-overlap `720x450` mobile-landscape HUD fit, cloud save persistence across reload, and live `排行榜 · HALL OF FAME` rendering (temporary QA account cleaned up from Supabase afterward).
 - Physical Android device testing remains unverified.

@@ -21,10 +21,13 @@ import {
 import type { TalentId } from '../progression/talents'
 import { compareWithEquipped } from '../progression/stats'
 import type { DerivedStats } from '../progression/stats'
-import { getClassDefinition } from '../simulation/classes'
+import { SKILL_SLOTS, getClassDefinition } from '../simulation/classes'
+import { ULTIMATE_DEFINITIONS } from '../combat/ultimateSystem'
+import { getAttackTuning } from '../combat/attackSystem'
+import { getClassIcon, getSkillIcon, getSlotIcon, getUiIcon } from './icons'
 import type { CharacterProfile } from '../profile/profile'
 
-export type CharacterModalTab = 'bag' | 'talents'
+export type CharacterModalTab = 'bag' | 'skills' | 'talents'
 
 export interface InventoryPanelCallbacks {
   onEquip(id: string): void
@@ -76,12 +79,16 @@ export function createInventoryPanel(
   overlay.innerHTML = `
     <section class="inventory-panel">
       <header class="inventory-header">
-        <div>
-          <h2 id="inventory-title">CHARACTER</h2>
-          <span class="inventory-level" data-level>LEVEL 1</span>
+        <div class="inventory-title-block">
+          <span class="inventory-class-crest" data-class-crest></span>
+          <div>
+            <h2 id="inventory-title">HERO SHEET</h2>
+            <span class="inventory-level" data-level>LEVEL 1</span>
+          </div>
         </div>
         <div class="inventory-tabs" role="tablist">
-          <button class="inventory-tab is-active" type="button" data-action="tab" data-tab="bag">EQUIP &amp; BAG <kbd>I</kbd></button>
+          <button class="inventory-tab is-active" type="button" data-action="tab" data-tab="bag">GEAR &amp; BAG <kbd>I</kbd></button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="skills">SKILLS <kbd>K</kbd></button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="talents" data-talent-tab>TALENTS <kbd>T</kbd></button>
         </div>
         <div class="inventory-xp"><span data-xp-label>0 / 100 XP</span><div class="inventory-xp-track"><span data-xp-fill></span></div></div>
@@ -103,6 +110,13 @@ export function createInventoryPanel(
           <div class="inventory-grid" data-grid></div>
         </div>
         <div class="inventory-column inventory-detail" data-detail></div>
+      </div>
+      <div class="skills-body" data-skills-view hidden>
+        <div class="skills-toolbar">
+          <strong data-skills-heading>BARBARIAN · ACTIVE LOADOUT</strong>
+          <span data-skills-meta>CDR 0% · CRIT 10%</span>
+        </div>
+        <div class="skills-grid" data-skills-grid></div>
       </div>
       <div class="talent-body" data-talent-view hidden>
         <div class="talent-toolbar">
@@ -128,11 +142,16 @@ export function createInventoryPanel(
     if (!found) throw new Error(`Inventory panel is missing "${selector}".`)
     return found
   }
+  const classCrest = query('[data-class-crest]')
   const levelLabel = query('[data-level]')
   const xpLabel = query('[data-xp-label]')
   const xpFill = query('[data-xp-fill]')
   const goldDisplay = query('[data-gold-display]')
   const bagView = query('[data-bag-view]')
+  const skillsView = query('[data-skills-view]')
+  const skillsHeading = query('[data-skills-heading]')
+  const skillsMeta = query('[data-skills-meta]')
+  const skillsGrid = query('[data-skills-grid]')
   const talentView = query('[data-talent-view]')
   const talentTabButton = query<HTMLButtonElement>('[data-talent-tab]')
   const talentPointsLabel = query('[data-talent-points]')
@@ -188,7 +207,7 @@ export function createInventoryPanel(
     const id = target.dataset.itemId ?? null
     switch (action) {
       case 'tab':
-        if (target.dataset.tab === 'bag' || target.dataset.tab === 'talents') {
+        if (target.dataset.tab === 'bag' || target.dataset.tab === 'skills' || target.dataset.tab === 'talents') {
           activeTab = target.dataset.tab
           rerender()
         }
@@ -262,11 +281,13 @@ export function createInventoryPanel(
     if (selectedId && !findItem(inventory, selectedId)) selectedId = null
 
     const progress = getXpProgress(profile.progression)
-    const className = getClassDefinition(profile.classId).name.toUpperCase()
-    levelLabel.textContent = `LEVEL ${profile.progression.level} · ${className} · POWER ${computeHeroPowerScore(profile)}`
+    const classDef = getClassDefinition(profile.classId)
+    const className = classDef.name.toUpperCase()
+    classCrest.innerHTML = getClassIcon(profile.classId, 20)
+    levelLabel.innerHTML = `LVL ${profile.progression.level} · ${className} · <span class="power-inline">${getUiIcon('power', 12)} ${computeHeroPowerScore(profile)}</span>`
     xpLabel.textContent = progress.isMaxLevel ? 'MAX LEVEL' : `${progress.current} / ${progress.required} XP`
     xpFill.style.transform = `scaleX(${progress.fraction})`
-    goldDisplay.textContent = `${profile.gold.toLocaleString()} GOLD`
+    goldDisplay.innerHTML = `${getUiIcon('gold', 13)} ${profile.gold.toLocaleString()} G`
 
     slotsRoot.replaceChildren(...EQUIPMENT_SLOTS.map((slot) => {
       const item = inventory.equipment[slot]
@@ -281,7 +302,7 @@ export function createInventoryPanel(
       button.classList.toggle('is-selected', !!item && item.id === selectedId)
       const label = document.createElement('span')
       label.className = 'equipment-slot-label'
-      label.textContent = SLOT_LABELS[slot].toUpperCase()
+      label.innerHTML = `${getSlotIcon(slot, 13)} ${SLOT_LABELS[slot].toUpperCase()}`
       const name = document.createElement('strong')
       name.textContent = item ? getItemDisplayName(item) : 'EMPTY'
       button.append(label, name)
@@ -298,7 +319,52 @@ export function createInventoryPanel(
       btn.classList.toggle('is-active', btn.dataset.tab === activeTab)
     }
     bagView.hidden = activeTab !== 'bag'
+    skillsView.hidden = activeTab !== 'skills'
     talentView.hidden = activeTab !== 'talents'
+
+    // Render Skills Loadout Showcase tab with live scaled damage & CDR-adjusted cooldowns
+    const cdrScale = Math.max(0.5, 1 - stats.cooldownReduction / 100)
+    const scaleDmg = (base: number) => Math.round((base + stats.attackPower) * stats.damageMultiplier)
+    const ultDef = ULTIMATE_DEFINITIONS[profile.classId]
+    const basicTuning = getAttackTuning(1, profile.classId)
+    skillsHeading.textContent = `${className} · ${classDef.role}`
+    skillsMeta.textContent = `ATK +${stats.attackPower} · DMG +${stats.damagePercent}% · CDR ${stats.cooldownReduction}% · CRIT ${stats.critChance}%`
+    const skillCards: string[] = [
+      `
+      <article class="skill-card is-core">
+        <div class="skill-card-head">
+          <span class="skill-icon-box">${getSkillIcon('basic', 18)}</span>
+          <div><strong>${classDef.basicAttackName}</strong><span>PRIMARY · LEFT CLICK / ATK</span></div>
+          <em class="skill-dmg-pill">${scaleDmg(basicTuning.damage)} DMG</em>
+        </div>
+        <p>${classDef.basicAttackSummary}</p>
+      </article>`,
+      ...SKILL_SLOTS.map((slot, idx) => {
+        const spec = classDef.skills[slot]
+        const effCd = (spec.cooldown * cdrScale).toFixed(1)
+        const dmgText = spec.damage > 0 ? `${scaleDmg(spec.damage)} DMG` : 'BUFF / WARD'
+        const costText = spec.cost > 0 ? `${spec.cost} ${classDef.resource.label}` : 'FREE'
+        return `
+        <article class="skill-card">
+          <div class="skill-card-head">
+            <span class="skill-icon-box">${getSkillIcon(spec.id, 18)}</span>
+            <div><strong>${spec.name}</strong><span>SLOT [${idx + 1}] · ${costText} · CD ${effCd}s</span></div>
+            <em class="skill-dmg-pill">${dmgText}</em>
+          </div>
+          <p>${spec.description}</p>
+        </article>`
+      }),
+      `
+      <article class="skill-card is-ultimate">
+        <div class="skill-card-head">
+          <span class="skill-icon-box">${getSkillIcon('ultimate', 18)}</span>
+          <div><strong>${ultDef.name} (${ultDef.zhName})</strong><span>ULTIMATE [R] · 100% CHARGE · 10s AWAKENED</span></div>
+          <em class="skill-dmg-pill">${scaleDmg(ultDef.blastDamage)} BLAST</em>
+        </div>
+        <p>Unleashes an awakening shockwave (${ultDef.blastRadius}m), +40% DMG, +25% SPD, 35% Max HP Shield &amp; 20% instant heal.</p>
+      </article>`,
+    ]
+    skillsGrid.innerHTML = skillCards.join('')
 
     talentPointsLabel.textContent = `${availablePoints} POINT${availablePoints === 1 ? '' : 'S'} AVAILABLE (${spentPoints} SPENT)`
     talentResetButton.disabled = spentPoints === 0
@@ -309,7 +375,8 @@ export function createInventoryPanel(
       card.className = `talent-card is-${def.category}${rank > 0 ? ' is-allocated' : ''}`
       card.innerHTML = `
         <div class="talent-card-top">
-          <div>
+          <span class="talent-cat-icon">${getUiIcon(def.category, 15)}</span>
+          <div class="talent-title-wrap">
             <strong>${def.zhName}</strong>
             <span>${def.name.toUpperCase()}</span>
           </div>
@@ -350,10 +417,11 @@ export function createInventoryPanel(
         cell.dataset.rarity = item.rarity
         cell.classList.toggle('is-selected', item.id === selectedId)
         const slot = document.createElement('span')
-        slot.textContent = SLOT_SHORT[item.slot]
+        slot.className = 'inventory-cell-slot'
+        slot.innerHTML = `${getSlotIcon(item.slot, 13)} ${SLOT_SHORT[item.slot]}`
         const level = document.createElement('em')
         const upg = getItemUpgradeLevel(item)
-        level.textContent = upg > 0 ? `+${upg} i${item.itemLevel}` : `i${item.itemLevel}`
+        level.textContent = upg > 0 ? `★+${upg} i${item.itemLevel}` : `i${item.itemLevel}`
         cell.append(slot, level)
         const delta = compareWithEquipped(item, inventory.equipment[item.slot])
         const score = delta.attackPower * 2
@@ -434,7 +502,7 @@ export function createInventoryPanel(
         if (delta[stat] === 0) continue
         const row = document.createElement('span')
         row.className = delta[stat] > 0 ? 'is-gain' : 'is-loss'
-        row.textContent = formatStat(stat, delta[stat])
+        row.textContent = `${delta[stat] > 0 ? '▲ ' : '▼ '}${formatStat(stat, delta[stat])}`
         compare.append(row)
       }
       if (compare.children.length === 1) {

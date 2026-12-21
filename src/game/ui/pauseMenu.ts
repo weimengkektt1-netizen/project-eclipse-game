@@ -7,6 +7,7 @@ export interface PauseMenuView {
   renderQuality: RenderQualityPreset
   selectedDungeon: DungeonId
   bloodMoon: boolean
+  isFullscreen: boolean
   audio: Readonly<AudioSettings>
   audioState: string
   saveStatus: string
@@ -23,6 +24,7 @@ export interface PauseMenuCallbacks {
   onReturnToLobby?: () => void
   onSelectDungeon(id: DungeonId): void
   onToggleBloodMoon(enabled: boolean): void
+  onToggleFullscreen(): void
   onRenderQualityChange(preset: RenderQualityPreset): void
   onToggleTelemetry(show: boolean): void
   onAudioChange(next: Partial<AudioSettings>): void
@@ -111,6 +113,7 @@ export function createPauseMenu(
           <button class="pause-pill" type="button" data-quality-choice="balanced">BALANCED (0.85×)</button>
           <button class="pause-pill" type="button" data-quality-choice="high">HIGH (1.0×)</button>
         </div>
+        <button class="inventory-button inventory-button-quiet pause-fullscreen-btn" type="button" data-pause-fullscreen>ENTER FULLSCREEN · 进入全屏</button>
         <label class="pause-toggle">
           <input type="checkbox" data-telemetry />
           <span>SHOW LIVE TELEMETRY PANEL</span>
@@ -148,6 +151,7 @@ export function createPauseMenu(
   const saveStatus = query('[data-save-status]')
   const dungeonTier = query('[data-dungeon-tier]')
   const bloodMoonToggle = query<HTMLInputElement>('[data-blood-moon]')
+  const fullscreenBtn = query<HTMLButtonElement>('[data-pause-fullscreen]')
   const telemetryToggle = query<HTMLInputElement>('[data-telemetry]')
   const dungeonButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-dungeon-choice]')]
   const qualityButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-quality-choice]')]
@@ -215,6 +219,7 @@ export function createPauseMenu(
     setOpen(false)
     callbacks.onToggleBloodMoon(bloodMoonToggle.checked)
   }
+  const handleFullscreen = (): void => callbacks.onToggleFullscreen()
   const handleTelemetry = (): void => callbacks.onToggleTelemetry(telemetryToggle.checked)
 
   overlay.addEventListener('click', handleOverlayClick)
@@ -228,6 +233,7 @@ export function createPauseMenu(
   masterSlider.addEventListener('input', handleMaster)
   sfxSlider.addEventListener('input', handleSfx)
   bloodMoonToggle.addEventListener('change', handleBloodMoon)
+  fullscreenBtn.addEventListener('click', handleFullscreen)
   telemetryToggle.addEventListener('change', handleTelemetry)
 
   function render(view: PauseMenuView): void {
@@ -258,6 +264,9 @@ export function createPauseMenu(
     for (const btn of qualityButtons) {
       btn.classList.toggle('is-active', btn.dataset.qualityChoice === view.renderQuality)
     }
+    fullscreenBtn.textContent = view.isFullscreen
+      ? 'EXIT FULLSCREEN · 退出全屏'
+      : 'ENTER FULLSCREEN · 进入全屏'
     telemetryToggle.checked = view.showTelemetry
   }
 
@@ -281,6 +290,7 @@ export function createPauseMenu(
       masterSlider.removeEventListener('input', handleMaster)
       sfxSlider.removeEventListener('input', handleSfx)
       bloodMoonToggle.removeEventListener('change', handleBloodMoon)
+      fullscreenBtn.removeEventListener('click', handleFullscreen)
       telemetryToggle.removeEventListener('change', handleTelemetry)
       overlay.remove()
     },

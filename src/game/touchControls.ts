@@ -27,6 +27,10 @@ export class TouchControls {
   private readonly joystickBase: HTMLDivElement
   private readonly joystickKnob: HTMLDivElement
   private readonly actionButtons = new Map<GameActionSlot, HTMLButtonElement>()
+  private readonly ultimateButton: HTMLButtonElement
+  private readonly ultimateLabel: HTMLElement
+  private readonly ultimateMeta: HTMLElement
+  private pendingUltimatePress = false
   private readonly pointersByAction = new Map<GameActionSlot, Set<number>>()
   private readonly actionByPointer = new Map<number, GameActionSlot>()
   private readonly movement: TouchMovement = { x: 0, forward: 0 }
@@ -63,6 +67,10 @@ export class TouchControls {
       </div>
       <div class="touch-actions" role="group" aria-label="Combat action inputs">
         <span class="touch-actions-note" data-touch-class-note>4 SKILLS ACTIVE</span>
+        <button class="touch-action-button touch-ultimate" type="button" data-touch-ultimate aria-label="Ultimate Skill" data-ready="false" data-active="false">
+          <span class="touch-action-label" data-ultimate-label>ULT</span>
+          <em class="touch-ultimate-pct" data-ultimate-pct>0%</em>
+        </button>
         <button class="touch-action-button touch-skill touch-skill-1" type="button" data-action="skill1" aria-label="Skill 1" aria-pressed="false">
           <span class="touch-action-label" data-skill-label="skill1">S1</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
         </button>
@@ -87,13 +95,19 @@ export class TouchControls {
     const joystick = this.root.querySelector<HTMLDivElement>('[data-control="joystick"]')
     const joystickBase = this.root.querySelector<HTMLDivElement>('.touch-joystick-base')
     const joystickKnob = this.root.querySelector<HTMLDivElement>('.touch-joystick-knob')
-    if (!joystick || !joystickBase || !joystickKnob) {
+    const ultimateButton = this.root.querySelector<HTMLButtonElement>('[data-touch-ultimate]')
+    const ultimateLabel = this.root.querySelector<HTMLElement>('[data-ultimate-label]')
+    const ultimateMeta = this.root.querySelector<HTMLElement>('[data-ultimate-pct]')
+    if (!joystick || !joystickBase || !joystickKnob || !ultimateButton || !ultimateLabel || !ultimateMeta) {
       throw new Error('The touch movement control is missing a required element.')
     }
 
     this.joystick = joystick
     this.joystickBase = joystickBase
     this.joystickKnob = joystickKnob
+    this.ultimateButton = ultimateButton
+    this.ultimateLabel = ultimateLabel
+    this.ultimateMeta = ultimateMeta
 
     for (const slot of ACTION_SLOTS) {
       const button = this.root.querySelector<HTMLButtonElement>(`[data-action="${slot}"]`)
@@ -134,6 +148,29 @@ export class TouchControls {
 
   clearPendingActionPresses(): void {
     for (const slot of ACTION_SLOTS) this.pendingActionPresses[slot] = false
+    this.pendingUltimatePress = false
+  }
+
+  consumePendingUltimatePress(): boolean {
+    const pressed = this.pendingUltimatePress
+    this.pendingUltimatePress = false
+    return pressed
+  }
+
+  setUltimateState(
+    label: string,
+    chargeFraction: number,
+    ready: boolean,
+    active: boolean,
+    remainingSeconds = 0,
+  ): void {
+    this.ultimateLabel.textContent = label
+    this.ultimateMeta.textContent = active
+      ? `${remainingSeconds.toFixed(0)}s`
+      : ready ? 'MAX' : `${Math.round(chargeFraction * 100)}%`
+    this.ultimateButton.dataset.ready = String(ready)
+    this.ultimateButton.dataset.active = String(active)
+    this.ultimateButton.style.setProperty('--ult-pct', `${Math.round(Math.max(0, Math.min(1, chargeFraction)) * 100)}%`)
   }
 
   getHeldActions(): GameActionSlot[] {
@@ -210,6 +247,13 @@ export class TouchControls {
       return
     }
 
+    if (target.hasAttribute('data-touch-ultimate')) {
+      this.pendingUltimatePress = true
+      this.ultimateButton.classList.add('is-pressed')
+      setTimeout(() => this.ultimateButton.classList.remove('is-pressed'), 120)
+      return
+    }
+
     const slot = target.dataset.action
     if (!isActionSlot(slot)) return
     this.startAction(event, slot)
@@ -250,7 +294,7 @@ export class TouchControls {
 
   private findControlTarget(target: EventTarget | null): HTMLElement | null {
     if (!(target instanceof Element)) return null
-    return target.closest<HTMLElement>('[data-control="joystick"], [data-action]')
+    return target.closest<HTMLElement>('[data-control="joystick"], [data-action], [data-touch-ultimate]')
   }
 
   private startJoystick(event: PointerEvent): void {

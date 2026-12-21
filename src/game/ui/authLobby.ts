@@ -3,6 +3,8 @@ import type { PlayerClassId } from '../simulation/types'
 import { EQUIPMENT_SLOTS } from '../loot/items'
 import { MAX_ACCOUNT_CHARACTERS } from '../cloud/supabaseClient'
 import type { CloudCharacterRecord, LeaderboardEntry, SupabaseCloudClient } from '../cloud/supabaseClient'
+import { isFullscreenActive, subscribeFullscreenChange, toggleFullscreen } from './fullscreen'
+import { getUiIcon } from './icons'
 
 export interface AuthLobbyCallbacks {
   onEnterCloudCharacter(character: CloudCharacterRecord): void
@@ -49,10 +51,16 @@ export function mountAuthLobby(
     else renderCharacterLobby(session.user.email)
   }
 
+  const renderFullscreenBtn = (): string => {
+    const active = isFullscreenActive()
+    return `<button type="button" class="lobby-fullscreen-btn" data-lobby-fullscreen data-active="${active}" aria-label="${active ? '退出全屏' : '开启全屏'}">${getUiIcon(active ? 'exitFullscreen' : 'fullscreen', 14)}<span>${active ? '退出全屏' : '全屏'}</span></button>`
+  }
+
   const renderAuthScreen = (): void => {
     const configured = client.isConfigured()
     shell.innerHTML = `
       <div class="lobby-backdrop" aria-hidden="true"></div>
+      ${renderFullscreenBtn()}
       <section class="auth-card" aria-label="Account sign in and registration">
         <div class="lobby-brand">
           <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -129,6 +137,7 @@ export function mountAuthLobby(
             </button>
           </div>
         </header>
+        ${renderFullscreenBtn()}
 
         ${statusMessage ? `<div class="lobby-alert lobby-alert-${statusMessage.tone}" role="status">${escapeHtml(statusMessage.text)}</div>` : ''}
 
@@ -296,6 +305,10 @@ export function mountAuthLobby(
     const target = event.target instanceof Element ? event.target.closest<HTMLElement>('button') : null
     if (!target) return
 
+    if (target.hasAttribute('data-lobby-fullscreen')) {
+      void toggleFullscreen(document.documentElement).then(() => render())
+      return
+    }
     if (target.dataset.authTab) {
       authMode = target.dataset.authTab as 'login' | 'register'
       statusMessage = null
@@ -456,6 +469,7 @@ export function mountAuthLobby(
 
   shell.addEventListener('click', handleClick)
   shell.addEventListener('submit', handleSubmit)
+  const unsubscribeFullscreen = subscribeFullscreenChange(() => render())
 
   // Initial boot: restore existing cloud session if present
   void (async () => {
@@ -479,6 +493,7 @@ export function mountAuthLobby(
   return {
     dispose() {
       disposed = true
+      unsubscribeFullscreen()
       shell.removeEventListener('click', handleClick)
       shell.removeEventListener('submit', handleSubmit)
       shell.remove()
