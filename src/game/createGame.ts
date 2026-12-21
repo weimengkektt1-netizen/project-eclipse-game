@@ -13,7 +13,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createEnvironment } from './createEnvironment'
-import { createPlayer } from './createPlayer'
+import { animatePlayerProxy, createPlayer } from './createPlayer'
 import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
 import { TouchControls } from './touchControls'
@@ -1242,10 +1242,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const syncCombatPresentation = (deltaSeconds: number): void => {
     const combat = playerEntity.combat
     const attack = combat.basicAttack
-    const stage = attack.comboStage === 0 ? 1 : attack.comboStage
+    const stage = (attack.comboStage === 0 ? 1 : attack.comboStage) as 1 | 2 | 3
     const tuning = getAttackTuning(stage, playerEntity.classId)
-    const direction = stage === 2 ? -1 : 1
-    const strength = stage === 3 ? 1.28 : 0.92
+    const attackPhaseDuration = attack.phase === 'windup'
+      ? tuning.windup
+      : attack.phase === 'active'
+        ? tuning.active
+        : attack.phase === 'recovery'
+          ? tuning.recovery
+          : 0
 
     const anySkillTimer = Math.max(
       combat.skills.skill1.activeTimer,
@@ -1254,60 +1259,21 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       combat.skills.skill4.activeTimer,
     )
 
-    if (playerEntity.classId === 'barbarian') {
-      if (anySkillTimer > 0) {
-        player.weapon.rotation.z = Math.sin((anySkillTimer / 0.28) * Math.PI) * 1.6
-      } else if (attack.phase === 'windup') {
-        const progress = Math.min(1, attack.phaseElapsed / tuning.windup)
-        player.weapon.rotation.z = -direction * strength * progress
-      } else if (attack.phase === 'active') {
-        const progress = Math.min(1, attack.phaseElapsed / tuning.active)
-        player.weapon.rotation.z = direction * strength * (progress * 2 - 1)
-      } else if (attack.phase === 'recovery') {
-        const progress = Math.min(1, attack.phaseElapsed / tuning.recovery)
-        player.weapon.rotation.z = direction * strength * (1 - progress)
-      } else {
-        player.weapon.rotation.z = 0
-      }
-    } else if (playerEntity.classId === 'wizard') {
-      const castLift = anySkillTimer > 0
-        ? 0.55
-        : attack.phase === 'windup'
-          ? -0.25
-          : attack.phase === 'active'
-            ? 0.42
-            : 0
-      player.weapon.rotation.x = castLift
-    } else {
-      const recoil = anySkillTimer > 0
-        ? -0.18
-        : attack.phase === 'active'
-          ? -0.14
-          : 0
-      player.weapon.position.z = 0.28 + recoil
-    }
+    animatePlayerProxy(player, {
+      player: playerEntity,
+      speed: currentSpeed,
+      elapsedTime,
+      attackStage: stage,
+      attackPhaseDuration,
+      anySkillTimer,
+    })
 
     const dodge = combat.dodge
-    const isDead = playerEntity.components.health.isDead
     const facingX = Math.sin(playerEntity.components.transform.rotationY)
     const facingZ = Math.cos(playerEntity.components.transform.rotationY)
     const lateralDodge = facingX * dodge.direction.z - facingZ * dodge.direction.x
-    player.body.rotation.x = dodge.active ? -0.08 : 0
-    player.body.rotation.z = dodge.active ? Math.max(-0.2, Math.min(0.2, lateralDodge * 0.2)) : 0
-    const dodgeScale = dodge.active && !isDead ? 1.045 : 1
-    player.root.scale.set(
-      dodgeScale,
-      isDead ? Math.max(0.05, 1 - combat.deathElapsed / 0.75) : dodgeScale,
-      dodgeScale,
-    )
-    player.body.position.y = isDead
-      ? 0
-      : dodge.active
-        ? 0.035
-        : currentSpeed > 0
-          ? 0.025 + Math.sin(elapsedTime * 11) * 0.018
-          : 0
-    player.body.scale.setScalar(1 + Math.min(0.035, combat.hitFlashRemaining * 0.18))
+    player.body.rotation.z = dodge.active ? Math.max(-0.22, Math.min(0.22, lateralDodge * 0.22)) : 0
+    player.root.scale.set(1, 1, 1)
 
     for (const entity of gameState.entities.values()) {
       if (entity.kind === 'enemy') {

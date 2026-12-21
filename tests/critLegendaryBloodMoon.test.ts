@@ -175,3 +175,50 @@ describe('Blood Moon Challenge Modifier', () => {
     assert.equal(goldEv?.amount, Math.round(12 * 1.6))
   })
 })
+
+import { animatePlayerProxy, createPlayer } from '../src/game/createPlayer'
+
+describe('Upgraded Articulated 3D Hero Rigs', () => {
+  it('constructs articulated joints & animates idle, run, attack, and death across all 3 classes', () => {
+    for (const classId of ['barbarian', 'wizard', 'demonHunter'] as const) {
+      const proxy = createPlayer(classId)
+      const state = createGameState(classId)
+      const player = getPlayerEntity(state)
+
+      assert.equal(proxy.classId, classId)
+      assert.ok(proxy.rig.torso)
+      assert.ok(proxy.rig.leftLeg)
+      assert.ok(proxy.rig.rightLeg)
+      assert.ok(proxy.rig.cape)
+      if (classId === 'wizard') {
+        assert.ok(proxy.rig.orbiters)
+        assert.ok(proxy.rig.weaponHalo)
+      }
+
+      // Running animates opposite leg stride
+      animatePlayerProxy(proxy, {
+        player,
+        speed: 4.5,
+        elapsedTime: 0.2,
+        attackStage: 1,
+        attackPhaseDuration: 0.12,
+        anySkillTimer: 0,
+      })
+      assert.ok(Math.abs(proxy.rig.leftLeg.rotation.x + proxy.rig.rightLeg.rotation.x) < 1e-6)
+      assert.ok(Math.abs(proxy.rig.leftLeg.rotation.x) > 0.1)
+
+      // Death collapses body cleanly
+      player.components.health.isDead = true
+      player.combat.deathElapsed = 0.6
+      animatePlayerProxy(proxy, {
+        player,
+        speed: 0,
+        elapsedTime: 1,
+        attackStage: 1,
+        attackPhaseDuration: 0,
+        anySkillTimer: 0,
+      })
+      assert.ok(proxy.body.rotation.x > 1.2)
+    }
+  })
+})

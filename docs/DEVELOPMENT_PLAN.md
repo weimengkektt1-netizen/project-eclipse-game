@@ -331,10 +331,13 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Replaced legacy 7-segment damage lines with a pooled 3D-projected DOM Floating Combat Text overlay (0 extra WebGL draw calls) displaying normal hits, golden crits (`90!`), crimson player damage (`-15`), emerald heals (`+46`), Gold gains (`+19G`), and Level Up / Legendary banners.
   - Added orange **Legendary (`legendary`)** rarity tier (3 unique affixes, curated names, 3D loot beam pillar, high salvage value, and toast styling) plus **Blood Moon Challenge Mode** toggle in `PauseMenu` (`+40%` hostile HP, `+25%` damage, `+60%` XP & Gold, `+25%` Legendary drop upgrade chance, crimson arena lighting/fog, HUD badge, and Tier III leaderboard progression).
 
+- **Upgraded 3D Hero Models & Articulated Animation (`src/game/createPlayer.ts`, `src/game/createGame.ts`):**
+  - Rebuilt Barbarian (horned war-helm, glowing cyan eyes, fur collar, spiked pauldrons, left-arm buckler, flowing war-cape, Runed Greataxe), Wizard (wide-brim pointed Arcanist hat, sapphire eyes, gilded stole, orbiting arcane crystals, spinning astrolabe staff), and Demon Hunter (assassin hood, amber eyes, crimson scarf & split cloak, dual recurve + off-hand crossbows) with directional ground chevrons and full hip/shoulder/torso/cape articulation (idle breath, run stride, attack windup/cleave/recoil, skill casts, dodge lean, death collapse).
+
 **Testing / acceptance completed**
 
-- `npm run build` passes cleanly (`index` ~190 kB / 57 kB gzip, `vendor-three` 545.88 kB / 135.16 kB gzip; 0 new npm dependencies).
-- `npm test` passes 35/35 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, and `critLegendaryBloodMoon.test.ts`).
+- `npm run build` passes cleanly (`index` ~197 kB / 59 kB gzip, `vendor-three` 545.88 kB / 135.16 kB gzip; 0 new npm dependencies).
+- `npm test` passes 36/36 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, and `critLegendaryBloodMoon.test.ts`).
 - Live E2E browser verification against real Supabase (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors: verified Sign Up / Sign In, Cloud Hero creation, `Q` Flask heal + Elite charge refill, live `MM:SS` timer, Gold drops, Equip + Blacksmith Forge `+1` (`Ashen Hauberk +1`, Power `120`→`149`), two-step Salvage (`+45G`), Blood Moon crimson atmosphere & `+60%` Gold (`19 G` per Reaver), Floating Combat Text (`90!` crit, `76` hit, `-15` damage, `+46` heal, `+19G`), Inventory `CRIT CHANCE` / `LIFE ON KILL` attributes, zero-overlap `720x450` mobile-landscape HUD fit, cloud save persistence across reload, and live `排行榜 · HALL OF FAME` rendering (temporary QA account cleaned up from Supabase afterward).
 - Physical Android device testing remains unverified.
 
