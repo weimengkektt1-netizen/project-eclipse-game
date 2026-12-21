@@ -65,6 +65,15 @@ export function getAttackTuning(stage: 1 | 2 | 3): Readonly<AttackTuning> {
   return ATTACK_TUNING[stage]
 }
 
+/** Base combo damage plus level/equipment stats. With no bonuses this equals the Stage 4 values. */
+export function getScaledAttackDamage(
+  player: PlayerEntityState,
+  tuning: Readonly<AttackTuning>,
+): number {
+  const stats = player.components.stats
+  return Math.max(0, Math.round((tuning.damage + stats.attackPower) * stats.damageMultiplier))
+}
+
 function startAttack(
   player: PlayerEntityState,
   emit: (event: CombatEvent) => void,
@@ -108,7 +117,7 @@ function advanceAttack(
     if (attack.phase === 'active' && !attack.hitResolved) {
       const target = findMeleeTarget(state, player, tuning)
       if (target) {
-        const damage = applyDamage(player, target, tuning.damage)
+        const damage = applyDamage(player, target, getScaledAttackDamage(player, tuning))
         if (damage > 0) {
           attack.hitResolved = true
           emit({

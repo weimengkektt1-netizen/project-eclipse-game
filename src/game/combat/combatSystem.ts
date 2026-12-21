@@ -48,6 +48,10 @@ export class CombatSystem {
     }
   }
 
+  reset(): void {
+    this.activeMeleeAttackerId = null
+  }
+
   update(
     state: GameState,
     input: Readonly<CombatInputFrame>,

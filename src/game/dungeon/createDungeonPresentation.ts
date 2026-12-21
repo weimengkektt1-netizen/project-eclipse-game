@@ -111,3 +111,11 @@ export function updateDungeonPresentation(
     gate.root.visible = gate.progress < 1
   }
 }
+
+export function resetDungeonPresentation(presentation: DungeonPresentation): void {
+  for (const gate of presentation.gates) {
+    gate.progress = 0
+    gate.root.position.y = 0
+    gate.root.visible = true
+  }
+}

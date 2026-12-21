@@ -57,6 +57,12 @@ export interface PlayerCombatState {
   deathElapsed: number
 }
 
+/** Offensive values derived from level and equipment; combat reads them, it never computes them. */
+export interface PlayerStatsComponent {
+  attackPower: number
+  damageMultiplier: number
+}
+
 export interface PlayerEntityState {
   id: EntityId
   kind: 'player'
@@ -66,6 +72,7 @@ export interface PlayerEntityState {
     health: HealthComponent
     resource: ResourceComponent
     collider: ColliderComponent
+    stats: PlayerStatsComponent
   }
   combat: PlayerCombatState
 }

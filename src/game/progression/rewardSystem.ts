@@ -1,0 +1,132 @@
+import { getPlayerEntity } from '../simulation/gameState'
+import type { EntityId, GameState, HostileEntityState } from '../simulation/types'
+import { addItem } from '../loot/inventory'
+import type { ItemInstance } from '../loot/items'
+import { rollLoot } from '../loot/lootTable'
+import type { LootSource } from '../loot/lootTable'
+import type { RandomSource } from '../loot/random'
+import { XP_REWARDS, grantXp } from './progression'
+import { allocateItemId } from '../profile/profile'
+import type { CharacterProfile } from '../profile/profile'
+
+export const PICKUP_RADIUS = 1.05
+const DROP_SCATTER_RADIUS = 0.75
+
+export interface WorldDrop {
+  id: number
+  item: ItemInstance
+  x: number
+  z: number
+  /** True while the player stands on it with a full bag; prevents repeated notifications. */
+  blocked: boolean
+}
+
+export interface RewardState {
+  rewardedEntityIds: Set<EntityId>
+  drops: WorldDrop[]
+  nextDropId: number
+}
+
+export type RewardEvent =
+  | { type: 'xpGained'; source: LootSource; amount: number; x: number; z: number }
+  | { type: 'levelUp'; level: number; previousLevel: number }
+  | { type: 'lootDropped'; drop: WorldDrop }
+  | { type: 'itemPickedUp'; item: ItemInstance; dropId: number }
+  | { type: 'inventoryFull'; item: ItemInstance; dropId: number }
+
+export function createRewardState(): RewardState {
+  return { rewardedEntityIds: new Set(), drops: [], nextDropId: 1 }
+}
+
+export function resetRewardState(state: RewardState): void {
+  state.rewardedEntityIds.clear()
+  state.drops.length = 0
+}
+
+export function getRewardSource(entity: HostileEntityState): LootSource {
+  return entity.kind === 'boss' ? entity.bossType : entity.enemyType
+}
+
+/**
+ * Grants XP and rolls loot exactly once for each defeated hostile, then resolves pickups.
+ * Runs in the simulation step; never touches storage, DOM, or Three.js.
+ */
+export function updateRewards(
+  game: GameState,
+  rewards: RewardState,
+  profile: CharacterProfile,
+  random: RandomSource,
+  emit: (event: RewardEvent) => void,
+): void {
+  for (const entity of game.entities.values()) {
+    if (entity.kind === 'player' || !entity.components.health.isDead) continue
+    if (rewards.rewardedEntityIds.has(entity.id)) continue
+    rewards.rewardedEntityIds.add(entity.id)
+    grantEntityRewards(entity, rewards, profile, random, emit)
+  }
+
+  const player = getPlayerEntity(game)
+  if (player.components.health.isDead || game.mode !== 'playing') return
+  const position = player.components.transform.position
+  const reach = PICKUP_RADIUS + player.components.collider.radius
+  for (let index = rewards.drops.length - 1; index >= 0; index -= 1) {
+    const drop = rewards.drops[index]
+    const inRange = (drop.x - position.x) ** 2 + (drop.z - position.z) ** 2 <= reach * reach
+    if (!inRange) {
+      drop.blocked = false
+      continue
+    }
+    const result = addItem(profile.inventory, drop.item)
+    if (result.ok) {
+      rewards.drops.splice(index, 1)
+      emit({ type: 'itemPickedUp', item: drop.item, dropId: drop.id })
+    } else if (!drop.blocked) {
+      drop.blocked = true
+      emit({ type: 'inventoryFull', item: drop.item, dropId: drop.id })
+    }
+  }
+}
+
+export function spawnDrop(
+  rewards: RewardState,
+  item: ItemInstance,
+  x: number,
+  z: number,
+): WorldDrop {
+  const drop: WorldDrop = { id: rewards.nextDropId, item, x, z, blocked: false }
+  rewards.nextDropId += 1
+  rewards.drops.push(drop)
+  return drop
+}
+
+function grantEntityRewards(
+  entity: HostileEntityState,
+  rewards: RewardState,
+  profile: CharacterProfile,
+  random: RandomSource,
+  emit: (event: RewardEvent) => void,
+): void {
+  const source = getRewardSource(entity)
+  const position = entity.components.transform.position
+  // Item level is the character level at the moment of the kill.
+  const itemLevel = profile.progression.level
+  const xp = grantXp(profile.progression, XP_REWARDS[source])
+  emit({ type: 'xpGained', source, amount: xp.granted, x: position.x, z: position.z })
+  if (xp.levelsGained > 0) {
+    emit({ type: 'levelUp', level: xp.level, previousLevel: xp.previousLevel })
+  }
+
+  const items = rollLoot(source, itemLevel, random, () => allocateItemId(profile))
+  const startAngle = random.next() * Math.PI * 2
+  items.forEach((item, index) => {
+    const angle = startAngle + (index * Math.PI * 2) / Math.max(1, items.length)
+    const radius = items.length > 1 ? DROP_SCATTER_RADIUS : 0.35
+    const drop = spawnDrop(
+      rewards,
+      item,
+      position.x + Math.sin(angle) * radius,
+      position.z + Math.cos(angle) * radius,
+    )
+    emit({ type: 'lootDropped', drop })
+  })
+}

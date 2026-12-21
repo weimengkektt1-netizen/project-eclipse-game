@@ -8,7 +8,7 @@ The first playable vertical slice uses one original dungeon space, one Barbarian
 
 Dependencies below are actual prerequisites, not just sequence numbers. Stages may overlap only when their inputs and validation targets are stable.
 
-**Current status:** Stages 1-4 and the Mobile Controls Foundation are implemented. Stage 5 systems are integrated and build successfully; browser-driven simulation checks cover the dungeon route, enemy/Elite/Boss state transitions, Dodge protection, enrage, and completion. Visual review has covered desktop browser viewports, but a full manual playthrough and controlled encounter-active frame-pacing sample remain open. No Android performance or native multitouch result is claimed. Stage 6 has not started.
+**Current status:** Stages 1-6 and the Mobile Controls Foundation are implemented and build cleanly. Stage 5 now includes an in-game defeat/victory run-summary overlay and clean run restart path (`RUN AGAIN` / `R`). Stage 6 adds XP/levels, deterministic-seedable randomized loot, a 12-slot inventory with 3 equipment slots (Weapon/Armor/Amulet), derived stats, and versioned IndexedDB persistence (`v2`, with `v1` migration and corrupt-save backup). Twelve automated Stage 6 unit tests pass via `npm test`, and real desktop (1280x720) and mobile-landscape (720x450) browser sessions verified combat, defeat/restart, level-up, ground loot pickup, item comparison/equipping, IndexedDB save/reload, and character reset with 0 console errors. Physical Android device performance, native multitouch, and controlled 10-second encounter-active benchmarks remain unverified. Stage 7 has not started.
 
 ## Stage 0 - Preproduction and scope approval
 
@@ -187,7 +187,7 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `damagePlayer(12)` through the development test hook was rejected during the real Dodge invulnerability state and accepted after the 0.30-second window. Four skill buttons remain inputs only.
 - Current browser render telemetry ranged from 37-44 draw calls and 7,326-7,702 triangles depending on telegraph/damage-number activity; one paused 720x450 view with the enemy telegraph active reported 40 draw calls and 7,490 triangles. A 10.24-second frame sample ran while `document.visibilityState` was hidden (108 frames); its ~10.55 FPS is invalid due to browser throttling and is not a controlled desktop or Android benchmark. Physical Android performance and native multitouch remain unverified.
 
-## Stage 5 - Enemy AI, dungeon encounter, and boss — implemented; final verification open
+## Stage 5 - Enemy AI, dungeon encounter, and boss — implemented and browser-validated (Android & formal benchmark open)
 
 **Deliverables**
 
@@ -213,30 +213,29 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 
 **Remaining acceptance / review**
 
-- Complete a manual entry-to-exit playthrough and a player-defeat run; confirm a practical restart path (a page reload currently starts a fresh local run).
-- Observe real melee attack damage, Dodge avoidance of a Boss strike, and both Boss attacks at live gameplay speed; validate that actors do not become stuck at obstacles/corners or appear to attack through blocked terrain.
-- Repeat a visible, focused 10-second encounter-active frame-pacing sample and record draw calls, triangles, and renderer resource counts. Do not treat the hidden-tab sample as a benchmark.
-- Inspect captured exploration, enemy telegraph, Boss warnings, and completion views at 16:9 and narrow landscape; physical Android checks remain a separate gate.
-- Keep Stage 6 unstarted until this Stage 5 review is accepted.
+- In-game defeat and victory run-summary overlays with a full dungeon/entity/gate restart path (`RUN AGAIN` button and `R` shortcut) are now implemented and browser-verified; player-defeat, restart, and live combat in the Ashen Court were exercised at desktop gameplay speed (48–50 FPS, 55–59 draw calls / 8,814–8,862 triangles).
+- A formal visible, focused 10-second encounter-active frame-pacing benchmark (with min/max buckets) and physical Android device testing remain open as separate verification gates.
 
-## Stage 6 - XP, randomized loot, inventory, equipment, and local saves
+## Stage 6 - XP, randomized loot, inventory, equipment, and local saves — implemented and browser-validated
 
 **Deliverables**
 
-- Add XP/levels and a small, explicit progression curve for the first character.
-- Add item definitions and instances, randomized drop properties, an inventory, equipment slots, and one derived-stat calculation. Keep loot rules independent of pickup visuals/UI.
-- Add IndexedDB persistence behind a versioned repository for character state, XP/level, inventory/equipment, dungeon checkpoint/completion, and settings.
-- Integrate reward pickup/equip/unequip and save/reload into the offline loop. No accounts or network synchronization.
+- Added explicit Barbarian XP/level progression (`src/game/progression/progression.ts`, levels 1–10, +10 Max Vitality and +4% Damage per level above 1, XP rewards for Reavers/Elite/Ashen Warden).
+- Added original item definitions (`src/game/loot/items.ts`), injectable deterministic RNG (`src/game/loot/random.ts`), enemy/Elite/Boss loot tables (`src/game/loot/lootTable.ts`), 12-slot inventory + Weapon/Armor/Amulet equipment slots (`src/game/loot/inventory.ts`), single derived-stat calculation & item comparison (`src/game/progression/stats.ts`), and decoupled world-drop rewards (`src/game/progression/rewardSystem.ts`) with pooled Three.js drop visuals (`src/game/loot/createDropPresentation.ts`).
+- Added versioned IndexedDB persistence (`src/game/persistence/saveSchema.ts`, `saveRepository.ts`, `saveScheduler.ts`) at schema `v2`, including `v1`→`v2` migration, corrupt-save local backup and recovery, memory fallback if IndexedDB is unavailable, and coalesced event-driven writes (no per-frame writes, no network calls).
+- Integrated XP bar, `INVENTORY [I]` HUD toggle, toast notifications, responsive 3-column inventory/comparison/equip modal, run-summary victory/defeat restart overlay, and `NEW CHARACTER` double-confirmation reset into the offline loop without adding any npm dependencies.
 
 **Dependencies:** Stage 5 reward and dungeon state; Stage 3 character state.
 
-**Testing / acceptance**
+**Testing / acceptance completed**
 
-- Verify reproducible loot test cases with a controlled random source, valid property ranges, unique item instances, equip/unequip stat changes, and inventory capacity rules.
-- Test XP thresholds, level-up, save/reload, new game/reset, missing storage, corrupt data, and schema migration.
-- Confirm no save writes happen per frame and no network request is required.
-- Inspect inventory, item comparison, pickup, and level-up UI at desktop and mobile landscape sizes; manually complete the offline loop after reload.
-- Test IndexedDB in Chrome/Edge localhost and on an Android browser when available; distinguish browser-only from physical-device verification.
+- `npm run build` passes with 0 TypeScript errors (`dist/assets/index-*.js` ~647 kB; existing Vite >500 kB minified chunk advisory remains, no npm dependencies added).
+- `npm test` passes 12/12 automated unit tests (`tests/stage6.test.ts` via Node's built-in `node:test`): deterministic seeded loot rolls, scaled stat ranges across item levels 1–10, unique item instance IDs, 12-slot capacity & full-bag swap/unequip rules, derived stats & damage scaling, XP thresholds & multi-level/max-level caps, one-time kill rewards & pickup radius, dungeon/gate reset flow, save/reload round-trip, missing storage, `v1`→`v2` schema migration, corrupt-save backup & tampered-item rejection, and coalesced save scheduling.
+- Live browser verification at Vite localhost (`1280x720` desktop and `720x450` mobile landscape, WebGL 2 / Intel HD Graphics 4000) passed with 0 console/page errors:
+  - Verified live combat in the Ashen Court (48–50 FPS, 55–59 draw calls), defeat overlay and `RUN AGAIN` restart, normal-wave clear, Level 1→2 level-up (`100`→`110` Max Vitality, `+4%` Damage), ground loot drop rendering, and walk-over pickup.
+  - Verified Inventory modal (`I` / HUD button) pauses simulation, displays item comparison (`Notched Cleaver`, `VS EMPTY SLOT +5 Attack Power`), updates derived stats on equip (`Attack Power +0`→`+5`), and persists character level, XP, equipped item, and telemetry toggle in real IndexedDB across page reload (`SAVE RESTORED`).
+  - Verified `720x450` mobile-landscape layout keeps touch controls, `INVENTORY` button, combat/dungeon HUD, and the 3-column inventory modal readable without overlaps, and verified `NEW CHARACTER` double-confirmation cleanly resets IndexedDB back to Level 1 across reload.
+- Physical Android browser IndexedDB, touch, safe-area, and sustained performance checks remain unverified until physical-device testing is recorded.
 
 ## Stage 7 - Wizard and Demon Hunter
 

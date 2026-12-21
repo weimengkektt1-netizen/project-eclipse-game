@@ -5,6 +5,7 @@ import {
   LineSegments,
   Material,
   Mesh,
+  Object3D,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -16,7 +17,7 @@ import { createPlayer } from './createPlayer'
 import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
 import { TouchControls } from './touchControls'
-import { createGameState, getPlayerEntity } from './simulation/gameState'
+import { createGameState, getPlayerEntity, resetGameState } from './simulation/gameState'
 import { CombatSystem } from './combat/combatSystem'
 import { getAttackTuning } from './combat/attackSystem'
 import { DODGE_COOLDOWN_SECONDS } from './combat/dodgeSystem'
@@ -30,13 +31,47 @@ import type { EnemyPresentation } from './combat/createEnemyPresentation'
 import { createBossPresentation, updateBossPresentation } from './combat/createBossPresentation'
 import type { BossPresentation } from './combat/createBossPresentation'
 import type { CombatEvent } from './combat/types'
-import { createDungeonState } from './dungeon/dungeonState'
+import { createDungeonState, resetDungeonState } from './dungeon/dungeonState'
 import { updateDungeonFlow } from './dungeon/dungeonFlow'
 import { createDungeonWorld } from './dungeon/dungeonWorld'
-import { createDungeonPresentation, updateDungeonPresentation } from './dungeon/createDungeonPresentation'
+import {
+  createDungeonPresentation,
+  resetDungeonPresentation,
+  updateDungeonPresentation,
+} from './dungeon/createDungeonPresentation'
 import type { DungeonPresentation } from './dungeon/createDungeonPresentation'
 import { createDungeonHud } from './dungeon/createDungeonHud'
 import type { DungeonHud } from './dungeon/createDungeonHud'
+import { DropPresentation } from './loot/createDropPresentation'
+import { INVENTORY_CAPACITY, equipItem, removeItem, unequipItem } from './loot/inventory'
+import { rollItem } from './loot/lootTable'
+import type { EquipmentSlot, ItemRarity } from './loot/items'
+import { createSeededRandom, mathRandomSource } from './loot/random'
+import type { RandomSource } from './loot/random'
+import { getXpProgress, grantXp } from './progression/progression'
+import {
+  createRewardState,
+  resetRewardState,
+  spawnDrop,
+  updateRewards,
+} from './progression/rewardSystem'
+import type { RewardEvent } from './progression/rewardSystem'
+import { applyDerivedStats, computeDerivedStats } from './progression/stats'
+import type { DerivedStats } from './progression/stats'
+import {
+  allocateItemId,
+  checkpointForPhase,
+  createCharacterProfile,
+  recordCheckpoint,
+} from './profile/profile'
+import type { CharacterProfile } from './profile/profile'
+import { createSaveScheduler } from './persistence/saveScheduler'
+import type { SaveReason } from './persistence/saveScheduler'
+import type { LoadResult, SaveRepository } from './persistence/saveRepository'
+import { createNotifications } from './ui/notifications'
+import type { NotificationTone } from './ui/notifications'
+import { createInventoryPanel } from './ui/inventoryPanel'
+import { createRunResultOverlay } from './ui/runResultOverlay'
 import type {
   EntityId,
   GameActionInput,
@@ -114,6 +149,48 @@ interface DebugState {
     openedGates: Record<string, boolean>
     exitReached: boolean
   }
+  progression: {
+    level: number
+    xp: number
+    xpInLevel: number
+    xpRequired: number
+  }
+  stats: DerivedStats
+  inventory: {
+    count: number
+    capacity: number
+    items: CharacterProfile['inventory']['items']
+    equipment: CharacterProfile['inventory']['equipment']
+  }
+  drops: Array<{
+    id: number
+    x: number
+    z: number
+    itemId: string
+    name: string
+    rarity: ItemRarity
+    slot: EquipmentSlot
+  }>
+  profile: {
+    clears: number
+    defeats: number
+    furthestCheckpoint: string
+    showTelemetry: boolean
+  }
+  save: {
+    backend: string
+    unavailableReason: string | null
+    loadStatus: string
+    writes: number
+    failures: number
+    pending: boolean
+    lastReason: SaveReason | null
+    lastError: string | null
+  }
+  ui: {
+    inventoryOpen: boolean
+    runResultVisible: boolean
+  }
   drawCalls: number
   triangles: number
   geometries: number
@@ -130,6 +207,16 @@ interface EclipseDebugApi {
   damagePlayer(amount: number): number
   damageEntity(id: EntityId, amount: number): number
   teleport(x: number, z: number): void
+  setSeed(seed: number): void
+  grantXp(amount: number): void
+  spawnDrop(rarity: ItemRarity, baseId?: string, x?: number, z?: number): string
+  equip(id: string): boolean
+  unequip(slot: EquipmentSlot): boolean
+  discard(id: string): boolean
+  toggleInventory(open?: boolean): void
+  restartRun(): void
+  newCharacter(): Promise<void>
+  flushSave(): Promise<void>
   state(): DebugState
 }
 
@@ -153,10 +240,33 @@ const GAME_ACTION_SLOTS: readonly GameActionSlot[] = [
   'skill4',
 ]
 
+export interface CreateGameOptions {
+  repository?: SaveRepository
+  initialLoad?: LoadResult
+  random?: RandomSource
+}
+
 export interface RunningGame {
   dispose(): void
   getActionInput(): Readonly<GameActionInput>
   setSkillCooldown(slot: SkillActionSlot, remainingFraction: number): void
+}
+
+function disposeObject3D(root: Object3D): void {
+  const geometries = new Set<BufferGeometry>()
+  const materials = new Set<Material>()
+  root.traverse((object) => {
+    if (!(object instanceof Mesh) && !(object instanceof LineSegments)) return
+    if (object instanceof InstancedMesh) object.dispose()
+    geometries.add(object.geometry)
+    if (Array.isArray(object.material)) {
+      for (const material of object.material) materials.add(material)
+    } else {
+      materials.add(object.material)
+    }
+  })
+  for (const geometry of geometries) geometry.dispose()
+  for (const material of materials) material.dispose()
 }
 
 function mergeActionInputs(
@@ -169,8 +279,13 @@ function mergeActionInputs(
   }
 }
 
-export function createGame(root: HTMLElement): RunningGame {
-  document.title = 'PROJECT ECLIPSE | Stage 05'
+export function createGame(root: HTMLElement, options: CreateGameOptions = {}): RunningGame {
+  document.title = 'PROJECT ECLIPSE | Stage 06'
+
+  const repository = options.repository ?? null
+  const initialLoad = options.initialLoad ?? null
+  let profile: CharacterProfile = initialLoad?.profile ?? createCharacterProfile()
+  let randomSource: RandomSource = options.random ?? mathRandomSource
 
   const shell = document.createElement('main')
   shell.className = 'game-shell'
@@ -190,18 +305,25 @@ export function createGame(root: HTMLElement): RunningGame {
       <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
       <div class="brand-subtitle">A DARK FANTASY ACTION RPG</div>
     </div>
-    <div class="stage-label"><span class="stage-dot"></span> STAGE 05 / DUNGEON</div>
+    <div class="stage-label"><span class="stage-dot"></span> STAGE 06 / LOOT &amp; SAVE</div>
   `
   shell.append(brand)
 
   const combatHud = document.createElement('section')
   combatHud.className = 'combat-hud'
-  combatHud.setAttribute('aria-label', 'Player health and resource')
+  combatHud.setAttribute('aria-label', 'Player vitality, resource, and experience')
   combatHud.innerHTML = `
-    <div class="combat-hud-heading"><span>VITALITY</span><strong data-health-value>100 / 100</strong></div>
+    <div class="combat-hud-heading"><span>LVL <em data-level-value>1</em> · VITALITY</span><strong data-health-value>100 / 100</strong></div>
     <div class="combat-health-track"><span data-health-fill></span></div>
     <div class="combat-hud-heading combat-resource-heading"><span>RAGE</span><strong data-resource-value>0 / 100</strong></div>
     <div class="combat-resource-track"><span data-resource-fill></span></div>
+    <div class="combat-hud-heading combat-xp-heading"><span>EXPERIENCE</span><strong data-xp-value>0 / 100</strong></div>
+    <div class="combat-xp-track"><span data-xp-fill></span></div>
+    <button class="hud-bag-button" type="button" data-bag-toggle aria-label="Open inventory">
+      <span>INVENTORY</span>
+      <strong data-bag-count>0 / ${INVENTORY_CAPACITY}</strong>
+      <kbd>I</kbd>
+    </button>
   `
   shell.append(combatHud)
   const dungeonHud: DungeonHud = createDungeonHud(shell)
@@ -245,6 +367,7 @@ export function createGame(root: HTMLElement): RunningGame {
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
     <span><kbd>SHIFT</kbd> SPRINT</span>
     <span><kbd>SPACE</kbd> DODGE</span>
+    <span><kbd>I</kbd> INVENTORY</span>
     <span>LEFT CLICK ATTACK</span>
     <span>CLICK SCENE TO FOCUS</span>
   `
@@ -261,10 +384,15 @@ export function createGame(root: HTMLElement): RunningGame {
   const webglValue = debugPanel.querySelector<HTMLElement>('[data-webgl]')
   const heldValue = debugPanel.querySelector<HTMLElement>('[data-held]')
   const actionValue = debugPanel.querySelector<HTMLElement>('[data-actions]')
+  const levelValue = combatHud.querySelector<HTMLElement>('[data-level-value]')
   const healthValue = combatHud.querySelector<HTMLElement>('[data-health-value]')
   const healthFill = combatHud.querySelector<HTMLElement>('[data-health-fill]')
   const resourceValue = combatHud.querySelector<HTMLElement>('[data-resource-value]')
   const resourceFill = combatHud.querySelector<HTMLElement>('[data-resource-fill]')
+  const xpValue = combatHud.querySelector<HTMLElement>('[data-xp-value]')
+  const xpFill = combatHud.querySelector<HTMLElement>('[data-xp-fill]')
+  const bagToggle = combatHud.querySelector<HTMLButtonElement>('[data-bag-toggle]')
+  const bagCount = combatHud.querySelector<HTMLElement>('[data-bag-count]')
 
   if (
     !fpsValue
@@ -276,13 +404,20 @@ export function createGame(root: HTMLElement): RunningGame {
     || !webglValue
     || !heldValue
     || !actionValue
+    || !levelValue
     || !healthValue
     || !healthFill
     || !resourceValue
     || !resourceFill
+    || !xpValue
+    || !xpFill
+    || !bagToggle
+    || !bagCount
   ) {
     throw new Error('The performance panel is missing a required field.')
   }
+
+  debugPanel.hidden = !profile.settings.showTelemetry
 
   const renderer = new WebGLRenderer({
     canvas,
@@ -300,10 +435,18 @@ export function createGame(root: HTMLElement): RunningGame {
   createEnvironment(scene, ARENA_WORLD)
 
   const gameState = createGameState()
-  const playerEntity = getPlayerEntity(gameState)
+  let playerEntity = getPlayerEntity(gameState)
+  let derivedStats: DerivedStats = computeDerivedStats(
+    profile.progression.level,
+    profile.inventory.equipment,
+  )
+  applyDerivedStats(playerEntity, derivedStats, true)
+
   const dungeonState = createDungeonState()
   const dungeonWorld = createDungeonWorld(ARENA_WORLD)
   const dungeonPresentation: DungeonPresentation = createDungeonPresentation(scene)
+  const rewardState = createRewardState()
+  const dropPresentation = new DropPresentation(scene)
   const player = createPlayer()
   scene.add(player.root)
   const syncPlayerPresentation = (): void => {
@@ -322,6 +465,68 @@ export function createGame(root: HTMLElement): RunningGame {
   const damageNumbers = new DamageNumberPool(scene)
   const combatSystem = new CombatSystem(dungeonWorld.collisionWorld)
 
+  const notifications = createNotifications(shell)
+  let runXpGained = 0
+  let runItemsFound = 0
+  let runLevelsGained = 0
+  let runEnded = false
+  let pausedByInventory = false
+
+  const formatSaveStatus = (): string => {
+    if (!repository) return 'SAVE · SESSION ONLY'
+    if (repository.kind === 'memory') return 'SAVE · MEMORY FALLBACK'
+    const stats = saveScheduler?.getStats()
+    if (stats?.lastError) return `SAVE · ERROR (${stats.lastError})`
+    if (stats?.pending) return 'SAVE · SAVING…'
+    if (stats?.lastSavedAt) return `SAVE · LOCAL (${stats.lastSavedAt.slice(11, 19)} UTC)`
+    return initialLoad?.status === 'loaded' || initialLoad?.status === 'migrated'
+      ? 'SAVE · RESTORED'
+      : 'SAVE · INDEXEDDB READY'
+  }
+
+  const refreshInventoryPanel = (): void => {
+    inventoryPanel.render({
+      profile,
+      stats: derivedStats,
+      saveStatus: formatSaveStatus(),
+    })
+  }
+
+  const syncDerivedStats = (healToFull = false): void => {
+    derivedStats = computeDerivedStats(profile.progression.level, profile.inventory.equipment)
+    applyDerivedStats(playerEntity, derivedStats, healToFull)
+  }
+
+  const saveScheduler = repository
+    ? createSaveScheduler(
+      repository,
+      () => profile,
+      () => refreshInventoryPanel(),
+    )
+    : null
+
+  const requestSave = (reason: SaveReason): void => {
+    saveScheduler?.request(reason)
+    refreshInventoryPanel()
+  }
+
+  const flushSave = async (): Promise<void> => {
+    if (saveScheduler) await saveScheduler.flush()
+  }
+
+  const clearHostilePresentations = (): void => {
+    for (const presentation of enemyPresentations.values()) {
+      scene.remove(presentation.root)
+      disposeObject3D(presentation.root)
+    }
+    enemyPresentations.clear()
+    if (bossPresentation) {
+      scene.remove(bossPresentation.root)
+      disposeObject3D(bossPresentation.root)
+      bossPresentation = null
+    }
+  }
+
   const handleCombatEvent = (event: CombatEvent): void => {
     if (event.type !== 'attackHit' && event.type !== 'playerDamaged') return
     const target = gameState.entities.get(event.targetId)
@@ -332,6 +537,46 @@ export function createGame(root: HTMLElement): RunningGame {
       event.type === 'attackHit' && event.isHeavy,
       event.type === 'playerDamaged',
     )
+  }
+
+  const handleRewardEvent = (event: RewardEvent): void => {
+    switch (event.type) {
+      case 'xpGained':
+        runXpGained += event.amount
+        if (event.amount > 0) requestSave('checkpoint')
+        return
+      case 'levelUp':
+        runLevelsGained += event.level - event.previousLevel
+        syncDerivedStats(true)
+        notifications.notify(
+          `LEVEL ${event.level}`,
+          'level',
+          `Vitality ${derivedStats.maxHealth} · Damage +${derivedStats.damagePercent}%`,
+        )
+        requestSave('levelUp')
+        return
+      case 'lootDropped':
+        if (event.drop.item.rarity === 'rare') {
+          notifications.notify('RARE DROP', 'rare', event.drop.item.name)
+        }
+        return
+      case 'itemPickedUp':
+        runItemsFound += 1
+        notifications.notify(
+          'ITEM ACQUIRED',
+          event.item.rarity as NotificationTone,
+          event.item.name,
+        )
+        requestSave('pickup')
+        return
+      case 'inventoryFull':
+        notifications.notify(
+          'INVENTORY FULL',
+          'warning',
+          `${event.item.name} left on ground`,
+        )
+        return
+    }
   }
 
   const camera = new PerspectiveCamera(
@@ -372,6 +617,144 @@ export function createGame(root: HTMLElement): RunningGame {
 
   const input = new KeyboardInput(canvas)
   const touchControls = new TouchControls(shell)
+
+  const restartRun = (): void => {
+    inventoryPanel.close()
+    runResultOverlay.hide()
+    clearHostilePresentations()
+    playerEntity = resetGameState(gameState)
+    syncDerivedStats(true)
+    resetDungeonState(dungeonState)
+    dungeonWorld.closeAllGates()
+    resetDungeonPresentation(dungeonPresentation)
+    combatSystem.reset()
+    resetRewardState(rewardState)
+    dropPresentation.clear()
+    damageNumbers.clear()
+    runXpGained = 0
+    runItemsFound = 0
+    runLevelsGained = 0
+    runEnded = false
+    pausedByInventory = false
+    currentSpeed = 0
+    input.clear()
+    touchControls.clear()
+    syncPlayerPresentation()
+    syncCombatPresentation(0)
+    camera.position.copy(player.root.position).add(cameraOffset)
+    cameraTarget.copy(player.root.position).add(playerFocusOffset)
+    camera.lookAt(cameraTarget)
+    camera.updateMatrixWorld()
+    lastPanelUpdate = 0
+    updatePanel(performance.now())
+    canvas.focus({ preventScroll: true })
+  }
+
+  const startNewCharacter = async (): Promise<void> => {
+    saveScheduler?.cancelPending()
+    await flushSave()
+    if (repository) await repository.clear()
+    profile = createCharacterProfile()
+    debugPanel.hidden = !profile.settings.showTelemetry
+    restartRun()
+    notifications.notify('NEW CHARACTER', 'info', 'Local save cleared · Level 1 Barbarian')
+  }
+
+  const inventoryPanel = createInventoryPanel(shell, {
+    onEquip(id) {
+      const result = equipItem(profile.inventory, id)
+      if (!result.ok) return
+      syncDerivedStats(false)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onUnequip(slot) {
+      const result = unequipItem(profile.inventory, slot)
+      if (!result.ok) {
+        if (result.reason === 'full') notifications.notify('INVENTORY FULL', 'warning', 'Discard an item to unequip')
+        return
+      }
+      syncDerivedStats(false)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onDiscard(id) {
+      if (!removeItem(profile.inventory, id)) return
+      requestSave('discard')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onToggleTelemetry(show) {
+      profile.settings.showTelemetry = show
+      debugPanel.hidden = !show
+      requestSave('settings')
+    },
+    onNewCharacter() {
+      void startNewCharacter()
+    },
+    onOpenChange(open) {
+      if (open) {
+        input.clear()
+        touchControls.clear()
+        if (gameState.mode === 'playing') {
+          gameState.mode = 'paused'
+          pausedByInventory = true
+        }
+        refreshInventoryPanel()
+      } else {
+        if (pausedByInventory && gameState.mode === 'paused') {
+          gameState.mode = 'playing'
+        }
+        pausedByInventory = false
+        canvas.focus({ preventScroll: true })
+      }
+    },
+  })
+
+  const runResultOverlay = createRunResultOverlay(shell, restartRun)
+
+  const handleBagToggle = (): void => {
+    if (runResultOverlay.isVisible) return
+    inventoryPanel.toggle()
+  }
+  bagToggle.addEventListener('click', handleBagToggle)
+
+  const handleShortcutKeyDown = (event: KeyboardEvent): void => {
+    if (event.isComposing || event.metaKey || event.altKey || event.ctrlKey || event.repeat) return
+    if (event.code === 'KeyI') {
+      if (runResultOverlay.isVisible) return
+      event.preventDefault()
+      inventoryPanel.toggle()
+    } else if (event.code === 'Escape' && inventoryPanel.isOpen) {
+      event.preventDefault()
+      inventoryPanel.close()
+    } else if (event.code === 'KeyR' && runResultOverlay.isVisible) {
+      event.preventDefault()
+      restartRun()
+    }
+  }
+  window.addEventListener('keydown', handleShortcutKeyDown)
+
+  if (initialLoad?.status === 'loaded') {
+    notifications.notify('SAVE RESTORED', 'info', `Level ${profile.progression.level} Barbarian`)
+  } else if (initialLoad?.status === 'migrated') {
+    notifications.notify(
+      'SAVE MIGRATED',
+      'info',
+      `Level ${profile.progression.level} (${initialLoad.detail ?? 'updated'})`,
+    )
+  } else if (initialLoad?.status === 'corrupt') {
+    notifications.notify('CORRUPT SAVE RESET', 'warning', 'Unreadable save backed up locally')
+  }
+  if (repository?.kind === 'memory') {
+    notifications.notify(
+      'MEMORY STORAGE ONLY',
+      'warning',
+      repository.unavailableReason ?? 'Progress will not persist across reloads',
+    )
+  }
   const combinedActions: GameActionInput = {
     attack: false,
     dodge: false,
@@ -487,6 +870,7 @@ export function createGame(root: HTMLElement): RunningGame {
       }
     }
     updateDungeonPresentation(dungeonPresentation, dungeonState, deltaSeconds)
+    dropPresentation.update(rewardState.drops, deltaSeconds)
     damageNumbers.update(deltaSeconds)
   }
 
@@ -528,7 +912,37 @@ export function createGame(root: HTMLElement): RunningGame {
       delta,
       handleCombatEvent,
     )
-    updateDungeonFlow(gameState, dungeonState, dungeonWorld)
+    if (gameState.mode !== 'paused') {
+      updateDungeonFlow(gameState, dungeonState, dungeonWorld)
+      const checkpoint = checkpointForPhase(dungeonState.phase)
+      if (checkpoint && recordCheckpoint(profile, checkpoint)) {
+        requestSave('checkpoint')
+      }
+      updateRewards(gameState, rewardState, profile, randomSource, handleRewardEvent)
+
+      if (!runEnded && (gameState.mode === 'victory' || gameState.mode === 'defeat')) {
+        runEnded = true
+        if (gameState.mode === 'victory') {
+          profile.dungeon.clears += 1
+          recordCheckpoint(profile, 'cleared')
+        } else {
+          profile.dungeon.defeats += 1
+        }
+        requestSave('runEnd')
+        void flushSave()
+        input.clear()
+        touchControls.clear()
+        if (inventoryPanel.isOpen) inventoryPanel.close()
+        runResultOverlay.show({
+          outcome: gameState.mode,
+          xpGained: runXpGained,
+          itemsFound: runItemsFound,
+          level: profile.progression.level,
+          levelsGained: runLevelsGained,
+          clears: profile.dungeon.clears,
+        })
+      }
+    }
     input.clearPendingActionPresses()
     touchControls.clearPendingActionPresses()
     for (const slot of GAME_ACTION_SLOTS) debugActionPresses[slot] = false
@@ -551,10 +965,17 @@ export function createGame(root: HTMLElement): RunningGame {
     positionValue.textContent = `${position.x.toFixed(1)} / ${position.y.toFixed(1)} / ${position.z.toFixed(1)}`
     entityValue.textContent = `${playerEntity.id} / ${playerEntity.classId.toUpperCase()}`
     statusValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.resource.current}`
+    levelValue.textContent = String(profile.progression.level)
     healthValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.health.maximum}`
     healthFill.style.transform = `scaleX(${playerEntity.components.health.current / playerEntity.components.health.maximum})`
     resourceValue.textContent = `${playerEntity.components.resource.current} / ${playerEntity.components.resource.maximum}`
     resourceFill.style.transform = `scaleX(${playerEntity.components.resource.current / playerEntity.components.resource.maximum})`
+    const xpProgress = getXpProgress(profile.progression)
+    xpValue.textContent = xpProgress.isMaxLevel
+      ? 'MAX'
+      : `${xpProgress.current} / ${xpProgress.required}`
+    xpFill.style.transform = `scaleX(${xpProgress.fraction})`
+    bagCount.textContent = `${profile.inventory.items.length} / ${INVENTORY_CAPACITY}`
     touchControls.setDodgeCooldown(
       playerEntity.combat.dodge.cooldownRemaining / DODGE_COOLDOWN_SECONDS,
     )
@@ -692,6 +1113,59 @@ export function createGame(root: HTMLElement): RunningGame {
         openedGates: { ...dungeonState.openedGates },
         exitReached: dungeonState.exitReached,
       },
+      progression: (() => {
+        const xpProgress = getXpProgress(profile.progression)
+        return {
+          level: profile.progression.level,
+          xp: profile.progression.xp,
+          xpInLevel: xpProgress.current,
+          xpRequired: xpProgress.required,
+        }
+      })(),
+      stats: { ...derivedStats },
+      inventory: {
+        count: profile.inventory.items.length,
+        capacity: INVENTORY_CAPACITY,
+        items: profile.inventory.items.map((item) => ({
+          ...item,
+          implicit: { ...item.implicit },
+          affixes: item.affixes.map((affix) => ({ ...affix })),
+        })),
+        equipment: {
+          weapon: profile.inventory.equipment.weapon ? { ...profile.inventory.equipment.weapon } : null,
+          armor: profile.inventory.equipment.armor ? { ...profile.inventory.equipment.armor } : null,
+          amulet: profile.inventory.equipment.amulet ? { ...profile.inventory.equipment.amulet } : null,
+        },
+      },
+      drops: rewardState.drops.map((drop) => ({
+        id: drop.id,
+        x: drop.x,
+        z: drop.z,
+        itemId: drop.item.id,
+        name: drop.item.name,
+        rarity: drop.item.rarity,
+        slot: drop.item.slot,
+      })),
+      profile: {
+        clears: profile.dungeon.clears,
+        defeats: profile.dungeon.defeats,
+        furthestCheckpoint: profile.dungeon.furthestCheckpoint,
+        showTelemetry: profile.settings.showTelemetry,
+      },
+      save: {
+        backend: repository?.kind ?? 'none',
+        unavailableReason: repository?.unavailableReason ?? null,
+        loadStatus: initialLoad?.status ?? 'none',
+        writes: saveScheduler?.getStats().writes ?? 0,
+        failures: saveScheduler?.getStats().failures ?? 0,
+        pending: saveScheduler?.getStats().pending ?? false,
+        lastReason: saveScheduler?.getStats().lastReason ?? null,
+        lastError: saveScheduler?.getStats().lastError ?? null,
+      },
+      ui: {
+        inventoryOpen: inventoryPanel.isOpen,
+        runResultVisible: runResultOverlay.isVisible,
+      },
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,
@@ -749,6 +1223,72 @@ export function createGame(root: HTMLElement): RunningGame {
       camera.lookAt(cameraTarget)
       camera.updateMatrixWorld()
     },
+    setSeed(seed) {
+      randomSource = createSeededRandom(seed)
+    },
+    grantXp(amount) {
+      const result = grantXp(profile.progression, amount)
+      runXpGained += result.granted
+      if (result.levelsGained > 0) {
+        runLevelsGained += result.levelsGained
+        syncDerivedStats(true)
+        notifications.notify(
+          `LEVEL ${result.level}`,
+          'level',
+          `Vitality ${derivedStats.maxHealth} · Damage +${derivedStats.damagePercent}%`,
+        )
+        requestSave('levelUp')
+      } else if (result.granted > 0) {
+        requestSave('checkpoint')
+      }
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    spawnDrop(rarity, baseId, x, z) {
+      const item = rollItem(rarity, profile.progression.level, randomSource, () => allocateItemId(profile), baseId)
+      const position = playerEntity.components.transform.position
+      const drop = spawnDrop(
+        rewardState,
+        item,
+        x ?? position.x + 1.8,
+        z ?? position.z,
+      )
+      dropPresentation.update(rewardState.drops, 0)
+      return drop.item.id
+    },
+    equip(id) {
+      const result = equipItem(profile.inventory, id)
+      if (!result.ok) return false
+      syncDerivedStats(false)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+      return true
+    },
+    unequip(slot) {
+      const result = unequipItem(profile.inventory, slot)
+      if (!result.ok) return false
+      syncDerivedStats(false)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+      return true
+    },
+    discard(id) {
+      if (!removeItem(profile.inventory, id)) return false
+      requestSave('discard')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+      return true
+    },
+    toggleInventory(open) {
+      if (open === undefined) inventoryPanel.toggle()
+      else if (open) inventoryPanel.open()
+      else inventoryPanel.close()
+    },
+    restartRun,
+    newCharacter: startNewCharacter,
+    flushSave,
     state: getDebugState,
   }
 
@@ -771,27 +1311,20 @@ export function createGame(root: HTMLElement): RunningGame {
       disposed = true
       window.cancelAnimationFrame(animationFrame)
       window.removeEventListener('resize', resize)
+      window.removeEventListener('keydown', handleShortcutKeyDown)
       document.removeEventListener('visibilitychange', resetTimingOnVisibilityChange)
+      bagToggle.removeEventListener('click', handleBagToggle)
+      saveScheduler?.dispose()
+      inventoryPanel.dispose()
+      runResultOverlay.dispose()
+      notifications.dispose()
+      dropPresentation.dispose()
       input.dispose()
       touchControls.dispose()
 
       if (window.__eclipseDebug === debugApi) delete window.__eclipseDebug
 
-      const geometries = new Set<BufferGeometry>()
-      const materials = new Set<Material>()
-      scene.traverse((object) => {
-        if (!(object instanceof Mesh) && !(object instanceof LineSegments)) return
-        if (object instanceof InstancedMesh) object.dispose()
-        geometries.add(object.geometry)
-        if (Array.isArray(object.material)) {
-          for (const material of object.material) materials.add(material)
-        } else {
-          materials.add(object.material)
-        }
-      })
-
-      for (const geometry of geometries) geometry.dispose()
-      for (const material of materials) material.dispose()
+      disposeObject3D(scene)
       renderer.dispose()
       root.replaceChildren()
     },

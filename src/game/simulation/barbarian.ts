@@ -38,6 +38,10 @@ export function createBarbarianEntity(id: EntityId): PlayerEntityState {
       collider: {
         radius: BARBARIAN_CLASS_DATA.colliderRadius,
       },
+      stats: {
+        attackPower: 0,
+        damageMultiplier: 1,
+      },
     },
     combat: {
       basicAttack: {

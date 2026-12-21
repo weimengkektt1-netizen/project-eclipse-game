@@ -16,6 +16,21 @@ export function createGameState(): GameState {
   return state
 }
 
+/**
+ * Restores a fresh run in place so systems holding the state object keep a valid reference.
+ * Returns the newly created player entity.
+ */
+export function resetGameState(state: GameState): PlayerEntityState {
+  state.mode = 'playing'
+  state.entities.clear()
+  state.nextEntityId = 1
+  const playerId = allocateEntityId(state)
+  state.playerId = playerId
+  const player = createBarbarianEntity(playerId)
+  state.entities.set(playerId, player)
+  return player
+}
+
 export function allocateEntityId(state: GameState): EntityId {
   const id = state.nextEntityId
   state.nextEntityId += 1

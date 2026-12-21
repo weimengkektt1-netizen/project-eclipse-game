@@ -1,0 +1,74 @@
+import { BARBARIAN_CLASS_DATA } from '../simulation/barbarian'
+import type { PlayerEntityState } from '../simulation/types'
+import { LEVEL_BONUSES } from './progression'
+import { EQUIPMENT_SLOTS, STAT_KEYS, getItemStatTotals } from '../loot/items'
+import type { EquipmentSlot, ItemInstance, StatKey } from '../loot/items'
+
+export interface DerivedStats {
+  maxHealth: number
+  attackPower: number
+  damagePercent: number
+  damageMultiplier: number
+}
+
+/** The single derived-stat calculation: class base + level bonuses + equipped item stats. */
+export function computeDerivedStats(
+  level: number,
+  equipment: Readonly<Record<EquipmentSlot, ItemInstance | null>>,
+): DerivedStats {
+  const levelsAboveOne = Math.max(0, level - 1)
+  const totals: Record<StatKey, number> = { attackPower: 0, maxHealth: 0, damagePercent: 0 }
+  for (const slot of EQUIPMENT_SLOTS) {
+    const item = equipment[slot]
+    if (!item) continue
+    const itemTotals = getItemStatTotals(item)
+    for (const stat of STAT_KEYS) totals[stat] += itemTotals[stat]
+  }
+
+  const damagePercent = levelsAboveOne * LEVEL_BONUSES.damagePercentPerLevel + totals.damagePercent
+  return {
+    maxHealth: BARBARIAN_CLASS_DATA.health.maximum
+      + levelsAboveOne * LEVEL_BONUSES.maxHealthPerLevel
+      + totals.maxHealth,
+    attackPower: totals.attackPower,
+    damagePercent,
+    damageMultiplier: 1 + damagePercent / 100,
+  }
+}
+
+/** Stat changes caused by putting `candidate` into its slot in place of the current item. */
+export function compareWithEquipped(
+  candidate: Readonly<ItemInstance>,
+  equipped: Readonly<ItemInstance> | null,
+): Record<StatKey, number> {
+  const next = getItemStatTotals(candidate)
+  const current = equipped
+    ? getItemStatTotals(equipped)
+    : { attackPower: 0, maxHealth: 0, damagePercent: 0 }
+  return {
+    attackPower: next.attackPower - current.attackPower,
+    maxHealth: next.maxHealth - current.maxHealth,
+    damagePercent: next.damagePercent - current.damagePercent,
+  }
+}
+
+/**
+ * Applies derived stats to the live player. Max-health increases also raise current health by the
+ * same amount; decreases clamp. `healToFull` is used on level-up and run start.
+ */
+export function applyDerivedStats(
+  player: PlayerEntityState,
+  stats: Readonly<DerivedStats>,
+  healToFull = false,
+): void {
+  const health = player.components.health
+  const previousMax = health.maximum
+  health.maximum = stats.maxHealth
+  if (!health.isDead) {
+    if (healToFull) health.current = health.maximum
+    else if (health.maximum > previousMax) health.current += health.maximum - previousMax
+    health.current = Math.max(1, Math.min(health.maximum, health.current))
+  }
+  player.components.stats.attackPower = stats.attackPower
+  player.components.stats.damageMultiplier = stats.damageMultiplier
+}

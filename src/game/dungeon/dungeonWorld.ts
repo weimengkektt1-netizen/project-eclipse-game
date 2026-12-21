@@ -5,6 +5,8 @@ import type { DungeonGateId } from './types'
 export interface DungeonWorldRuntime {
   collisionWorld: ArenaWorld
   openGate(id: DungeonGateId): void
+  /** Restores every gate collider for a fresh run. */
+  closeAllGates(): void
 }
 
 export function createDungeonWorld(baseWorld: ArenaWorld): DungeonWorldRuntime {
@@ -35,6 +37,11 @@ export function createDungeonWorld(baseWorld: ArenaWorld): DungeonWorldRuntime {
       if (!obstacle) throw new Error(`Unknown dungeon gate "${id}".`)
       const index = obstacles.indexOf(obstacle)
       if (index >= 0) obstacles.splice(index, 1)
+    },
+    closeAllGates() {
+      for (const obstacle of gateObstacles.values()) {
+        if (!obstacles.includes(obstacle)) obstacles.push(obstacle)
+      }
     },
   }
 }

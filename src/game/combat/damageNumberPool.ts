@@ -130,4 +130,14 @@ export class DamageNumberPool {
       }
     }
   }
+
+  clear(): void {
+    for (const number of this.pool) {
+      number.active = false
+      number.age = NUMBER_DURATION
+      number.root.visible = false
+      number.material.opacity = 0
+      number.geometry.setDrawRange(0, 0)
+    }
+  }
 }

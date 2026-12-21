@@ -315,7 +315,8 @@ export class TouchControls {
     this.lastMovement.forward = this.movement.forward
   }
 
-  private clear = (): void => {
+  /** Releases joystick and all held actions (used on blur and when a modal UI opens). */
+  clear = (): void => {
     this.resetJoystick(true)
     this.actionByPointer.clear()
     this.clearPendingActionPresses()
