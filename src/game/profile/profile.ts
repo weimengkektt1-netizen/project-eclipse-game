@@ -10,6 +10,8 @@ import { createEmptyGemLoadout } from '../progression/gems'
 import type { GemLoadoutState } from '../progression/gems'
 import { createBountyBoard } from '../progression/bounties'
 import type { BountyBoardState } from '../progression/bounties'
+import { createCodexPassState } from '../progression/codex'
+import type { CodexPassState } from '../progression/codex'
 import type { DungeonId, DungeonPhase } from '../dungeon/types'
 import type { PlayerClassId } from '../simulation/types'
 
@@ -52,6 +54,8 @@ export interface CharacterProfile {
   gems: GemLoadoutState
   /** Diablo Immortal style rotating Bounty Board. */
   bounties: BountyBoardState
+  /** Season Battle Pass (Codex) milestone progression. */
+  codex: CodexPassState
   dungeon: {
     clears: number
     defeats: number
@@ -79,6 +83,7 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     talents: createEmptyTalents(),
     gems: createEmptyGemLoadout(),
     bounties: createBountyBoard(1),
+    codex: createCodexPassState(),
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null },
     settings: { showTelemetry: true, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }

@@ -84,7 +84,7 @@ import { ShrinePresentation } from './dungeon/createShrinePresentation'
 import { createDungeonHud } from './dungeon/createDungeonHud'
 import type { DungeonHud } from './dungeon/createDungeonHud'
 import { DropPresentation } from './loot/createDropPresentation'
-import { INVENTORY_CAPACITY, equipItem, removeItem, unequipItem } from './loot/inventory'
+import { INVENTORY_CAPACITY, addItem, equipItem, removeItem, unequipItem } from './loot/inventory'
 import { rollItem } from './loot/lootTable'
 import type { EquipmentSlot, ItemRarity } from './loot/items'
 import { createSeededRandom, mathRandomSource } from './loot/random'
@@ -125,6 +125,11 @@ import {
   countClaimableBounties,
   recordBountyKill,
 } from './progression/bounties'
+import {
+  addCodexPoints,
+  claimCodexTier,
+  countClaimableCodexTiers,
+} from './progression/codex'
 import {
   RENDER_QUALITY_PIXEL_RATIO,
   allocateItemId,
@@ -758,8 +763,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     combatSystem.setHostileDamageMultiplier(
       route.damageMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.damageMultiplier : 1),
     )
-    locationName.textContent = route.name
-    locationSub.textContent = isBloodMoon ? `${route.subtitle} · BLOOD MOON` : route.subtitle
+    locationName.textContent = route.zhName
+    locationSub.textContent = isBloodMoon ? `${route.zhSubtitle} · 血月降临` : route.zhSubtitle
   }
   syncDungeonPresentationMeta()
 
@@ -965,10 +970,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         if (event.source === 'ashenReaverElite' && refillFlaskCharge(playerEntity, 1)) {
           notifications.notify('FLASK REFILLED', 'info', '+1 Vitality Flask charge')
         }
-        // Track Bounties & bonus Legendary Gem drops on Elite/Boss kills
+        // Track Bounties, Season Codex Battle Pass points & Elite/Boss Legendary Gem drops
         const completedBounties = recordBountyKill(profile.bounties, event.source)
         for (const b of completedBounties) {
-          notifications.notify('BOUNTY COMPLETE', 'level', `${b.zhTitle} · 按 [B] 领奖`)
+          notifications.notify('悬赏达成', 'level', `${b.zhTitle} · 按 [B] 领奖`)
+        }
+        const codexGain = event.source === 'ashenWarden' ? 50 : event.source === 'ashenReaverElite' ? 20 : 0
+        if (codexGain > 0) {
+          const unlocked = addCodexPoints(profile.codex, codexGain)
+          if (unlocked.length > 0) {
+            notifications.notify('不朽战令升级', 'legendary', `解锁第 ${unlocked[unlocked.length - 1]} 阶战令奖励 · 按 [B] 领取`)
+          }
         }
         const gemDropChance = event.source === 'ashenWarden' ? 0.55 : event.source === 'ashenReaverElite' ? 0.22 : 0
         if (gemDropChance > 0 && randomSource.next() < gemDropChance) {
@@ -1484,16 +1496,57 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         gemDetail = ` · +1 ${LEGENDARY_GEMS[gem.gemId].zhName}`
         gemRevealOverlay.show(gem, '悬赏终极嘉奖')
       }
+      const unlockedCodex = addCodexPoints(profile.codex, 60)
       if (xpRes.levelsGained > 0) {
         runLevelsGained += xpRes.levelsGained
         syncDerivedStats(true)
       }
       audioEngine.play('level-up')
       notifications.notify(
-        result.cycleRefreshed ? 'BOUNTY CYCLE CLEARED!' : 'BOUNTY CLAIMED',
+        result.cycleRefreshed ? '本轮悬赏全清！' : '悬赏奖励已领取',
         entry.grantsGem ? 'legendary' : 'level',
-        `+${entry.rewardXp} XP · +${entry.rewardGold}G${gemDetail}`,
+        `+${entry.rewardXp} 经验 · +${entry.rewardGold} 金币 · +60 战令积分${gemDetail}`,
       )
+      if (unlockedCodex.length > 0) {
+        notifications.notify('不朽战令升级', 'legendary', `已解锁第 ${unlockedCodex[unlockedCodex.length - 1]} 阶战令嘉奖`)
+      }
+      requestSave('checkpoint')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onClaimCodexTier(tier) {
+      const result = claimCodexTier(profile.codex, tier)
+      if (!result.ok) return
+      const def = result.def
+      const details: string[] = []
+      if (def.rewardGold > 0) {
+        profile.gold += def.rewardGold
+        runGoldGained += def.rewardGold
+        details.push(`+${def.rewardGold} 金币`)
+      }
+      if (def.grantsLegendaryItem) {
+        const legItem = rollItem(
+          'legendary',
+          Math.max(1, profile.progression.level + 1),
+          randomSource,
+          () => allocateItemId(profile),
+        )
+        const added = addItem(profile.inventory, legItem)
+        if (!added.ok) {
+          const p = playerEntity.components.transform.position
+          const drop = spawnDrop(rewardState, legItem, p.x + 0.8, p.z + 0.8)
+          handleRewardEvent({ type: 'lootDropped', drop })
+        }
+        details.push(`传奇装备 ${legItem.name}`)
+      }
+      if (def.grantsGem) {
+        const gem = rollRandomLegendaryGem(profile.gems, randomSource)
+        profile.gems.stash.push(gem)
+        details.push(`传奇宝石 ${LEGENDARY_GEMS[gem.gemId].zhName}`)
+        gemRevealOverlay.show(gem, `不朽战令 · 第 ${def.tier} 阶`)
+      }
+      audioEngine.play(def.grantsGem || def.grantsLegendaryItem ? 'rare-drop' : 'level-up')
+      notifications.notify(`战令第 ${def.tier} 阶已领取`, 'legendary', details.join(' · '))
       requestSave('checkpoint')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -1918,6 +1971,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
             profile.dungeon.fastestClearSeconds = finished
           }
           recordCheckpoint(profile, 'cleared')
+          const clearCodexPts = dungeonState.bloodMoon ? 120 : 80
+          addCodexPoints(profile.codex, clearCodexPts)
           audioEngine.play('victory')
         } else {
           profile.dungeon.defeats += 1
@@ -2067,12 +2122,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     flaskButton.dataset.ready = String(flaskUsable)
     hudGold.textContent = `${profile.gold.toLocaleString()} G`
     const freeTalents = getAvailableTalentPoints(profile.progression.level, profile.talents)
-    const claimableBounties = countClaimableBounties(profile.bounties)
+    const claimableBounties = countClaimableBounties(profile.bounties) + countClaimableCodexTiers(profile.codex)
     bagToggle.classList.toggle('has-talents', freeTalents > 0 || claimableBounties > 0)
     bagCount.textContent = claimableBounties > 0
-      ? `!${claimableBounties}B`
+      ? `!${claimableBounties}奖`
       : freeTalents > 0
-        ? `★${freeTalents}T`
+        ? `★${freeTalents}点`
         : `${profile.inventory.items.length} / ${INVENTORY_CAPACITY}`
     touchControls.setDodgeCooldown(
       playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId),

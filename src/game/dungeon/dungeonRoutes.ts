@@ -14,8 +14,11 @@ export interface DungeonRouteDefinition {
   id: DungeonId
   tier: 1 | 2 | 3
   name: string
+  zhName: string
   subtitle: string
+  zhSubtitle: string
   bossName: string
+  zhBossName: string
   recommendedLevel: number
   normalSpawns: ReadonlyArray<{ readonly x: number; readonly z: number }>
   enemyHealthMultiplier: number
@@ -26,6 +29,7 @@ export interface DungeonRouteDefinition {
   bossGuaranteedRares: number
   bossGuaranteedLegendaries?: number
   rooms: Readonly<Record<DungeonPhase, string>>
+  zhRooms: Readonly<Record<DungeonPhase, string>>
   atmosphere: DungeonAtmosphere
 }
 
@@ -36,8 +40,11 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
     id: 'gloamSanctum',
     tier: 1,
     name: 'THE GLOAM SANCTUM',
+    zhName: '幽暗圣所',
     subtitle: 'TIER I · ASHEN WARDEN DUNGEON',
+    zhSubtitle: '一阶秘境 · 灰烬守望者试炼',
     bossName: 'ASHEN WARDEN',
+    zhBossName: '灰烬守望者',
     recommendedLevel: 1,
     normalSpawns: [
       { x: -1.65, z: 3.5 },
@@ -60,6 +67,16 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
       complete: 'SANCTUM EXIT',
       defeat: 'THE GLOAM SANCTUM',
     },
+    zhRooms: {
+      entrance: '沉没圣门',
+      combat: '灰烬庭院',
+      combatCleared: '灰烬庭院',
+      elite: '守望者长廊',
+      eliteCleared: '守望者长廊',
+      boss: '守望者圣殿',
+      complete: '圣所传送门',
+      defeat: '幽暗圣所',
+    },
     atmosphere: {
       background: 0x0d1219,
       fog: 0x0d1219,
@@ -74,8 +91,11 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
     id: 'cinderVault',
     tier: 2,
     name: 'THE CINDER VAULT',
+    zhName: '余烬地窖',
     subtitle: 'TIER II · CINDER WARDEN (+50% XP)',
+    zhSubtitle: '二阶秘境 · 熔火守望者 (+50% 经验)',
     bossName: 'CINDER WARDEN',
+    zhBossName: '熔火守望者',
     recommendedLevel: 3,
     normalSpawns: [
       { x: -2.1, z: 3.6 },
@@ -99,6 +119,16 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
       complete: 'VAULT EXIT',
       defeat: 'THE CINDER VAULT',
     },
+    zhRooms: {
+      entrance: '灼热入口',
+      combat: '余烬大厅',
+      combatCleared: '余烬大厅',
+      elite: '熔炉断桥',
+      eliteCleared: '熔炉断桥',
+      boss: '暴君熔窑',
+      complete: '地窖出口',
+      defeat: '余烬地窖',
+    },
     atmosphere: {
       background: 0x180e10,
       fog: 0x180e10,
@@ -113,8 +143,11 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
     id: 'eclipseSpire',
     tier: 3,
     name: 'THE ECLIPSE SPIRE',
+    zhName: '暗蚀尖塔',
     subtitle: 'TIER III · ECLIPSE OVERLORD (+120% XP)',
+    zhSubtitle: '三阶巅峰 · 暗蚀领主 (必掉传奇)',
     bossName: 'ECLIPSE OVERLORD',
+    zhBossName: '暗蚀领主',
     recommendedLevel: 5,
     normalSpawns: [
       { x: -2.4, z: 3.7 },
@@ -139,6 +172,16 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
       boss: 'SPIRE APEX',
       complete: 'ECLIPSE CROWN',
       defeat: 'THE ECLIPSE SPIRE',
+    },
+    zhRooms: {
+      entrance: '黑曜石前厅',
+      combat: '暗蚀中殿',
+      combatCleared: '暗蚀中殿',
+      elite: '星界长桥',
+      eliteCleared: '星界长桥',
+      boss: '尖塔王座',
+      complete: '日蚀之冠',
+      defeat: '暗蚀尖塔',
     },
     atmosphere: {
       background: 0x110c1e,

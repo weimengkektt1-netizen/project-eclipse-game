@@ -28,6 +28,13 @@ import {
 } from '../progression/gems'
 import { countClaimableBounties } from '../progression/bounties'
 import type { BountyId } from '../progression/bounties'
+import {
+  CODEX_POINTS_PER_TIER,
+  CODEX_TIERS,
+  MAX_CODEX_TIER,
+  countClaimableCodexTiers,
+  getCodexRank,
+} from '../progression/codex'
 import { compareWithEquipped } from '../progression/stats'
 import type { DerivedStats } from '../progression/stats'
 import { computeEquipmentSetBonuses } from '../progression/setBonus'
@@ -55,6 +62,7 @@ export interface InventoryPanelCallbacks {
   onUnsocketGem(slot: EquipmentSlot): void
   onUpgradeGem(uid: string): void
   onClaimBounty(id: BountyId): void
+  onClaimCodexTier(tier: number): void
   onToggleTelemetry(show: boolean): void
   onNewCharacter(): void
   onOpenChange(open: boolean): void
@@ -178,10 +186,21 @@ export function createInventoryPanel(
         <div class="gem-stash-grid" data-gem-stash></div>
       </div>
       <div class="bounties-body" data-bounties-view hidden>
+        <section class="codex-panel">
+          <div class="codex-head">
+            <div>
+              <strong data-codex-title>不朽赛季战令 · 第 0 / 10 阶</strong>
+              <span>完成悬赏、击杀精英/首领与秘境通关均可积累战令积分，解锁传奇宝石与必得传奇装备</span>
+            </div>
+            <em data-codex-points>0 / 1000 积分</em>
+          </div>
+          <div class="codex-progress-track"><span data-codex-fill></span></div>
+          <div class="codex-tier-strip" data-codex-tiers></div>
+        </section>
         <div class="talent-toolbar">
           <div class="talent-points-info">
             <strong data-bounty-cycle>悬赏公告板 · 第 1 轮</strong>
-            <span>完成悬赏领取海量经验、金币与传奇宝石 · 全部领完自动开启下一轮（+20% 收益）</span>
+            <span>完成悬赏领取海量经验、金币与战令积分 · 全部领完自动开启下一轮（+20% 收益）</span>
           </div>
         </div>
         <div class="bounty-list" data-bounty-list></div>
@@ -226,6 +245,10 @@ export function createInventoryPanel(
   const bountiesTabButton = query<HTMLButtonElement>('[data-bounties-tab]')
   const bountyCycleLabel = query('[data-bounty-cycle]')
   const bountyListRoot = query('[data-bounty-list]')
+  const codexTitle = query('[data-codex-title]')
+  const codexPoints = query('[data-codex-points]')
+  const codexFill = query('[data-codex-fill]')
+  const codexTiersRoot = query('[data-codex-tiers]')
   const tabButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-tab]')]
   const showcaseHost = query('[data-hero-showcase-host]')
   const resonanceBadge = query('[data-resonance-badge]')
@@ -314,6 +337,11 @@ export function createInventoryPanel(
       case 'claimBounty':
         if (target.dataset.bountyId) {
           callbacks.onClaimBounty(target.dataset.bountyId as BountyId)
+        }
+        break
+      case 'claimCodex':
+        if (target.dataset.codexTier) {
+          callbacks.onClaimCodexTier(Number(target.dataset.codexTier))
         }
         break
       case 'allocateTalent':
@@ -440,14 +468,16 @@ export function createInventoryPanel(
     const availablePoints = getAvailableTalentPoints(profile.progression.level, profile.talents)
     const spentPoints = getSpentTalentPoints(profile.talents)
     const claimableBounties = countClaimableBounties(profile.bounties)
+    const claimableCodex = countClaimableCodexTiers(profile.codex)
+    const totalBountyBadges = claimableBounties + claimableCodex
     talentTabButton.innerHTML = availablePoints > 0
       ? `天赋 <em class="talent-tab-badge">+${availablePoints}</em> <kbd>T</kbd>`
       : `天赋 <kbd>T</kbd>`
     gemsTabButton.innerHTML = profile.gems.stash.length > 0
       ? `宝石 <em class="gem-tab-badge">${profile.gems.stash.length}</em> <kbd>G</kbd>`
       : `宝石 <kbd>G</kbd>`
-    bountiesTabButton.innerHTML = claimableBounties > 0
-      ? `悬赏 <em class="talent-tab-badge">!${claimableBounties}</em> <kbd>B</kbd>`
+    bountiesTabButton.innerHTML = totalBountyBadges > 0
+      ? `悬赏 <em class="talent-tab-badge">!${totalBountyBadges}</em> <kbd>B</kbd>`
       : `悬赏 <kbd>B</kbd>`
     for (const btn of tabButtons) {
       btn.classList.toggle('is-active', btn.dataset.tab === activeTab)
@@ -523,6 +553,30 @@ export function createInventoryPanel(
         return card
       }))
     }
+
+    // Render Season Codex Battle Pass strip
+    const codexState = profile.codex
+    const maxCodexPoints = MAX_CODEX_TIER * CODEX_POINTS_PER_TIER
+    const codexRank = getCodexRank(codexState.points)
+    codexTitle.textContent = `不朽赛季战令 · 第 ${codexRank} / ${MAX_CODEX_TIER} 阶`
+    codexPoints.textContent = `${codexState.points} / ${maxCodexPoints} 积分`
+    codexFill.style.transform = `scaleX(${Math.min(1, codexState.points / maxCodexPoints)})`
+    codexTiersRoot.replaceChildren(...CODEX_TIERS.map((tierDef) => {
+      const unlocked = codexState.points >= tierDef.requiredPoints
+      const claimed = codexState.claimedTiers.includes(tierDef.tier)
+      const isMythic = tierDef.grantsGem || tierDef.grantsLegendaryItem
+      const card = document.createElement('div')
+      card.className = `codex-tier-card${isMythic ? ' is-mythic' : ''}${claimed ? ' is-claimed' : unlocked ? ' is-ready' : ''}`
+      card.innerHTML = `
+        <span class="codex-tier-num">第 ${tierDef.tier} 阶</span>
+        <strong class="codex-tier-name">${tierDef.title}</strong>
+        <span class="codex-tier-reward">${tierDef.summary}</span>
+        <button type="button" class="${unlocked && !claimed ? 'diablo-gold-btn codex-claim-btn' : 'inventory-button inventory-button-quiet codex-claim-btn'}" data-action="claimCodex" data-codex-tier="${tierDef.tier}" ${!unlocked || claimed ? 'disabled' : ''}>
+          ${claimed ? '已领取' : unlocked ? '领取' : `${tierDef.requiredPoints}分`}
+        </button>
+      `
+      return card
+    }))
 
     // Render Bounties tab
     bountyCycleLabel.textContent = `悬赏公告板 · 第 ${profile.bounties.cycle} 轮`

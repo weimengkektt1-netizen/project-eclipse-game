@@ -370,11 +370,16 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Added 3-tier **Equipment Resonance Set Bonuses** (**圣蚀誓约 2件**, **不朽霸主 3件**, **暗蚀神装 3传奇**) integrated directly into `computeDerivedStats` and displayed inside `英雄圣典`.
   - Upgraded **Wizard** and **Demon Hunter** 3D models to match the hammered-metal PBR bump texture & LatheGeometry sculpted robes/trenchcoat/domed pauldrons/floating arcane halo standard.
 
+- **Wave 4 — Season Battle Pass Codex (不朽赛季战令) & Chinese Dungeon/Boss HUD (`src/game/progression/codex.ts`, `src/game/dungeon/createDungeonHud.ts`, `src/game/dungeon/dungeonRoutes.ts`, `src/game/ui/inventoryPanel.ts`):**
+  - Added a 10-tier **Season Battle Pass (`不朽赛季战令`)** (`100` pts/tier up to `1000` pts) embedded atop the `悬赏 [B]` tab with Gold vaults, guaranteed **Legendary Equipment chests**, random **Legendary Gems** (triggering the full-screen Gem Reveal Ceremony), and the Tier 10 **不朽终极圣匣** (`+600G` + Legendary Gear + Legendary Gem).
+  - Automatically awards Pass Points on Elite kills (`+20`), Boss kills (`+50`), Bounty claims (`+60`), and Dungeon clears (`+80`, `+120` on Blood Moon), with full `saveSchema` persistence and live `!N` HUD/tab claim badges.
+  - Localized all 3 dungeon routes, room titles, objectives, location banners, and the **50% Enrage-notched Boss HP bar** into cohesive dark-fantasy Chinese.
+
 **Testing / acceptance completed**
 
-- `npm run build` passes cleanly (`index` ~283 kB / 86.1 kB gzip, `vendor-three` 567 kB / 140 kB gzip; 0 new npm dependencies).
-- `npm test` passes 48/48 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, `talentsAndTier3.test.ts`, `diabloImmortalLoop.test.ts`, `gemsAndBounties.test.ts`, and `shrinesAndSets.test.ts`).
-- Live browser verification (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with 0 console/page errors and 0 404 image errors: verified 3D **贪婪圣坛** activation (`+118G` + Rare `Cinder Veil` drop), painted Wizard portrait & `/art/skill-nova.jpg`, sculpted 3D Wizard showcase, and 3-tier Equipment Set Resonance display.
+- `npm run build` passes cleanly (`index` ~289 kB / 88.1 kB gzip, `vendor-three` 567 kB / 140 kB gzip; 0 new npm dependencies).
+- `npm test` passes 49/49 automated unit tests (`stage6`–`stage9`, `cloudAuth.test.ts`, `forgeAndLeaderboard.test.ts`, `critLegendaryBloodMoon.test.ts`, `talentsAndTier3.test.ts`, `diabloImmortalLoop.test.ts`, `gemsAndBounties.test.ts`, and `shrinesAndSets.test.ts`).
+- Live full-run browser verification (`http://localhost:5173/`, `1280x720`) passed with 0 console/page errors and 0 failed requests: cleared Gloam Sanctum (Elite + Boss + Exit Portal) + claimed Bounties to reach `210 / 1000` Codex points, claimed Tier 1 (`+150G`) and Tier 2 (`染血翡翠` full-screen reveal ceremony), and confirmed pure-Chinese Dungeon HUD & 10-tier Battle Pass layout.
 - Physical Android device testing remains unverified.
 
 ## Stage 10 - Multiplayer feasibility — future planning gate only

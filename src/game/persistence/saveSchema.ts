@@ -23,6 +23,8 @@ import {
 import type { GemLoadoutState, LegendaryGemId, LegendaryGemInstance } from '../progression/gems'
 import { createBountyBoard } from '../progression/bounties'
 import type { BountyBoardState } from '../progression/bounties'
+import { CODEX_POINTS_PER_TIER, MAX_CODEX_TIER, createCodexPassState } from '../progression/codex'
+import type { CodexPassState } from '../progression/codex'
 import {
   DUNGEON_CHECKPOINT_ORDER,
   createCharacterProfile,
@@ -250,6 +252,7 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
     talents: parseTalents(raw.talents, level),
     gems: parseGemLoadout(raw.gems),
     bounties: parseBountyBoard(raw.bounties),
+    codex: parseCodexPass(raw.codex),
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,
@@ -397,6 +400,22 @@ function parseBountyBoard(raw: unknown): BountyBoardState {
     }
   }
   return board
+}
+
+function parseCodexPass(raw: unknown): CodexPassState {
+  if (!isRecord(raw)) return createCodexPassState()
+  const maxPoints = MAX_CODEX_TIER * CODEX_POINTS_PER_TIER
+  const points = isNonNegativeInteger(raw.points) ? Math.min(maxPoints, raw.points) : 0
+  const maxRank = Math.floor(points / CODEX_POINTS_PER_TIER)
+  const claimedSet = new Set<number>()
+  if (Array.isArray(raw.claimedTiers)) {
+    for (const val of raw.claimedTiers) {
+      if (isNonNegativeInteger(val) && val >= 1 && val <= maxRank) {
+        claimedSet.add(val)
+      }
+    }
+  }
+  return { points, claimedTiers: [...claimedSet].sort((a, b) => a - b) }
 }
 
 function parseRenderQuality(raw: unknown): RenderQualityPreset {

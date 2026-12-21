@@ -9,6 +9,16 @@ import {
 } from '../src/game/dungeon/shrineSystem'
 import { computeEquipmentSetBonuses } from '../src/game/progression/setBonus'
 import { computeDerivedStats } from '../src/game/progression/stats'
+import {
+  CODEX_TIERS,
+  addCodexPoints,
+  claimCodexTier,
+  countClaimableCodexTiers,
+  createCodexPassState,
+  getCodexRank,
+} from '../src/game/progression/codex'
+import { createRosterState } from '../src/game/profile/profile'
+import { createSaveEnvelope, parseSave } from '../src/game/persistence/saveSchema'
 import { rollItem } from '../src/game/loot/lootTable'
 import { createSeededRandom } from '../src/game/loot/random'
 
@@ -75,5 +85,46 @@ describe('Equipment Resonance Set Bonuses', () => {
     const derived = computeDerivedStats(1, { weapon: wpnLeg, armor: armLeg, amulet: amuLeg }, 'wizard')
     assert.equal(derived.cooldownReduction, 10)
     assert.equal(derived.moveSpeedPercent, 10)
+  })
+})
+
+describe('Season Battle Pass Codex & Save Persistence', () => {
+  it('unlocks tiers from points, claims rewards once, caps at Tier 10, and persists through saveSchema', () => {
+    const codex = createCodexPassState()
+    assert.equal(CODEX_TIERS.length, 10)
+    assert.equal(getCodexRank(codex.points), 0)
+    assert.equal(countClaimableCodexTiers(codex), 0)
+    assert.deepEqual(claimCodexTier(codex, 1), { ok: false, reason: 'locked' })
+
+    const unlocked = addCodexPoints(codex, 260)
+    assert.deepEqual(unlocked, [1, 2])
+    assert.equal(countClaimableCodexTiers(codex), 2)
+
+    const c1 = claimCodexTier(codex, 1)
+    assert.equal(c1.ok, true)
+    if (c1.ok) assert.equal(c1.def.rewardGold, 150)
+    assert.deepEqual(claimCodexTier(codex, 1), { ok: false, reason: 'claimed' })
+    assert.equal(countClaimableCodexTiers(codex), 1)
+
+    const c2 = claimCodexTier(codex, 2)
+    assert.equal(c2.ok, true)
+    if (c2.ok) assert.equal(c2.def.grantsGem, true)
+
+    // Cap at 1000 pts (Tier 10)
+    addCodexPoints(codex, 5000)
+    assert.equal(codex.points, 1000)
+    assert.equal(getCodexRank(codex.points), 10)
+
+    // Save schema round-trip
+    const roster = createRosterState('demonHunter')
+    roster.characters.demonHunter.codex = { points: 420, claimedTiers: [1, 2, 4] }
+    const parsed = parseSave(createSaveEnvelope(roster))
+    assert.equal(parsed.ok, true)
+    if (parsed.ok) {
+      assert.deepEqual(parsed.roster.characters.demonHunter.codex, {
+        points: 420,
+        claimedTiers: [1, 2, 4],
+      })
+    }
   })
 })
