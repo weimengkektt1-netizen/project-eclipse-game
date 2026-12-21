@@ -19,6 +19,7 @@ export interface PauseMenuCallbacks {
   onRestartRun(): void
   onOpenInventory(): void
   onOpenClassSelect(): void
+  onReturnToLobby?: () => void
   onSelectDungeon(id: DungeonId): void
   onRenderQualityChange(preset: RenderQualityPreset): void
   onToggleTelemetry(show: boolean): void
@@ -60,6 +61,7 @@ export function createPauseMenu(
         <button class="inventory-button inventory-button-quiet" type="button" data-open-inventory>INVENTORY <kbd>I</kbd></button>
         <button class="inventory-button inventory-button-quiet" type="button" data-open-class>SELECT HERO <kbd>C</kbd></button>
         <button class="inventory-button inventory-button-quiet" type="button" data-restart>RESTART DUNGEON</button>
+        <button class="inventory-button inventory-button-quiet pause-lobby-btn" type="button" data-return-lobby hidden>CHARACTER LOBBY</button>
       </div>
 
       <div class="pause-section">
@@ -128,6 +130,8 @@ export function createPauseMenu(
   const openInventory = query<HTMLButtonElement>('[data-open-inventory]')
   const openClass = query<HTMLButtonElement>('[data-open-class]')
   const restartBtn = query<HTMLButtonElement>('[data-restart]')
+  const lobbyBtn = query<HTMLButtonElement>('[data-return-lobby]')
+  lobbyBtn.hidden = !callbacks.onReturnToLobby
   const audioState = query('[data-audio-state]')
   const mutedToggle = query<HTMLInputElement>('[data-audio-muted]')
   const masterLabel = query('[data-master-label]')
@@ -184,6 +188,10 @@ export function createPauseMenu(
     setOpen(false)
     callbacks.onRestartRun()
   }
+  const handleLobby = (): void => {
+    setOpen(false)
+    callbacks.onReturnToLobby?.()
+  }
   const handleMuted = (): void => callbacks.onAudioChange({ muted: mutedToggle.checked })
   const handleMaster = (): void => {
     const val = Number(masterSlider.value) / 100
@@ -203,6 +211,7 @@ export function createPauseMenu(
   openInventory.addEventListener('click', handleInventory)
   openClass.addEventListener('click', handleClass)
   restartBtn.addEventListener('click', handleRestart)
+  lobbyBtn.addEventListener('click', handleLobby)
   mutedToggle.addEventListener('change', handleMuted)
   masterSlider.addEventListener('input', handleMaster)
   sfxSlider.addEventListener('input', handleSfx)
@@ -248,6 +257,7 @@ export function createPauseMenu(
       openInventory.removeEventListener('click', handleInventory)
       openClass.removeEventListener('click', handleClass)
       restartBtn.removeEventListener('click', handleRestart)
+      lobbyBtn.removeEventListener('click', handleLobby)
       mutedToggle.removeEventListener('change', handleMuted)
       masterSlider.removeEventListener('input', handleMaster)
       sfxSlider.removeEventListener('input', handleSfx)

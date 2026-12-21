@@ -286,6 +286,9 @@ export interface CreateGameOptions {
   repository?: SaveRepository
   initialLoad?: LoadResult
   random?: RandomSource
+  characterName?: string
+  saveBackendLabel?: string
+  onReturnToLobby?: () => void
 }
 
 export interface RunningGame {
@@ -326,6 +329,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const repository = options.repository ?? null
   const initialLoad = options.initialLoad ?? null
+  const characterName = options.characterName?.trim() || null
+  const saveBackendLabel = options.saveBackendLabel ?? null
   let roster: RosterState = initialLoad?.roster ?? createRosterState()
   let profile: CharacterProfile = getActiveCharacter(roster)
   let randomSource: RandomSource = options.random ?? mathRandomSource
@@ -617,13 +622,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const formatSaveStatus = (): string => {
     if (!repository) return 'SAVE · SESSION ONLY'
     if (repository.kind === 'memory') return 'SAVE · MEMORY FALLBACK'
+    const prefix = saveBackendLabel ?? 'LOCAL'
     const stats = saveScheduler?.getStats()
     if (stats?.lastError) return `SAVE · ERROR (${stats.lastError})`
-    if (stats?.pending) return 'SAVE · SAVING…'
-    if (stats?.lastSavedAt) return `SAVE · LOCAL (${stats.lastSavedAt.slice(11, 19)} UTC)`
+    if (stats?.pending) return `SAVE · ${prefix} SAVING…`
+    if (stats?.lastSavedAt) return `SAVE · ${prefix} (${stats.lastSavedAt.slice(11, 19)} UTC)`
     return initialLoad?.status === 'loaded' || initialLoad?.status === 'migrated'
-      ? 'SAVE · RESTORED'
-      : 'SAVE · INDEXEDDB READY'
+      ? `SAVE · ${prefix} RESTORED`
+      : `SAVE · ${prefix} READY`
   }
 
   const refreshInventoryPanel = (): void => {
@@ -632,6 +638,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       stats: derivedStats,
       saveStatus: formatSaveStatus(),
     })
+    const classTitle = getClassDefinition(roster.selectedClass).name
     pauseMenu.render({
       showTelemetry: roster.settings.showTelemetry,
       renderQuality: roster.settings.renderQuality,
@@ -639,7 +646,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       audio: audioEngine.getSettings(),
       audioState: audioEngine.getState(),
       saveStatus: formatSaveStatus(),
-      className: getClassDefinition(roster.selectedClass).name,
+      className: characterName ? `${characterName} (${classTitle})` : classTitle,
       level: profile.progression.level,
       clears: profile.dungeon.clears,
     })
@@ -901,7 +908,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       restartRun()
     },
     onOpenInventory: () => inventoryPanel.open(),
-    onOpenClassSelect: () => classSelectPanel.open(),
+    onOpenClassSelect: () => {
+      if (characterName && options.onReturnToLobby) {
+        void flushSave().finally(() => options.onReturnToLobby?.())
+        return
+      }
+      classSelectPanel.open()
+    },
+    onReturnToLobby: options.onReturnToLobby
+      ? () => {
+        void flushSave().finally(() => options.onReturnToLobby?.())
+      }
+      : undefined,
     onSelectDungeon: (id) => {
       audioEngine.play('ui-click')
       switchDungeon(id)
@@ -998,6 +1016,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
   const handleClassToggle = (): void => {
     if (runResultOverlay.isVisible) return
+    if (characterName && options.onReturnToLobby) {
+      void flushSave().finally(() => options.onReturnToLobby?.())
+      return
+    }
     classSelectPanel.toggle()
   }
   const handleMenuToggle = (): void => {
@@ -1325,7 +1347,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     statusLabel.textContent = `HP / ${classDef.resource.label}`
     statusValue.textContent = `${playerEntity.components.health.current} / ${Math.floor(resource.current)}`
     levelValue.textContent = String(profile.progression.level)
-    classLabel.textContent = classDef.name.toUpperCase()
+    classLabel.textContent = characterName
+      ? `${characterName} · ${classDef.name.toUpperCase()}`
+      : classDef.name.toUpperCase()
     combatHud.dataset.resourceKind = resource.kind
     healthValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.health.maximum}`
     healthFill.style.transform = `scaleX(${playerEntity.components.health.current / playerEntity.components.health.maximum})`

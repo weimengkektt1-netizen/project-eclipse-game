@@ -1,0 +1,432 @@
+import { CLASS_DEFINITIONS, PLAYER_CLASS_IDS } from '../simulation/classes'
+import type { PlayerClassId } from '../simulation/types'
+import { EQUIPMENT_SLOTS } from '../loot/items'
+import { MAX_ACCOUNT_CHARACTERS } from '../cloud/supabaseClient'
+import type { CloudCharacterRecord, SupabaseCloudClient } from '../cloud/supabaseClient'
+
+export interface AuthLobbyCallbacks {
+  onEnterCloudCharacter(character: CloudCharacterRecord): void
+  onEnterOffline(): void
+}
+
+export interface AuthLobby {
+  dispose(): void
+}
+
+const CLASS_CN: Readonly<Record<PlayerClassId, string>> = {
+  barbarian: '野蛮人',
+  wizard: '法师',
+  demonHunter: '恶魔猎手',
+}
+
+export function mountAuthLobby(
+  root: HTMLElement,
+  client: SupabaseCloudClient,
+  callbacks: AuthLobbyCallbacks,
+): AuthLobby {
+  document.title = 'PROJECT ECLIPSE | Account & Heroes'
+
+  const shell = document.createElement('main')
+  shell.className = 'lobby-shell'
+  root.replaceChildren(shell)
+
+  let disposed = false
+  let authMode: 'login' | 'register' = 'login'
+  let lobbyView: 'list' | 'create' = 'list'
+  let selectedCreateClass: PlayerClassId = 'barbarian'
+  let characters: CloudCharacterRecord[] = []
+  let busy = false
+  let statusMessage: { tone: 'info' | 'error' | 'success'; text: string } | null = null
+  let pendingDeleteId: string | null = null
+  let savedEmail = ''
+  let savedHeroName = ''
+
+  const render = (): void => {
+    if (disposed) return
+    const session = client.getSession()
+    if (!session) renderAuthScreen()
+    else renderCharacterLobby(session.user.email)
+  }
+
+  const renderAuthScreen = (): void => {
+    const configured = client.isConfigured()
+    shell.innerHTML = `
+      <div class="lobby-backdrop" aria-hidden="true"></div>
+      <section class="auth-card" aria-label="Account sign in and registration">
+        <div class="lobby-brand">
+          <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div>
+            <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
+            <div class="brand-subtitle">A DARK FANTASY ACTION RPG · CLOUD ACCOUNT</div>
+          </div>
+        </div>
+
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab ${authMode === 'login' ? 'is-active' : ''}" data-auth-tab="login" role="tab" aria-selected="${authMode === 'login'}">登录 · SIGN IN</button>
+          <button type="button" class="auth-tab ${authMode === 'register' ? 'is-active' : ''}" data-auth-tab="register" role="tab" aria-selected="${authMode === 'register'}">注册 · REGISTER</button>
+        </div>
+
+        ${!configured ? `
+          <div class="lobby-alert lobby-alert-info">
+            云端服务已指向 <code>${escapeHtml(client.url)}</code>，待配置 <code>VITE_SUPABASE_ANON_KEY</code> 后即可启用在线注册与云端角色；当前可直接点击下方进入离线模式。
+          </div>
+        ` : ''}
+
+        ${statusMessage ? `<div class="lobby-alert lobby-alert-${statusMessage.tone}" role="alert">${escapeHtml(statusMessage.text)}</div>` : ''}
+
+        <form class="auth-form" data-auth-form>
+          <label class="lobby-field">
+            <span>邮箱 · EMAIL</span>
+            <input type="email" name="email" autocomplete="email" required placeholder="hero@eclipse.dark" value="${escapeAttr(savedEmail)}" ${busy ? 'disabled' : ''} />
+          </label>
+          <label class="lobby-field">
+            <span>密码 · PASSWORD (至少 6 位)</span>
+            <input type="password" name="password" autocomplete="${authMode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required placeholder="••••••••" ${busy ? 'disabled' : ''} />
+          </label>
+          <button class="run-result-button auth-submit" type="submit" ${busy || !configured ? 'disabled' : ''}>
+            ${busy ? '连接中…' : authMode === 'login' ? '登录进入角色大厅 · SIGN IN' : '注册新账号 · CREATE ACCOUNT'}
+          </button>
+        </form>
+
+        <div class="auth-divider"><span>OR</span></div>
+
+        <button class="inventory-button inventory-button-quiet auth-offline" type="button" data-offline-play ${busy ? 'disabled' : ''}>
+          离线本地模式（IndexedDB 游客试玩）
+        </button>
+      </section>
+    `
+  }
+
+  const renderCharacterLobby = (email: string): void => {
+    const canCreateMore = characters.length < MAX_ACCOUNT_CHARACTERS
+    shell.innerHTML = `
+      <div class="lobby-backdrop" aria-hidden="true"></div>
+      <section class="character-lobby" aria-label="Character selection and creation">
+        <header class="lobby-header">
+          <div class="lobby-brand">
+            <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div>
+              <div class="brand-title">PROJECT <strong>ECLIPSE</strong></div>
+              <div class="brand-subtitle">ACCOUNT · ${escapeHtml(email)}</div>
+            </div>
+          </div>
+          <div class="lobby-header-actions">
+            ${lobbyView === 'list' ? `
+              <button class="inventory-button" type="button" data-open-create ${!canCreateMore || busy ? 'disabled' : ''}>
+                + 创建新角色 (${characters.length}/${MAX_ACCOUNT_CHARACTERS})
+              </button>
+            ` : `
+              <button class="inventory-button inventory-button-quiet" type="button" data-back-list ${busy ? 'disabled' : ''}>
+                ← 返回角色列表
+              </button>
+            `}
+            <button class="inventory-button inventory-button-quiet" type="button" data-sign-out ${busy ? 'disabled' : ''}>
+              退出登录
+            </button>
+          </div>
+        </header>
+
+        ${statusMessage ? `<div class="lobby-alert lobby-alert-${statusMessage.tone}" role="status">${escapeHtml(statusMessage.text)}</div>` : ''}
+
+        ${lobbyView === 'create' ? renderCreateFormHtml() : renderCharacterListHtml()}
+      </section>
+    `
+  }
+
+  const renderCharacterListHtml = (): string => {
+    if (busy && characters.length === 0) {
+      return '<div class="lobby-empty">正在从云端同步你的英雄列表…</div>'
+    }
+    if (characters.length === 0) {
+      return `
+        <div class="lobby-empty">
+          <h3>还没有英雄角色</h3>
+          <p>创建你的第一位暗黑地牢英雄，选择野蛮人、法师或恶魔猎手开启征程。</p>
+          <button class="run-result-button lobby-empty-cta" type="button" data-open-create>+ 创建第一位角色</button>
+        </div>
+      `
+    }
+
+    return `
+      <div class="character-grid">
+        ${characters.map((char) => {
+          const def = CLASS_DEFINITIONS[char.classId]
+          const equippedCount = EQUIPMENT_SLOTS.filter((slot) => char.profile.inventory.equipment[slot] !== null).length
+          const isDeleteArmed = pendingDeleteId === char.id
+          return `
+            <article class="character-card" data-class-id="${char.classId}">
+              <div class="class-card-top">
+                <span class="class-card-role">${CLASS_CN[char.classId]} · ${def.name.toUpperCase()}</span>
+                <span class="class-card-level">LVL ${char.level}</span>
+              </div>
+              <h3>${escapeHtml(char.name)}</h3>
+              <dl class="class-card-metrics">
+                <div><dt>EXPERIENCE</dt><dd>${char.xp} XP</dd></div>
+                <div><dt>CLEARS</dt><dd>${char.profile.dungeon.clears}</dd></div>
+                <div><dt>EQUIPPED</dt><dd>${equippedCount} / 3</dd></div>
+                <div><dt>ROUTE</dt><dd>${char.selectedDungeon === 'cinderVault' ? 'TIER II' : 'TIER I'}</dd></div>
+              </dl>
+              <div class="character-card-actions">
+                <button class="inventory-button" type="button" data-enter-char="${escapeAttr(char.id)}" ${busy ? 'disabled' : ''}>
+                  进入地牢 · PLAY
+                </button>
+                <button class="inventory-button inventory-button-quiet" type="button" data-delete-char="${escapeAttr(char.id)}" ${busy ? 'disabled' : ''}>
+                  ${isDeleteArmed ? '确认删除' : '删除'}
+                </button>
+              </div>
+            </article>
+          `
+        }).join('')}
+      </div>
+    `
+  }
+
+  const renderCreateFormHtml = (): string => `
+    <form class="create-hero-form" data-create-form>
+      <div class="create-hero-top">
+        <label class="lobby-field create-name-field">
+          <span>角色名称 · HERO NAME (2–24 字符)</span>
+          <input type="text" name="heroName" minlength="2" maxlength="24" required placeholder="例如：灰烬战神 / Ashwalker" value="${escapeAttr(savedHeroName)}" ${busy ? 'disabled' : ''} />
+        </label>
+      </div>
+
+      <div class="class-cards create-class-cards">
+        ${PLAYER_CLASS_IDS.map((classId) => {
+          const def = CLASS_DEFINITIONS[classId]
+          const selected = selectedCreateClass === classId
+          return `
+            <button type="button" class="class-card create-class-option ${selected ? 'is-selected' : ''}" data-pick-class="${classId}" data-class-id="${classId}" aria-pressed="${selected}">
+              <div class="class-card-top">
+                <span class="class-card-role">${def.role}</span>
+                <span class="class-card-level">${CLASS_CN[classId]}</span>
+              </div>
+              <h3>${def.name.toUpperCase()}</h3>
+              <dl class="class-card-metrics">
+                <div><dt>VITALITY</dt><dd>${def.health.maximum}</dd></div>
+                <div><dt>RESOURCE</dt><dd>${def.resource.label}</dd></div>
+                <div><dt>SPEED</dt><dd>${def.movementSpeed.toFixed(2)}</dd></div>
+                <div><dt>SKILLS</dt><dd>4 ACTIVE</dd></div>
+              </dl>
+              <div class="class-card-kit">
+                <div><strong>BASIC · ${def.basicAttackName}</strong><span>${def.basicAttackSummary}</span></div>
+                <div><strong>[1] ${def.skills.skill1.name} · [2] ${def.skills.skill2.name}</strong><span>${def.skills.skill3.shortLabel} / ${def.skills.skill4.shortLabel}</span></div>
+              </div>
+            </button>
+          `
+        }).join('')}
+      </div>
+
+      <div class="create-hero-footer">
+        <button class="run-result-button create-hero-submit" type="submit" ${busy ? 'disabled' : ''}>
+          ${busy ? '创建中…' : `创建 ${CLASS_CN[selectedCreateClass]} 并进入地牢 · CREATE HERO`}
+        </button>
+      </div>
+    </form>
+  `
+
+  const loadCharacters = async (): Promise<void> => {
+    busy = true
+    statusMessage = null
+    render()
+    try {
+      characters = await client.listCharacters()
+      lobbyView = characters.length === 0 ? 'create' : 'list'
+    } catch (error) {
+      statusMessage = { tone: 'error', text: (error as Error).message }
+      lobbyView = 'list'
+    } finally {
+      busy = false
+      render()
+    }
+  }
+
+  const handleClick = (event: MouseEvent): void => {
+    const target = event.target instanceof Element ? event.target.closest<HTMLElement>('button') : null
+    if (!target) return
+
+    if (target.dataset.authTab) {
+      authMode = target.dataset.authTab as 'login' | 'register'
+      statusMessage = null
+      render()
+      return
+    }
+    if (target.hasAttribute('data-offline-play')) {
+      callbacks.onEnterOffline()
+      return
+    }
+    if (target.hasAttribute('data-open-create')) {
+      lobbyView = 'create'
+      pendingDeleteId = null
+      statusMessage = null
+      render()
+      return
+    }
+    if (target.hasAttribute('data-back-list')) {
+      lobbyView = 'list'
+      pendingDeleteId = null
+      statusMessage = null
+      render()
+      return
+    }
+    if (target.dataset.pickClass) {
+      const nameInput = shell.querySelector<HTMLInputElement>('input[name="heroName"]')
+      if (nameInput) savedHeroName = nameInput.value
+      selectedCreateClass = target.dataset.pickClass as PlayerClassId
+      render()
+      return
+    }
+    if (target.hasAttribute('data-sign-out')) {
+      void (async () => {
+        busy = true
+        render()
+        await client.signOut()
+        characters = []
+        lobbyView = 'list'
+        statusMessage = { tone: 'info', text: '已退出登录。' }
+        busy = false
+        render()
+      })()
+      return
+    }
+    if (target.dataset.enterChar) {
+      const found = characters.find((c) => c.id === target.dataset.enterChar)
+      if (found) callbacks.onEnterCloudCharacter(found)
+      return
+    }
+    if (target.dataset.deleteChar) {
+      const id = target.dataset.deleteChar
+      if (pendingDeleteId !== id) {
+        pendingDeleteId = id
+        render()
+        return
+      }
+      pendingDeleteId = null
+      void (async () => {
+        busy = true
+        statusMessage = null
+        render()
+        try {
+          await client.deleteCharacter(id)
+          characters = characters.filter((c) => c.id !== id)
+          if (characters.length === 0) lobbyView = 'create'
+          statusMessage = { tone: 'info', text: '角色已从云端删除。' }
+        } catch (error) {
+          statusMessage = { tone: 'error', text: (error as Error).message }
+        } finally {
+          busy = false
+          render()
+        }
+      })()
+    }
+  }
+
+  const handleSubmit = (event: SubmitEvent): void => {
+    const form = event.target
+    if (!(form instanceof HTMLFormElement)) return
+    event.preventDefault()
+
+    if (form.hasAttribute('data-auth-form')) {
+      const data = new FormData(form)
+      const email = String(data.get('email') ?? '').trim()
+      const password = String(data.get('password') ?? '')
+      savedEmail = email
+      void (async () => {
+        busy = true
+        statusMessage = null
+        render()
+        try {
+          const result = authMode === 'login'
+            ? await client.signIn(email, password)
+            : await client.signUp(email, password)
+          if (!result.ok) {
+            statusMessage = { tone: 'error', text: result.error }
+            busy = false
+            render()
+            return
+          }
+          if (result.needsEmailConfirmation) {
+            authMode = 'login'
+            statusMessage = {
+              tone: 'success',
+              text: `注册成功！请前往 ${result.email} 查收验证邮件后再登录（或在 Supabase Auth → Email 中关闭 Confirm email 即可免验证直接登录）。`,
+            }
+            busy = false
+            render()
+            return
+          }
+          await loadCharacters()
+        } catch (error) {
+          statusMessage = { tone: 'error', text: (error as Error).message || '网络请求失败，请检查连接。' }
+          busy = false
+          render()
+        }
+      })()
+      return
+    }
+
+    if (form.hasAttribute('data-create-form')) {
+      const data = new FormData(form)
+      const heroName = String(data.get('heroName') ?? '').trim()
+      savedHeroName = heroName
+      void (async () => {
+        busy = true
+        statusMessage = null
+        render()
+        try {
+          const created = await client.createCharacter(heroName, selectedCreateClass)
+          characters = [created, ...characters]
+          savedHeroName = ''
+          callbacks.onEnterCloudCharacter(created)
+        } catch (error) {
+          statusMessage = { tone: 'error', text: (error as Error).message }
+          busy = false
+          render()
+        }
+      })()
+    }
+  }
+
+  shell.addEventListener('click', handleClick)
+  shell.addEventListener('submit', handleSubmit)
+
+  // Initial boot: restore existing cloud session if present
+  void (async () => {
+    if (client.isConfigured()) {
+      busy = true
+      render()
+      try {
+        const session = await client.restoreSession()
+        if (session) {
+          await loadCharacters()
+          return
+        }
+      } catch {
+        // Fall through to Auth screen
+      }
+      busy = false
+    }
+    render()
+  })()
+
+  return {
+    dispose() {
+      disposed = true
+      shell.removeEventListener('click', handleClick)
+      shell.removeEventListener('submit', handleSubmit)
+      shell.remove()
+    },
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function escapeAttr(text: string): string {
+  return escapeHtml(text)
+}

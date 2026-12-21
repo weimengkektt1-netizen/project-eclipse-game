@@ -2257,3 +2257,294 @@ kbd {
     padding: 8px 9px;
   }
 }
+
+
+/* Cloud Account Auth & Character Selection Lobby */
+
+.lobby-shell {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding:
+    calc(18px + env(safe-area-inset-top, 0px))
+    calc(18px + env(safe-area-inset-right, 0px))
+    calc(18px + env(safe-area-inset-bottom, 0px))
+    calc(18px + env(safe-area-inset-left, 0px));
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at 50% 24%, rgba(86, 52, 34, 0.24), transparent 56%),
+    radial-gradient(ellipse at 18% 82%, rgba(36, 58, 76, 0.22), transparent 54%),
+    #080c13;
+}
+
+.lobby-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(196, 178, 152, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(196, 178, 152, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.auth-card,
+.character-lobby {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid rgba(206, 186, 156, 0.3);
+  background: linear-gradient(180deg, rgba(16, 21, 30, 0.97), rgba(10, 14, 21, 0.98));
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.68);
+}
+
+.auth-card {
+  width: min(430px, 100%);
+  padding: 24px 24px 20px;
+}
+
+.character-lobby {
+  width: min(920px, 100%);
+  max-height: min(640px, calc(100vh - 36px));
+  padding: 18px 20px;
+  overflow: auto;
+}
+
+.lobby-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lobby-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(206, 186, 156, 0.16);
+}
+
+.lobby-header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.lobby-header-actions .inventory-button {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.auth-tab {
+  padding: 9px 10px;
+  border: 1px solid rgba(196, 180, 156, 0.22);
+  background: rgba(11, 15, 22, 0.86);
+  color: rgba(214, 206, 194, 0.68);
+  font: 10px Consolas, monospace;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.auth-tab.is-active {
+  border-color: #e5be84;
+  background: rgba(94, 62, 34, 0.72);
+  color: #f6e7cf;
+  font-weight: 600;
+}
+
+.auth-form,
+.create-hero-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lobby-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lobby-field span {
+  color: rgba(214, 204, 188, 0.7);
+  font: 9px Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+
+.lobby-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(204, 184, 152, 0.28);
+  background: rgba(7, 10, 16, 0.92);
+  color: #efe6d8;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.lobby-field input:focus {
+  outline: none;
+  border-color: #e5be84;
+  box-shadow: 0 0 0 2px rgba(229, 190, 132, 0.18);
+}
+
+.lobby-alert {
+  padding: 9px 11px;
+  border: 1px solid rgba(196, 180, 156, 0.28);
+  border-left-width: 3px;
+  background: rgba(12, 17, 25, 0.92);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e4ddd0;
+}
+
+.lobby-alert code {
+  color: #f0c982;
+  font-family: Consolas, monospace;
+  font-size: 11px;
+}
+
+.lobby-alert-error {
+  border-color: rgba(214, 106, 88, 0.55);
+  border-left-color: #e47864;
+  background: rgba(54, 20, 20, 0.75);
+  color: #f6cbc3;
+}
+
+.lobby-alert-success {
+  border-color: rgba(124, 212, 156, 0.52);
+  border-left-color: #7cd49c;
+  background: rgba(20, 48, 34, 0.7);
+  color: #cef2dc;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(198, 190, 178, 0.45);
+  font: 9px Consolas, monospace;
+  letter-spacing: 0.16em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(206, 186, 156, 0.16);
+}
+
+.auth-offline {
+  width: 100%;
+  padding: 9px 12px;
+}
+
+.character-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.character-card {
+  display: flex;
+  flex-direction: column;
+  padding: 13px;
+  border: 1px solid rgba(196, 180, 156, 0.24);
+  background: rgba(9, 13, 20, 0.88);
+}
+
+.character-card[data-class-id="barbarian"] {
+  border-top: 3px solid #74d9ce;
+}
+
+.character-card[data-class-id="wizard"] {
+  border-top: 3px solid #7cb4fb;
+}
+
+.character-card[data-class-id="demonHunter"] {
+  border-top: 3px solid #e89c54;
+}
+
+.character-card h3 {
+  margin: 7px 0 10px;
+  color: #f3e5ce;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.character-card-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: auto;
+}
+
+.character-card-actions .inventory-button:first-child {
+  flex: 1.8 1 auto;
+}
+
+.character-card-actions .inventory-button:last-child {
+  flex: 1 1 auto;
+}
+
+.lobby-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  border: 1px dashed rgba(206, 186, 156, 0.24);
+  text-align: center;
+  color: rgba(214, 206, 194, 0.72);
+}
+
+.lobby-empty h3 {
+  margin: 0;
+  color: #f0d7b5;
+  font-size: 16px;
+  letter-spacing: 0.12em;
+}
+
+.lobby-empty p {
+  margin: 0;
+  max-width: 420px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.lobby-empty-cta {
+  width: auto;
+  min-width: 210px;
+  margin-top: 6px;
+}
+
+.create-class-cards {
+  padding: 0;
+}
+
+.create-class-option {
+  text-align: left;
+  cursor: pointer;
+}
+
+.create-hero-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.create-hero-submit {
+  width: min(340px, 100%);
+}
+
+.pause-lobby-btn {
+  grid-column: 1 / -1;
+}
