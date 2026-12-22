@@ -487,6 +487,26 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **61/61** automated unit tests across all 13 test files.
 - Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
 
+## Wave 11 — Class-Distinct Signature VFX (All 12 Skills + 3 Ultimates), Sculpted Hero/Boss Rig & Stagger Animations, and Cross-Class Skill Poise Tuning — implemented and build/unit-tested
+
+**Deliverables**
+
+- **12 Class-Distinct Skill VFX + 3 Unique Ultimate Spectacles (`combatVfx.ts`, `createGame.ts`):**
+  - **Barbarian:** Twin counter-sweeping molten whirlwind crescents (`Sunder Cleave`), triple staggered golden sonic warcry rings (`Iron Roar`), molten Sky-Blade plunge (`Ruin Slam`), crimson-emerald sanctuary aegis pillar (`Blood Ward`), and molten Sky-Blade + Whirlwind Ultimate.
+  - **Wizard:** Astral blue Eclipse Rune Array (`Eclipse Nova`), 8 erupting crystalline ice spires (`Frost Ring`), high-energy starlight rail beam (`Starlight Lance`), violet-cyan aegis pillar (`Aether Ward`), and frost-crystal + astral Sky-Blade Ultimate.
+  - **Demon Hunter:** 3-beam amber fan burst (`Piercing Volley`), shadow-amber snare array (`Caltrop Snare`), long-range golden piercing sniper beam (`Dusk Snipe`), violet-amber shadow surge burst (`Shadow Surge`), and crimson-gold arrow-blade Ultimate.
+  - Added directional speed-burst shockwaves on `dodgeStarted`.
+- **Sculpted 3D Hero/Boss Armor, Weapons, Guard Stance & Poise-Break Kneel Animations (`createPlayer.ts`, `createBossPresentation.ts`, `createEnemyPresentation.ts`):**
+  - Upgraded Barbarian right pauldron & twin-crescent curved glowing Battleaxe, Wizard curved astral cloak & 3rd orbiting star crystal, Demon Hunter domed fluted silver right pauldron, and Boss hammered-metal PBR armor + floating fiery Warden Halo.
+  - Added visible **Defensive Guard Brace animations** across all 3 hero classes while holding `F`/Touch Parry, and **Poise-Broken Stagger Kneel / golden vulnerability animations** on both Enemies and the Boss.
+- **Cross-Class Poise Balance (`projectileSystem.ts`):** Enabled all player ranged bolts (`8` poise), heavy piercing skills (`20` poise), and AoE skills (`26` poise) to accumulate poise damage and trigger `poiseBroken` (`+45%` stagger vulnerability), giving Wizard and Demon Hunter full poise-break parity with Barbarian.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **62/62** automated unit tests across all 13 test files (added cross-class Wizard/ranged skill poise-break verification).
+- Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

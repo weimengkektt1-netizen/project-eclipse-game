@@ -361,6 +361,70 @@ export class CombatVfxSystem {
     this.rings.push({ mesh, material, elapsed: 0, duration, maxScale, spinSpeed: 0 })
   }
 
+  /** Barbarian [1] Sunder Cleave: twin counter-sweeping molten whirlwind crescents */
+  spawnWhirlwindRing(x: number, z: number, primaryHex = 0xff8a30, secondaryHex = 0xffdf70): void {
+    this.spawnSlashArc(x, z, 0, primaryHex, 2.35, 3)
+    this.spawnSlashArc(x, z, Math.PI, secondaryHex, 2.15, 2)
+    this.spawnShockwave(x, z, primaryHex, 3.3, 0.34)
+    this.spawnHitBurst(x, 0.95, z, primaryHex, 14, 1.35)
+  }
+
+  /** Barbarian [2] Iron Roar: triple staggered crimson-gold warcry shockwaves */
+  spawnSonicRoar(x: number, z: number, colorHex = 0xff7038): void {
+    this.spawnShockwave(x, z, colorHex, 3.8, 0.44)
+    this.spawnShockwave(x, z, 0xffd86b, 2.8, 0.32)
+    this.spawnRuneArray(x, z, colorHex, 2.6, 0.6)
+    this.spawnHitBurst(x, 1.2, z, 0xffd260, 12, 1.2)
+  }
+
+  /** Barbarian [4] Blood Ward / Wizard [4] Aether Ward: rising sanctuary aegis aura */
+  spawnAegisPillar(x: number, z: number, ringColor: number, coreColor: number): void {
+    this.spawnRuneArray(x, z, ringColor, 2.85, 0.85)
+    this.spawnShockwave(x, z, coreColor, 2.9, 0.42)
+    this.spawnHitBurst(x, 0.4, z, coreColor, 14, 1.1)
+  }
+
+  /** Wizard [2] Frost Ring: 8 crystalline ice spires erupting radially + frost wave */
+  spawnFrostNova(x: number, z: number): void {
+    this.spawnRuneArray(x, z, 0x70e8ff, 3.4, 0.9)
+    this.spawnShockwave(x, z, 0xb8f6ff, 3.9, 0.42)
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2
+      const sx = x + Math.cos(a) * 2.1
+      const sz = z + Math.sin(a) * 2.1
+      this.createFallingSword(sx, sz, 0.56, 2.4, 0.65, 0.62, 0x8ef2ff, 0xffffff, (i % 2 === 0 ? 0.18 : -0.18), false)
+    }
+    this.spawnHitBurst(x, 0.8, z, 0x9cf4ff, 16, 1.25)
+  }
+
+  /** Wizard [3] Starlight Lance / Demon Hunter [3] Dusk Snipe: directional energy rail flash */
+  spawnBeamFlash(x: number, z: number, facingY: number, colorHex: number, length = 7.5): void {
+    const dx = Math.sin(facingY)
+    const dz = Math.cos(facingY)
+    const mat = new MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.92,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    })
+    const beam = new Mesh(new BoxGeometry(0.28, 0.16, length), mat)
+    beam.position.set(x + dx * (length * 0.5 + 0.5), 1.05, z + dz * (length * 0.5 + 0.5))
+    beam.rotation.y = facingY
+    this.root.add(beam)
+    this.rings.push({ mesh: beam, material: mat, elapsed: 0, duration: 0.28, maxScale: 1.0, spinSpeed: 0 })
+    this.spawnShockwave(x + dx * 0.8, z + dz * 0.8, colorHex, 2.0, 0.24)
+    this.spawnHitBurst(x + dx * 1.1, 1.05, z + dz * 1.1, colorHex, 10, 1.2)
+  }
+
+  /** Demon Hunter [1] Piercing Volley / [2] Caltrop Snare / [4] Shadow Surge */
+  spawnShadowBurst(x: number, z: number, colorHex = 0xc26eff, accentHex = 0xff9442): void {
+    this.spawnShockwave(x, z, colorHex, 3.1, 0.36)
+    this.spawnRuneArray(x, z, accentHex, 2.4, 0.55)
+    this.spawnHitBurst(x, 0.9, z, colorHex, 16, 1.35)
+  }
+
   update(deltaSeconds: number): void {
     for (let i = this.slashes.length - 1; i >= 0; i -= 1) {
       const s = this.slashes[i]

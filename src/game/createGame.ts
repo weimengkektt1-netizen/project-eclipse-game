@@ -1104,12 +1104,26 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       combatVfx.spawnShockwave(event.x, event.z, 0xff3b47, 2.4, 0.45)
       return
     }
+    if (event.type === 'dodgeStarted') {
+      combatVfx.spawnShockwave(pPos.x, pPos.z, classVfxColor, 1.65, 0.24)
+      combatVfx.spawnHitBurst(pPos.x, 0.35, pPos.z, classVfxColor, 6, 0.85)
+      return
+    }
     if (event.type === 'ultimateActivated') {
       const def = ULTIMATE_DEFINITIONS[event.classId]
       cameraShake = Math.max(cameraShake, 0.38)
       fovKick = Math.max(fovKick, 2.8)
       hitStopRemaining = Math.max(hitStopRemaining, 0.06)
-      combatVfx.spawnSkyBladeBarrage(pPos.x, pPos.z, classVfxColor, 0xffdc72)
+      if (event.classId === 'wizard') {
+        combatVfx.spawnSkyBladeBarrage(pPos.x, pPos.z, 0x70e0ff, 0xe8d0ff)
+        combatVfx.spawnFrostNova(pPos.x, pPos.z)
+      } else if (event.classId === 'demonHunter') {
+        combatVfx.spawnSkyBladeBarrage(pPos.x, pPos.z, 0xff9438, 0xff4658)
+        combatVfx.spawnShadowBurst(pPos.x, pPos.z, 0xff6248, 0xffd25a)
+      } else {
+        combatVfx.spawnSkyBladeBarrage(pPos.x, pPos.z, 0xff7e2e, 0xffe066)
+        combatVfx.spawnWhirlwindRing(pPos.x, pPos.z, 0xff6a24, 0xffe272)
+      }
       floatingText.spawn(pPos, `${def.zhName}!`, 'banner')
       notifications.notify(`${def.zhName}觉醒`, 'legendary', '+40% 伤害 · +25% 移速 · 霸体护盾')
       return
@@ -1153,15 +1167,53 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (event.type === 'skillUsed') {
       cameraShake = Math.max(cameraShake, 0.18)
       fovKick = Math.max(fovKick, 1.35)
-      if (event.slot === 'skill3') {
-        const fx = pPos.x + Math.sin(playerEntity.components.transform.rotationY) * 2.2
-        const fz = pPos.z + Math.cos(playerEntity.components.transform.rotationY) * 2.2
-        combatVfx.spawnSkyBladeBarrage(fx, fz, classVfxColor, 0xffd86b)
-      } else {
-        combatVfx.spawnRuneArray(pPos.x, pPos.z, classVfxColor, 2.75, 0.72)
-      }
-      if (playerEntity.classId === 'barbarian') {
-        combatVfx.spawnSlashArc(pPos.x, pPos.z, playerEntity.components.transform.rotationY, 0xff8c38, 2.2, 3)
+      const facingY = playerEntity.components.transform.rotationY
+      const fx = pPos.x + Math.sin(facingY) * 2.1
+      const fz = pPos.z + Math.cos(facingY) * 2.1
+      switch (event.skillId) {
+        // Barbarian 4-Skill Signature VFX
+        case 'sunderCleave':
+          combatVfx.spawnWhirlwindRing(pPos.x, pPos.z, 0xff8a30, 0xffe272)
+          break
+        case 'ironRoar':
+          combatVfx.spawnSonicRoar(pPos.x, pPos.z, 0xff6e38)
+          break
+        case 'ruinSlam':
+          combatVfx.spawnSkyBladeBarrage(fx, fz, 0xff6824, 0xffd86b)
+          break
+        case 'bloodWard':
+          combatVfx.spawnAegisPillar(pPos.x, pPos.z, 0xff3b58, 0x4be396)
+          break
+        // Wizard 4-Skill Signature VFX
+        case 'eclipseNova':
+          combatVfx.spawnRuneArray(fx, fz, 0x70c8ff, 3.3, 0.92)
+          combatVfx.spawnHitBurst(pPos.x, 1.2, pPos.z, 0x9ad8ff, 10, 1.1)
+          break
+        case 'frostRing':
+          combatVfx.spawnFrostNova(pPos.x, pPos.z)
+          break
+        case 'starlightLance':
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0x8ce8ff, 8.2)
+          break
+        case 'aetherWard':
+          combatVfx.spawnAegisPillar(pPos.x, pPos.z, 0xa878ff, 0x70d8ff)
+          break
+        // Demon Hunter 4-Skill Signature VFX
+        case 'piercingVolley':
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY - 0.22, 0xffa64a, 5.2)
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0xffd268, 5.8)
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY + 0.22, 0xffa64a, 5.2)
+          break
+        case 'caltropSnare':
+          combatVfx.spawnShadowBurst(pPos.x, pPos.z, 0xff7838, 0xffd25a)
+          break
+        case 'duskSnipe':
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0xffb84a, 9.5)
+          fovKick = Math.max(fovKick, 2.0)
+          break
+        case 'shadowSurge':
+          combatVfx.spawnShadowBurst(pPos.x, pPos.z, 0xc268ff, 0xff8c42)
+          break
       }
     } else if (event.type === 'attackHit' && event.isCrit) {
       cameraShake = Math.max(cameraShake, 0.24)

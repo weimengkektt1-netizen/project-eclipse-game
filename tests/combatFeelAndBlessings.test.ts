@@ -168,3 +168,29 @@ test('Roguelike 3-Choice Blessings roll unique choices and integrate cleanly int
   assert.equal(blessed.damagePercent, base.damagePercent + 42)
   assert.equal(blessed.critChance, base.critChance + 8)
 })
+
+test('Ranged classes (Wizard & Demon Hunter) apply poise damage with skills and projectiles to stagger hostiles', () => {
+  const state = createGameState('wizard')
+  const player = getPlayerEntity(state)
+  player.components.transform.position.x = 0
+  player.components.transform.position.z = 0
+
+  const enemy = createEnemyEntity(60, 'ashenReaver', { x: 0, z: 2.2 })
+  enemy.components.health.maximum = 200
+  enemy.components.health.current = 200
+  state.entities.set(enemy.id, enemy)
+
+  const combat = new CombatSystem({ bounds: ARENA_WORLD.bounds, playerRadius: 0.38, obstacles: [] })
+  const events: CombatEvent[] = []
+
+  // Cast Wizard Frost Ring (skill2 -> AoE poise 26) + Starlight Lance (skill3 -> heavy bolt poise 20) => >= 40 poise breaks!
+  combat.update(state, { ...IDLE_INPUT, skill2Pressed: true }, 0.05, (e) => events.push(e))
+  assert.ok(enemy.combat.poise.current >= 20, 'Wizard AoE skill should apply poise damage')
+
+  combat.update(state, { ...IDLE_INPUT, skill3Pressed: true }, 0.05, (e) => events.push(e))
+  for (let i = 0; i < 8; i += 1) {
+    combat.update(state, IDLE_INPUT, 0.04, (e) => events.push(e))
+  }
+  assert.ok(enemy.combat.poise.staggeredRemaining > 0, 'Combined Wizard skills should stagger enemy')
+  assert.ok(events.some((e) => e.type === 'poiseBroken' && e.targetId === enemy.id))
+})

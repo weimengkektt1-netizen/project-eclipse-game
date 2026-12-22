@@ -2,7 +2,7 @@ import { isPointBlockedByArena } from '../collision'
 import { getPlayerEntity } from '../simulation/gameState'
 import type { ArenaWorld } from '../world'
 import type { GameState, HostileEntityState, ProjectileState } from '../simulation/types'
-import { applyDamage, applyLifeOnKill, resolveHostileStrike, resolvePlayerCrit } from './damageSystem'
+import { applyDamage, applyLifeOnKill, applyPoiseDamage, resolveHostileStrike, resolvePlayerCrit } from './damageSystem'
 import { gainResource } from './resourceSystem'
 import type { CombatEvent } from './types'
 
@@ -65,19 +65,23 @@ export function updateProjectiles(
           if (projectile.resourceGainOnHit > 0) {
             gainResource(player, projectile.resourceGainOnHit)
           }
+          const isHeavyBolt = projectile.kind === 'piercingBolt'
+            || projectile.kind === 'starlightLance'
+            || projectile.kind === 'duskSnipe'
+          const poiseBroke = applyPoiseDamage(hit, isHeavyBolt ? 20 : 8)
           emit({
             type: 'attackHit',
             attackerId: projectile.ownerId,
             targetId: hit.id,
             amount: damage,
             comboStage: 1,
-            isHeavy: hitRoll.isCrit
-              || projectile.kind === 'piercingBolt'
-              || projectile.kind === 'starlightLance'
-              || projectile.kind === 'duskSnipe',
+            isHeavy: hitRoll.isCrit || isHeavyBolt,
             isCrit: hitRoll.isCrit,
             audioCue: 'attack-hit',
           })
+          if (poiseBroke) {
+            emit({ type: 'poiseBroken', targetId: hit.id, audioCue: 'poise-break' })
+          }
           if (hit.components.health.isDead) {
             const healed = applyLifeOnKill(player)
             if (healed > 0) {
@@ -156,6 +160,7 @@ export function updateAreaEffects(
             : { amount: 0, isCrit: false }
           const damage = hitRoll.amount > 0 ? applyDamage(player, entity, hitRoll.amount) : 0
           if (damage > 0) {
+            const poiseBroke = applyPoiseDamage(entity, effect.isGemProc ? 14 : 26)
             emit({
               type: 'attackHit',
               attackerId: effect.ownerId,
@@ -167,6 +172,9 @@ export function updateAreaEffects(
               isGemProc: effect.isGemProc,
               audioCue: 'attack-hit',
             })
+            if (poiseBroke) {
+              emit({ type: 'poiseBroken', targetId: entity.id, audioCue: 'poise-break' })
+            }
             if (entity.components.health.isDead) {
               const healed = applyLifeOnKill(player)
               if (healed > 0) {

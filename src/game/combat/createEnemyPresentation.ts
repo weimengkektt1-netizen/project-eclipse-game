@@ -411,7 +411,20 @@ export function updateEnemyPresentation(
   presentation.body.rotation.set(-hitFlash * 0.22, 0, 0)
   presentation.body.position.y = 0
 
-  // Articulated locomotion & attack poses
+  // Articulated locomotion, poise-stagger kneel & attack poses
+  const staggered = Boolean(combat.poise && combat.poise.staggeredRemaining > 0)
+  if (staggered) {
+    const wobble = Math.sin(elapsedTime * 18) * 0.14
+    presentation.body.position.y = -0.18
+    presentation.torso.rotation.set(0.46, wobble, wobble * 0.6)
+    presentation.leftArm.rotation.set(0.35, 0, 0.38)
+    presentation.rightArm.rotation.set(0.35, 0, -0.38)
+    presentation.leftLeg.rotation.x = -0.32
+    presentation.rightLeg.rotation.x = 0.32
+    presentation.bodyMaterial.emissive.setHex(0xffd24d)
+    presentation.bodyMaterial.emissiveIntensity = 0.85 + Math.sin(elapsedTime * 14) * 0.25
+    return
+  }
   const moving = combat.state === 'chase' || combat.state === 'return'
   const phase = elapsedTime * (slowed ? 5.5 : 9.8) + enemy.id * 1.7
   const stride = moving ? Math.sin(phase) : 0

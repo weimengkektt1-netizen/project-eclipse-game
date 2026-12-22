@@ -19,6 +19,7 @@ import {
 import type { BossEntityState } from '../simulation/types'
 import { ASHEN_WARDEN_DEFINITION } from '../simulation/ashenWarden'
 import { BARBARIAN_CLASS_DATA } from '../simulation/barbarian'
+import { getArmorMetalTextures } from '../visuals/proceduralTextures'
 
 export interface BossPresentation {
   root: Group
@@ -56,22 +57,29 @@ export function createBossPresentation(): BossPresentation {
   const body = new Group()
   root.add(body)
 
+  const metalBump = getArmorMetalTextures()?.metalBump ?? null
   const bodyMaterial = new MeshStandardMaterial({
-    color: 0x2f353c,
-    roughness: 0.72,
-    metalness: 0.44,
+    color: 0x353c46,
+    roughness: 0.6,
+    metalness: 0.56,
+    bumpMap: metalBump,
+    bumpScale: 0.045,
     emissive: 0x54211b,
-    emissiveIntensity: 0.14,
+    emissiveIntensity: 0.16,
   })
   const armorMaterial = new MeshStandardMaterial({
-    color: 0x1d2229,
-    roughness: 0.62,
-    metalness: 0.62,
+    color: 0x202630,
+    roughness: 0.48,
+    metalness: 0.72,
+    bumpMap: metalBump,
+    bumpScale: 0.045,
   })
   const bronzeTrim = new MeshStandardMaterial({
-    color: 0x9c6e44,
-    roughness: 0.48,
-    metalness: 0.58,
+    color: 0xd49b52,
+    roughness: 0.34,
+    metalness: 0.78,
+    bumpMap: metalBump,
+    bumpScale: 0.03,
   })
   const boneMaterial = new MeshStandardMaterial({
     color: 0xa88f74,
@@ -129,13 +137,14 @@ export function createBossPresentation(): BossPresentation {
   // Burning boss eyes
   addMesh(head, new BoxGeometry(0.11, 0.055, 0.06), furnaceMaterial, [-0.12, 0.22, 0.3])
   addMesh(head, new BoxGeometry(0.11, 0.055, 0.06), furnaceMaterial, [0.12, 0.22, 0.3])
-  // Sweeping twin warlord horns + central crown spike
+  // Sweeping twin warlord horns + central crown spike + floating fiery Warden Halo
   const leftHorn = addMesh(head, new ConeGeometry(0.14, 0.78, 6), furnaceMaterial, [-0.34, 0.56, 0.02])
   leftHorn.rotation.z = 0.44
   leftHorn.rotation.x = 0.16
   const rightHorn = addMesh(head, new ConeGeometry(0.14, 0.78, 6), furnaceMaterial, [0.34, 0.56, 0.02])
   rightHorn.rotation.z = -0.44
   rightHorn.rotation.x = 0.16
+  addMesh(head, new TorusGeometry(0.56, 0.04, 8, 24), furnaceMaterial, [0, 0.68, -0.04]).rotation.x = Math.PI / 2
   addMesh(head, new ConeGeometry(0.1, 0.44, 5), bronzeTrim, [0, 0.56, 0.08])
 
   // Left arm + obsidian spiked pauldron + heavy gauntlet
@@ -350,6 +359,20 @@ export function updateBossPresentation(
   presentation.body.scale.setScalar(combat.enraged ? 1.07 : 1)
   presentation.body.rotation.set(0, 0, 0)
   presentation.weapon.rotation.set(0.28, 0, 0)
+
+  // Poise-Broken Stagger Kneel Pose: Boss visibly drops to one knee & glows golden-vulnerable!
+  if (combat.poise && combat.poise.staggeredRemaining > 0) {
+    const wobble = Math.sin(elapsedTime * 15) * 0.08
+    presentation.body.position.y = -0.34
+    presentation.torso.rotation.set(0.42, wobble, wobble * 0.5)
+    presentation.leftLeg.rotation.x = -0.58
+    presentation.rightLeg.rotation.x = 0.52
+    presentation.leftArm.rotation.set(0.32, 0, 0.34)
+    presentation.rightArm.rotation.set(0.45, 0, -0.3)
+    presentation.bodyMaterial.emissive.setHex(0xffd24d)
+    presentation.bodyMaterial.emissiveIntensity = 0.92 + Math.sin(elapsedTime * 14) * 0.24
+    return
+  }
 
   const moving = combat.state === 'chase' || combat.returningHome
   const phase = elapsedTime * (combat.enraged ? 8.2 : 6.0)
