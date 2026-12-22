@@ -36,7 +36,7 @@ export const GOLD_REWARDS: Readonly<Record<LootSource, number>> = {
 }
 
 export type RewardEvent =
-  | { type: 'xpGained'; source: LootSource; amount: number; x: number; z: number }
+  | { type: 'xpGained'; source: LootSource; entityType?: string; amount: number; x: number; z: number }
   | { type: 'goldGained'; source: LootSource; amount: number }
   | { type: 'levelUp'; level: number; previousLevel: number }
   | { type: 'lootDropped'; drop: WorldDrop }
@@ -151,7 +151,8 @@ function grantEntityRewards(
   const itemLevel = profile.progression.level + (modifiers.bonusItemLevel ?? 0)
   const xpAmount = Math.round(XP_REWARDS[source] * (modifiers.xpMultiplier ?? 1))
   const xp = grantXp(profile.progression, xpAmount)
-  emit({ type: 'xpGained', source, amount: xp.granted, x: position.x, z: position.z })
+  const entityType = entity.kind === 'boss' ? entity.bossType : entity.enemyType
+  emit({ type: 'xpGained', source, entityType, amount: xp.granted, x: position.x, z: position.z })
   const goldMult = modifiers.goldMultiplier ?? modifiers.xpMultiplier ?? 1
   const goldAmount = Math.round(GOLD_REWARDS[source] * goldMult)
   profile.gold += goldAmount

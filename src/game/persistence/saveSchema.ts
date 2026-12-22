@@ -29,6 +29,10 @@ import { HERO_TRANSMOG_IDS, RELIQUARY_PITY_CAP, createReliquaryState } from '../
 import type { HeroTransmogId, ReliquaryState } from '../progression/reliquary'
 import { ACHIEVEMENT_IDS, createAchievementState } from '../progression/achievements'
 import type { AchievementId, AchievementProgressState } from '../progression/achievements'
+import { DAILY_TRIAL_DAYS, createDailyTrialState } from '../progression/dailyTrial'
+import type { DailyTrialState } from '../progression/dailyTrial'
+import { BESTIARY_IDS, createBestiaryState } from '../progression/bestiary'
+import type { BestiaryEntryId, BestiaryState } from '../progression/bestiary'
 import { isSkillRuneValidForClass } from '../progression/skillRunes'
 import type { SkillRuneId } from '../progression/skillRunes'
 import {
@@ -264,6 +268,8 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
     skillRune: typeof raw.skillRune === 'string' && isSkillRuneValidForClass(raw.classId, raw.skillRune as SkillRuneId)
       ? raw.skillRune as SkillRuneId
       : null,
+    dailyTrial: parseDailyTrial(raw.dailyTrial),
+    bestiary: parseBestiary(raw.bestiary),
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,
@@ -487,6 +493,37 @@ function parseAchievements(raw: unknown): AchievementProgressState {
     bloodMoonClears: isNonNegativeInteger(raw.bloodMoonClears) ? raw.bloodMoonClears : 0,
     peakStyleReachedS: Boolean(raw.peakStyleReachedS),
   }
+}
+
+function parseDailyTrial(raw: unknown): DailyTrialState {
+  if (!isRecord(raw)) return createDailyTrialState()
+  const claimedDays = isNonNegativeInteger(raw.claimedDays)
+    ? Math.min(DAILY_TRIAL_DAYS.length, raw.claimedDays)
+    : 0
+  const lastClaimDate = typeof raw.lastClaimDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastClaimDate)
+    ? raw.lastClaimDate
+    : null
+  return { claimedDays, lastClaimDate }
+}
+
+function parseBestiary(raw: unknown): BestiaryState {
+  if (!isRecord(raw)) return createBestiaryState()
+  const kills: Partial<Record<BestiaryEntryId, number>> = {}
+  if (isRecord(raw.kills)) {
+    for (const id of BESTIARY_IDS) {
+      const val = raw.kills[id]
+      if (isNonNegativeInteger(val) && val > 0) kills[id] = val
+    }
+  }
+  const claimedSet = new Set<BestiaryEntryId>()
+  if (Array.isArray(raw.claimed)) {
+    for (const id of raw.claimed) {
+      if (typeof id === 'string' && BESTIARY_IDS.includes(id as BestiaryEntryId)) {
+        claimedSet.add(id as BestiaryEntryId)
+      }
+    }
+  }
+  return { kills, claimed: [...claimedSet] }
 }
 
 function parseRenderQuality(raw: unknown): RenderQualityPreset {

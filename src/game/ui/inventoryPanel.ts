@@ -25,6 +25,9 @@ import {
 import type { AchievementId } from '../progression/achievements'
 import { getSkillRunesForClass } from '../progression/skillRunes'
 import type { SkillRuneId } from '../progression/skillRunes'
+import { DAILY_TRIAL_DAYS, canClaimDailyTrial } from '../progression/dailyTrial'
+import { BESTIARY_ENTRIES, BESTIARY_IDS, countClaimableBestiary } from '../progression/bestiary'
+import type { BestiaryEntryId } from '../progression/bestiary'
 import {
   TALENT_DEFINITIONS,
   getAvailableTalentPoints,
@@ -82,6 +85,8 @@ export interface InventoryPanelCallbacks {
   onClaimAchievement?(id: AchievementId): void
   onEquipTitle?(id: AchievementId | null): void
   onSelectSkillRune?(id: SkillRuneId): void
+  onClaimDailyTrial?(): void
+  onClaimBestiary?(id: BestiaryEntryId): void
   onToggleTelemetry(show: boolean): void
   onNewCharacter(): void
   onOpenChange(open: boolean): void
@@ -211,6 +216,16 @@ export function createInventoryPanel(
         <div class="gem-stash-grid" data-gem-stash></div>
       </div>
       <div class="bounties-body" data-bounties-view hidden>
+        <section class="daily-trial-panel">
+          <div class="daily-trial-head">
+            <div>
+              <strong data-daily-title>圣所七日密令 · 第 0 / 7 日</strong>
+              <span>每日登录即领金币、暗蚀秘钥、传奇宝石与必得传奇装备</span>
+            </div>
+            <button class="diablo-gold-btn daily-claim-btn" type="button" data-action="claimDailyTrial" data-daily-claim>✦ 领取今日密令</button>
+          </div>
+          <div class="daily-trial-grid" data-daily-grid></div>
+        </section>
         <section class="codex-panel">
           <div class="codex-head">
             <div>
@@ -236,6 +251,13 @@ export function createInventoryPanel(
           </div>
         </div>
         <div class="achievement-grid" data-ach-list></div>
+        <div class="talent-toolbar achievement-toolbar">
+          <div class="talent-points-info">
+            <strong data-bestiary-heading>圣所怪物图鉴与破招指南 · 0 / 8</strong>
+            <span>击杀各类魔物与秘境首领解锁战术破招攻略与精通嘉奖（首领精通更赠暗蚀秘钥）</span>
+          </div>
+        </div>
+        <div class="bestiary-grid" data-bestiary-list></div>
       </div>
       <footer class="inventory-footer">
         <span class="inventory-save" data-save>存档 · —</span>
@@ -284,6 +306,11 @@ export function createInventoryPanel(
   const codexTiersRoot = query('[data-codex-tiers]')
   const achHeading = query('[data-ach-heading]')
   const achListRoot = query('[data-ach-list]')
+  const dailyTitle = query('[data-daily-title]')
+  const dailyClaimBtn = query<HTMLButtonElement>('[data-daily-claim]')
+  const dailyGridRoot = query('[data-daily-grid]')
+  const bestiaryHeading = query('[data-bestiary-heading]')
+  const bestiaryListRoot = query('[data-bestiary-list]')
   const tabButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-tab]')]
   const showcaseHost = query('[data-hero-showcase-host]')
   const resonanceBadge = query('[data-resonance-badge]')
@@ -435,6 +462,14 @@ export function createInventoryPanel(
         if (runeId) callbacks.onSelectSkillRune?.(runeId)
         break
       }
+      case 'claimDailyTrial':
+        callbacks.onClaimDailyTrial?.()
+        break
+      case 'claimBestiary': {
+        const bId = target.dataset.bestiaryId as BestiaryEntryId | undefined
+        if (bId) callbacks.onClaimBestiary?.(bId)
+        break
+      }
       case 'selectTransmog': {
         const tmId = target.dataset.transmogId as HeroTransmogId | undefined
         if (!tmId) break
@@ -567,7 +602,9 @@ export function createInventoryPanel(
     const claimableBounties = countClaimableBounties(profile.bounties)
     const claimableCodex = countClaimableCodexTiers(profile.codex)
     const claimableAch = countClaimableAchievements(profile)
-    const totalBountyBadges = claimableBounties + claimableCodex + claimableAch
+    const claimableDaily = canClaimDailyTrial(profile.dailyTrial) ? 1 : 0
+    const claimableBestiary = countClaimableBestiary(profile)
+    const totalBountyBadges = claimableBounties + claimableCodex + claimableAch + claimableDaily + claimableBestiary
     talentTabButton.innerHTML = availablePoints > 0
       ? `天赋 <em class="talent-tab-badge">+${availablePoints}</em> <kbd>T</kbd>`
       : `天赋 <kbd>T</kbd>`
@@ -651,6 +688,31 @@ export function createInventoryPanel(
         return card
       }))
     }
+
+    // Render 7-Day Sanctum Trial Sign-In Strip
+    const dailyState = profile.dailyTrial
+    const claimedDays = dailyState?.claimedDays ?? 0
+    const dailyReady = canClaimDailyTrial(dailyState)
+    dailyTitle.textContent = `圣所七日密令 · 已领 ${claimedDays} / ${DAILY_TRIAL_DAYS.length} 日`
+    dailyClaimBtn.disabled = !dailyReady
+    dailyClaimBtn.textContent = claimedDays >= DAILY_TRIAL_DAYS.length
+      ? '七日密令已全领'
+      : dailyReady
+        ? `✦ 领取第 ${claimedDays + 1} 日密令`
+        : '今日已领取'
+    dailyGridRoot.replaceChildren(...DAILY_TRIAL_DAYS.map((dayDef) => {
+      const isClaimed = dayDef.day <= claimedDays
+      const isNext = dayDef.day === claimedDays + 1 && dailyReady
+      const card = document.createElement('div')
+      card.className = `daily-day-card${isClaimed ? ' is-claimed' : ''}${isNext ? ' is-ready' : ''}${dayDef.legendarySlot ? ' is-mythic' : ''}`
+      card.innerHTML = `
+        <span class="daily-day-num">第 ${dayDef.day} 日</span>
+        <strong>${dayDef.zhTitle}</strong>
+        <em>${dayDef.summary}</em>
+        <span class="daily-day-status">${isClaimed ? '✓ 已领' : isNext ? '可领取' : '待解锁'}</span>
+      `
+      return card
+    }))
 
     // Render Season Codex Battle Pass strip
     const codexState = profile.codex
@@ -736,6 +798,35 @@ export function createInventoryPanel(
               ? `<button class="inventory-button ${equipped ? 'is-equipped-title' : 'inventory-button-quiet'} ach-btn" type="button" data-action="equipTitle" data-ach-id="${achId}" ${equipped ? 'disabled' : ''}>${equipped ? '佩戴中' : '佩戴称号'}</button>`
               : ''}
           </div>
+        </div>
+      `
+      return card
+    }))
+
+    // Render Sanctum Bestiary & Boss Mechanics Guide
+    const bestiaryState = profile.bestiary
+    const masteredCount = BESTIARY_IDS.filter((id) => (bestiaryState?.kills[id] ?? 0) >= BESTIARY_ENTRIES[id].masteryTarget).length
+    bestiaryHeading.textContent = `圣所怪物图鉴与破招指南 · 已精通 ${masteredCount} / ${BESTIARY_IDS.length}`
+    bestiaryListRoot.replaceChildren(...BESTIARY_IDS.map((bId) => {
+      const def = BESTIARY_ENTRIES[bId]
+      const kills = bestiaryState?.kills[bId] ?? 0
+      const mastered = kills >= def.masteryTarget
+      const claimed = bestiaryState?.claimed.includes(bId) ?? false
+      const card = document.createElement('article')
+      card.className = `bestiary-card${mastered ? ' is-mastered' : ''}${mastered && !claimed ? ' is-ready' : ''}`
+      card.innerHTML = `
+        <div class="bestiary-head">
+          <strong>${def.zhName}</strong>
+          <span class="bestiary-tag">${def.tierTag}</span>
+        </div>
+        <p class="bestiary-tip">${def.tacticTip}</p>
+        <div class="bestiary-foot">
+          <span class="bestiary-count">击杀 ${kills} / ${def.masteryTarget} · +${def.rewardGold}G${def.rewardKeys > 0 ? ` · +${def.rewardKeys}秘钥` : ''}</span>
+          ${mastered && !claimed
+            ? `<button class="diablo-gold-btn ach-btn" type="button" data-action="claimBestiary" data-bestiary-id="${bId}">领奖</button>`
+            : claimed
+              ? '<span class="ach-done">已领</span>'
+              : '<span class="ach-locked">探索中</span>'}
         </div>
       `
       return card

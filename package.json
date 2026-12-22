@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview --base /project-eclipse-game/",
-    "test": "node --import ./tests/ts-loader.mjs --test tests/stage6.test.ts tests/stage7.test.ts tests/stage8.test.ts tests/stage9.test.ts tests/cloudAuth.test.ts tests/forgeAndLeaderboard.test.ts tests/critLegendaryBloodMoon.test.ts tests/talentsAndTier3.test.ts tests/diabloImmortalLoop.test.ts tests/gemsAndBounties.test.ts tests/shrinesAndSets.test.ts tests/combatFeelAndBlessings.test.ts tests/archetypesAndMerchant.test.ts tests/styleAndBeacon.test.ts tests/legendaryAndRift.test.ts tests/eliteAffixesAndTrails.test.ts tests/heroAndTargeting.test.ts tests/reliquaryAndCamp.test.ts tests/achievementsAndWaystone.test.ts tests/runesBossRushAndMagnet.test.ts tests/lockDpsAndPolish.test.ts"
+    "test": "node --import ./tests/ts-loader.mjs --test tests/stage6.test.ts tests/stage7.test.ts tests/stage8.test.ts tests/stage9.test.ts tests/cloudAuth.test.ts tests/forgeAndLeaderboard.test.ts tests/critLegendaryBloodMoon.test.ts tests/talentsAndTier3.test.ts tests/diabloImmortalLoop.test.ts tests/gemsAndBounties.test.ts tests/shrinesAndSets.test.ts tests/combatFeelAndBlessings.test.ts tests/archetypesAndMerchant.test.ts tests/styleAndBeacon.test.ts tests/legendaryAndRift.test.ts tests/eliteAffixesAndTrails.test.ts tests/heroAndTargeting.test.ts tests/reliquaryAndCamp.test.ts tests/achievementsAndWaystone.test.ts tests/runesBossRushAndMagnet.test.ts tests/lockDpsAndPolish.test.ts tests/dailyTrialAndBestiary.test.ts"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",

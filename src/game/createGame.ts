@@ -169,6 +169,8 @@ import {
   evaluateAchievements,
   getActiveHeroTitleText,
 } from './progression/achievements'
+import { claimDailyTrialReward } from './progression/dailyTrial'
+import { BESTIARY_ENTRIES, claimBestiaryReward, recordBestiaryKill } from './progression/bestiary'
 import {
   TALENT_DEFINITIONS,
   allocateTalentPoint,
@@ -766,6 +768,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   bossEnrageVignette.hidden = true
   bossEnrageVignette.setAttribute('aria-hidden', 'true')
   shell.append(bossEnrageVignette)
+
+  // Low-HP critical pulse screen-edge crimson vignette (<= 30% HP, pointer-events: none)
+  const lowHpVignette = document.createElement('div')
+  lowHpVignette.className = 'low-hp-vignette'
+  lowHpVignette.hidden = true
+  lowHpVignette.setAttribute('aria-hidden', 'true')
+  shell.append(lowHpVignette)
 
   // Pooled world-projected Elite Affix overhead badges (zero allocation per frame)
   const eliteAffixLayer = document.createElement('div')
@@ -1515,9 +1524,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (event.type === 'attackStarted' && event.attackerId === playerEntity.id) {
       const tmId = ensureReliquaryState(profile).activeTransmog
       const tmAccent = tmId !== 'default' ? HERO_TRANSMOGS[tmId].accentHex : null
+      const weaponRarity = profile.inventory.equipment.weapon?.rarity
+      const weaponRarityHex = weaponRarity === 'legendary'
+        ? 0xff7a24
+        : weaponRarity === 'rare'
+          ? 0xffd466
+          : weaponRarity === 'magic'
+            ? 0x6ab4ff
+            : null
       if (playerEntity.classId === 'barbarian') {
         const stage = (event.comboStage === 2 ? 2 : event.comboStage === 3 ? 3 : 1) as 1 | 2 | 3
-        const arcHex = tmAccent ?? (stage === 3 ? 0xff7b33 : classVfxColor)
+        const arcHex = tmAccent ?? weaponRarityHex ?? (stage === 3 ? 0xff7b33 : classVfxColor)
         combatVfx.spawnSlashArc(
           pPos.x,
           pPos.z,
@@ -1540,7 +1557,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         const facingY = playerEntity.components.transform.rotationY
         const mx = pPos.x + Math.sin(facingY) * 0.72
         const mz = pPos.z + Math.cos(facingY) * 0.72
-        combatVfx.spawnHitBurst(mx, 1.08, mz, tmAccent ?? classVfxColor, 5, 0.72)
+        combatVfx.spawnHitBurst(mx, 1.08, mz, tmAccent ?? weaponRarityHex ?? classVfxColor, 5, 0.72)
       }
     }
     if (event.type === 'entityDefeated' && event.attackerId === playerEntity.id) {
@@ -1782,13 +1799,24 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         if (event.source === 'ashenReaverElite' && refillFlaskCharge(playerEntity, 1)) {
           notifications.notify('FLASK REFILLED', 'info', '+1 Vitality Flask charge')
         }
+        const bestiaryKey = event.entityType ?? event.source
+        const newlyMastered = recordBestiaryKill(profile, bestiaryKey)
+        if (newlyMastered && bestiaryKey in BESTIARY_ENTRIES) {
+          const bDef = BESTIARY_ENTRIES[bestiaryKey as keyof typeof BESTIARY_ENTRIES]
+          notifications.notify(`图鉴精通 · ${bDef.zhName}`, 'level', '按 [B] 查看破招攻略并领取精通嘉奖!')
+        }
         // Track Bounties, Season Codex Battle Pass points & Elite/Boss Legendary Gem drops
         const completedBounties = recordBountyKill(profile.bounties, event.source)
         for (const b of completedBounties) {
           notifications.notify('悬赏达成', 'level', `${b.zhTitle} · 按 [B] 领奖`)
         }
-        const codexGain = event.source === 'ashenWarden' ? 50 : event.source === 'ashenReaverElite' ? 20 : 0
-        if (event.source === 'ashenWarden') {
+        const isBossKill = event.source === 'ashenWarden'
+        const codexGain = isBossKill ? 50 : event.source === 'ashenReaverElite' ? 20 : 0
+        if (isBossKill) {
+          // Dramatic Boss-kill finisher slow-motion + golden pillar burst
+          slowMoRemaining = Math.max(slowMoRemaining, 0.48)
+          slowMoScale = 0.22
+          combatVfx.spawnAegisPillar(event.x, event.z, 0xffe066, 0xff9438)
           grantReliquaryKeys(profile, 1)
           floatingText.spawn({ x: event.x, y: 0.7, z: event.z }, '+1 暗蚀秘钥!', 'banner')
           notifications.notify('获得暗蚀秘钥', 'legendary', '击败首领奖励 +1 暗蚀秘钥 · 按 [U] 开启秘匣')
@@ -1834,11 +1862,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         runGoldGained += event.amount
         floatingText.spawn(playerEntity.components.transform.position, `+${event.amount}G`, 'gold')
         return
-      case 'levelUp':
+      case 'levelUp': {
         runLevelsGained += event.level - event.previousLevel
         syncDerivedStats(true)
         audioEngine.play('level-up')
-        floatingText.spawn(playerEntity.components.transform.position, `升至 ${event.level} 级!`, 'banner')
+        const lp = playerEntity.components.transform.position
+        combatVfx.spawnAegisPillar(lp.x, lp.z, 0xffe066, 0xffa838)
+        combatVfx.spawnShockwave(lp.x, lp.z, 0xffe066, 3.6, 0.42)
+        floatingText.spawn(lp, `升至 ${event.level} 级!`, 'banner')
         notifications.notify(
           `升至 ${event.level} 级`,
           'level',
@@ -1846,6 +1877,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         )
         requestSave('levelUp')
         return
+      }
       case 'lootDropped':
         if (event.drop.item.rarity === 'legendary') {
           audioEngine.play('rare-drop')
@@ -2766,6 +2798,37 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         `已领成就 · ${res.def.zhName}`,
         'legendary',
         `+${res.def.rewardGold} 金币 · +${res.def.rewardKeys} 暗蚀秘钥`,
+      )
+      requestSave('checkpoint')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onClaimDailyTrial() {
+      const res = claimDailyTrialReward(profile, randomSource)
+      if (!res.ok) return
+      audioEngine.play(res.item || res.gem ? 'reliquary-legendary' : 'reliquary-open')
+      if (res.gem) {
+        gemRevealOverlay.show(res.gem, `七日密令 · 第 ${res.def.day} 日`)
+      }
+      notifications.notify(
+        `七日密令第 ${res.def.day} 日 · ${res.def.zhTitle}`,
+        'legendary',
+        res.detailText,
+      )
+      syncDerivedStats(false)
+      checkAchievements()
+      requestSave('checkpoint')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onClaimBestiary(bId) {
+      const res = claimBestiaryReward(profile, bId)
+      if (!res.ok) return
+      audioEngine.play(res.def.rewardKeys > 0 ? 'reliquary-open' : 'pickup')
+      notifications.notify(
+        `图鉴精通嘉奖 · ${res.def.zhName}`,
+        res.def.rewardKeys > 0 ? 'legendary' : 'level',
+        `+${res.def.rewardGold} 金币${res.def.rewardKeys > 0 ? ` · +${res.def.rewardKeys} 暗蚀秘钥` : ''}`,
       )
       requestSave('checkpoint')
       lastPanelUpdate = 0
@@ -3735,6 +3798,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     } else {
       bossEnrageVignette.hidden = true
     }
+    const heroHp = playerEntity.components.health
+    const isLowHp = !heroHp.isDead && heroHp.maximum > 0 && heroHp.current / heroHp.maximum <= 0.3
+    lowHpVignette.hidden = !isLowHp
   }
 
   const updatePanel = (now: number): void => {

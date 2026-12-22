@@ -8457,3 +8457,217 @@ body {
   border-color: rgba(186, 118, 255, 0.9);
   color: #dfb8ff;
 }
+
+/* ============================================================================
+   WAVES 30–32 — 7-DAY SANCTUM TRIAL, TACTICAL BESTIARY & LOW-HP VIGNETTE
+   ============================================================================ */
+
+.low-hp-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(210, 18, 28, 0.46) 100%);
+  animation: low-hp-heartbeat 0.95s ease-in-out infinite alternate;
+}
+
+.low-hp-vignette[hidden] {
+  display: none !important;
+}
+
+@keyframes low-hp-heartbeat {
+  from { opacity: 0.42; }
+  to { opacity: 0.95; }
+}
+
+.daily-trial-panel {
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(246, 202, 112, 0.46);
+  background: linear-gradient(180deg, rgba(44, 28, 16, 0.88), rgba(14, 12, 20, 0.94));
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.daily-trial-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.daily-trial-head strong {
+  display: block;
+  color: #ffe28a;
+  font-size: 13.5px;
+}
+
+.daily-trial-head span {
+  display: block;
+  color: rgba(232, 218, 192, 0.78);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.daily-claim-btn {
+  padding: 6px 14px !important;
+  min-height: 36px !important;
+  font-size: 12px !important;
+  white-space: nowrap;
+}
+
+.daily-trial-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.daily-day-card {
+  padding: 7px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(214, 184, 126, 0.24);
+  background: rgba(12, 13, 20, 0.86);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+}
+
+.daily-day-card.is-mythic {
+  border-color: rgba(255, 168, 66, 0.55);
+  background: linear-gradient(180deg, rgba(64, 34, 16, 0.86), rgba(16, 12, 18, 0.92));
+}
+
+.daily-day-card.is-ready {
+  border-color: #ffd866;
+  box-shadow: 0 0 14px rgba(255, 204, 72, 0.38);
+}
+
+.daily-day-card.is-claimed {
+  opacity: 0.62;
+  border-color: rgba(110, 240, 174, 0.45);
+}
+
+.daily-day-num {
+  color: #d9b678;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.daily-day-card strong {
+  color: #fff2d4;
+  font-size: 11px;
+}
+
+.daily-day-card em {
+  font-style: normal;
+  color: #f4cc72;
+  font-size: 9.5px;
+  line-height: 1.25;
+}
+
+.daily-day-status {
+  margin-top: auto;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(212, 204, 188, 0.65);
+}
+
+.daily-day-card.is-ready .daily-day-status {
+  color: #ffe07d;
+}
+
+.daily-day-card.is-claimed .daily-day-status {
+  color: #6ef0ae;
+}
+
+.bestiary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bestiary-card {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(196, 176, 146, 0.24);
+  background: rgba(12, 14, 22, 0.88);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bestiary-card.is-mastered {
+  border-color: rgba(240, 198, 114, 0.52);
+  background: linear-gradient(180deg, rgba(28, 22, 20, 0.9), rgba(12, 13, 20, 0.94));
+}
+
+.bestiary-card.is-ready {
+  border-color: #ffd866;
+  box-shadow: 0 0 12px rgba(255, 198, 66, 0.28);
+}
+
+.bestiary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.bestiary-head strong {
+  color: #fff0cc;
+  font-size: 12.5px;
+}
+
+.bestiary-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 184, 126, 0.38);
+  background: rgba(34, 26, 18, 0.72);
+  color: #e8c78a;
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+.bestiary-tip {
+  margin: 0;
+  color: rgba(226, 214, 192, 0.84);
+  font-size: 11px;
+  line-height: 1.42;
+}
+
+.bestiary-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid rgba(214, 184, 126, 0.14);
+}
+
+.bestiary-count {
+  color: #f4cc72;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+@media (max-width: 820px) {
+  .daily-trial-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .daily-trial-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bestiary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
