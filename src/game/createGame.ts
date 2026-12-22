@@ -151,6 +151,7 @@ import {
   salvageBagItem,
   salvageLowRarityBagItems,
   toggleItemLock,
+  transmuteRaresToLegendary,
   autoEquipBestGear,
   upgradeCharacterItem,
 } from './progression/forge'
@@ -169,8 +170,8 @@ import {
   evaluateAchievements,
   getActiveHeroTitleText,
 } from './progression/achievements'
-import { claimDailyTrialReward } from './progression/dailyTrial'
-import { BESTIARY_ENTRIES, claimBestiaryReward, recordBestiaryKill } from './progression/bestiary'
+import { canClaimDailyTrial, claimDailyTrialReward } from './progression/dailyTrial'
+import { BESTIARY_ENTRIES, claimBestiaryReward, countClaimableBestiary, recordBestiaryKill } from './progression/bestiary'
 import {
   TALENT_DEFINITIONS,
   allocateTalentPoint,
@@ -2616,6 +2617,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
+    onTransmuteRares() {
+      const res = transmuteRaresToLegendary(profile, randomSource)
+      if (!res.ok) return
+      audioEngine.play('reliquary-legendary')
+      notifications.notify('传奇熔炼成功！', 'legendary', `3件稀有融合为高阶传奇「${res.item.name}」`)
+      inventoryPanel.select(res.item.id)
+      checkAchievements()
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
     onAutoEquipBest() {
       const res = autoEquipBestGear(profile)
       if (res.equippedCount === 0) return
@@ -3943,8 +3955,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       : `${flask.charges}`
     flaskFill.style.setProperty('--cd-deg', `${Math.round(flaskCdFraction * 360)}deg`)
     flaskFill.style.opacity = flaskCdFraction > 0.01 ? '1' : '0'
+    const flaskUrgent = flaskUsable
+      && !playerEntity.components.health.isDead
+      && playerEntity.components.health.current / Math.max(1, playerEntity.components.health.maximum) <= 0.3
     flaskButton.dataset.ready = String(flaskUsable)
-    touchControls.setFlaskState(flask.charges, flaskCdFraction)
+    flaskButton.dataset.urgent = String(flaskUrgent)
+    touchControls.setFlaskState(flask.charges, flaskCdFraction, flaskUrgent)
 
     const dodgeCdFrac = playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId)
     if (dodgeQuickFill) {
@@ -3965,6 +3981,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     const claimableBounties = countClaimableBounties(profile.bounties)
       + countClaimableCodexTiers(profile.codex)
       + countClaimableAchievements(profile)
+      + (canClaimDailyTrial(profile.dailyTrial) ? 1 : 0)
+      + countClaimableBestiary(profile)
     bagToggle.classList.toggle('has-talents', freeTalents > 0 || claimableBounties > 0)
     bagCount.textContent = claimableBounties > 0
       ? `!${claimableBounties}`

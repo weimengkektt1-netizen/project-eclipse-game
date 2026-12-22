@@ -137,6 +137,16 @@ export function createPauseMenu(
         </label>
       </div>
 
+      <details class="pause-section pause-guide-details">
+        <summary class="pause-guide-summary">⚔ 战斗机制与圣所速查指南（点击展开）</summary>
+        <ul class="pause-guide-list">
+          <li><strong>完美弹反 [F] / 弹反键：</strong>敌方出招瞬间举盾反震，免疫伤害、回能并直接击碎普通敌人霸体触发暴击处决。</li>
+          <li><strong>极限闪避 [空格] / 闪避键：</strong>无敌帧规避致命红圈，触发慢动作并回复职业资源与绝技能量。</li>
+          <li><strong>圣所营地交互 [E]：</strong>出生点左侧可开启 <em>暗蚀秘匣</em>（10抽必出传奇），右侧方尖碑切换三阶秘境 / 无尽裂隙 / 三王试炼。</li>
+          <li><strong>行囊与熔炼 [I]：</strong>支持一键最强穿戴、🔒锁定防误删、一键分解低阶、3稀有→1传奇熔炼，以及流派符文与七日密令。</li>
+        </ul>
+      </details>
+
       <footer class="pause-footer">
         <span>暗蚀纪元 · 永恒圣所</span>
         <span>快捷键：WASD · 空格闪避 · Q血瓶 · R大招 · 1–4技能 · I/K/T/G/B · ESC</span>

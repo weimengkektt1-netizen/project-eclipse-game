@@ -203,12 +203,13 @@ export class TouchControls {
     return pressed
   }
 
-  setFlaskState(charges: number, cooldownFraction: number): void {
+  setFlaskState(charges: number, cooldownFraction: number, urgent = false): void {
     this.flaskCharges.textContent = String(charges)
     this.flaskButton.dataset.empty = String(charges <= 0)
     const clamped = Math.max(0, Math.min(1, cooldownFraction))
     this.flaskButton.style.setProperty('--cooldown-angle', `${clamped * 360}deg`)
     this.flaskButton.dataset.cooldown = clamped > 0 ? 'active' : 'ready'
+    this.flaskButton.dataset.urgent = String(urgent)
   }
 
   setLockState(active: boolean): void {

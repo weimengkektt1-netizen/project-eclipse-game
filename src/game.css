@@ -8671,3 +8671,71 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ============================================================================
+   WAVES 33–35 — MYTHIC TRANSMUTATION, URGENT FLASK PULSE & PAUSE GUIDE CARD
+   ============================================================================ */
+
+.inventory-transmute-btn {
+  padding: 4px 9px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 166, 56, 0.88);
+  background: linear-gradient(180deg, rgba(128, 56, 16, 0.94), rgba(44, 18, 10, 0.96));
+  color: #ffe2a4;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 12px rgba(255, 138, 36, 0.35);
+  transition: transform 100ms ease, filter 120ms ease;
+}
+
+.inventory-transmute-btn:hover {
+  filter: brightness(1.16);
+  transform: translateY(-1px);
+}
+
+.hud-flask-button[data-urgent="true"],
+.touch-flask[data-urgent="true"] {
+  border-color: #ff6b6b !important;
+  box-shadow: 0 0 22px rgba(255, 62, 62, 0.92), inset 0 0 14px rgba(255, 118, 92, 0.45) !important;
+  animation: urgent-flask-pulse 0.72s ease-in-out infinite alternate !important;
+}
+
+@keyframes urgent-flask-pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+
+.pause-guide-details {
+  padding: 10px 12px !important;
+}
+
+.pause-guide-summary {
+  cursor: pointer;
+  color: #ffe08a;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+
+.pause-guide-list {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: rgba(232, 222, 200, 0.86);
+  font-size: 11px;
+  line-height: 1.48;
+}
+
+.pause-guide-list strong {
+  color: #fff2cc;
+}
+
+.pause-guide-list em {
+  font-style: normal;
+  color: #ffd670;
+}

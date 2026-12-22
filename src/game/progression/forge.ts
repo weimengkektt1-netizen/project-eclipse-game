@@ -11,12 +11,19 @@ import {
 } from '../loot/items'
 import type { AffixDefinition, EquipmentSlot, ItemInstance, ItemStatRoll } from '../loot/items'
 import { equipItem, findItem, removeItem } from '../loot/inventory'
+import { rollItem } from '../loot/lootTable'
 import { randomInt } from '../loot/random'
 import type { RandomSource } from '../loot/random'
+import { allocateItemId } from '../profile/profile'
 import type { CharacterProfile } from '../profile/profile'
 import { computeDerivedStats } from './stats'
 
 export const REFORGE_GOLD_COST = 80
+export const TRANSMUTE_RARE_COUNT = 3
+
+export type TransmuteResult =
+  | { ok: true; item: ItemInstance; consumedNames: string[] }
+  | { ok: false; reason: 'insufficientRares'; available: number; required: number }
 
 export type UpgradeResult =
   | { ok: true; newLevel: number; goldSpent: number }
@@ -178,4 +185,33 @@ export function autoEquipBestGear(profile: CharacterProfile): {
     }
   }
   return { equippedCount: slotsChanged.length, slotsChanged }
+}
+
+/** Diablo Horadric Cube QoL: fuses 3 unlocked unequipped Rare items into 1 guaranteed high-ilvl Legendary! */
+export function transmuteRaresToLegendary(
+  profile: CharacterProfile,
+  random: RandomSource,
+): TransmuteResult {
+  const rareIndices: number[] = []
+  for (let i = 0; i < profile.inventory.items.length; i += 1) {
+    const it = profile.inventory.items[i]
+    if (it.rarity === 'rare' && !it.locked) rareIndices.push(i)
+  }
+  if (rareIndices.length < TRANSMUTE_RARE_COUNT) {
+    return { ok: false, reason: 'insufficientRares', available: rareIndices.length, required: TRANSMUTE_RARE_COUNT }
+  }
+  // Pick the 3 lowest-power unlocked Rares so the player keeps their best Rare rolls
+  rareIndices.sort((a, b) => scoreItemPower(profile.inventory.items[a]) - scoreItemPower(profile.inventory.items[b]))
+  const chosen = rareIndices.slice(0, TRANSMUTE_RARE_COUNT).sort((a, b) => b - a)
+  const consumedNames: string[] = []
+  let maxIlvl = profile.progression.level
+  for (const idx of chosen) {
+    const [removed] = profile.inventory.items.splice(idx, 1)
+    consumedNames.push(removed.name)
+    if (removed.itemLevel > maxIlvl) maxIlvl = removed.itemLevel
+  }
+  const forgedIlvl = Math.min(10, Math.max(2, maxIlvl + 1))
+  const legendary = rollItem('legendary', forgedIlvl, random, () => allocateItemId(profile))
+  profile.inventory.items.push(legendary)
+  return { ok: true, item: legendary, consumedNames }
 }

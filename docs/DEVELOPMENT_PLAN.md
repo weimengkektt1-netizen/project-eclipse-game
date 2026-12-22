@@ -639,6 +639,26 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm run build` passes cleanly (0 TypeScript errors, 0 chunk-size warnings, entry JS ~97 kB / ~31 kB gzipped).
 - `npm test` passes **81/81** automated unit tests across all 20 test files (`tests/runesBossRushAndMagnet.test.ts` adds 3 new tests verifying Skill Rune stat/save persistence, Loot Magnet pull & full-bag guard, and 3-stage Boss Rush progression).
 
+## Waves 28–35 — Responsive Layout Hardening, Item Lock & Mythic Forge (3 Rare → 1 Legendary), Hero DPS/EHP Breakdown, Boss Enrage & Low-HP Vignettes, Elite Affix Overhead Badges, 7-Day Sanctum Trial, Tactical Bestiary, Tier II/III Volumetric God-Rays & Boss Finisher Slow-Mo — implemented and build/unit-tested
+
+**Deliverables**
+
+- **Responsive Mobile & Portrait/Short-Landscape Hardening (`game.css`, `createGame.ts`):**
+  - Eliminated narrow-portrait (`<= 559px`) collisions across top-left objective, 5-button top-right utility bar, Boss/Rift HUD, Quick Guide pill, and Camp/Merchant interact prompts; fixed `.kill-streak-hud` touch `left: auto` anchoring; widened `.run-result-panel` with wrapping multi-CTA bar; tightened `.reliquary-panel` & `.waystone-panel` for short landscape phones (`max-height: 460px`).
+- **Gear QoL & Hero Sheet Combat Metrics (`items.ts`, `forge.ts`, `stats.ts`, `inventoryPanel.ts`, `saveSchema.ts`):**
+  - Added persisted **Item Lock (`🔒 锁定保护`)** preventing accidental single/batch salvage or Rare transmutation, **Mythic Forge Transmutation (`✦ 熔炼传奇`: 3 unlocked Rares → 1 guaranteed high-ilvl Legendary)**, and live **Est. DPS (`预估秒伤`) & Effective HP (`有效生命`)** readouts in the Hero Sheet (plus Skill Rune inclusion in Combat Power score).
+- **7-Day Sanctum Trial & Tactical Bestiary (`dailyTrial.ts`, `bestiary.ts`, `inventoryPanel.ts`, `rewardSystem.ts`, `createGame.ts`):**
+  - Added calendar-date-gated **圣所七日密令 (7-Day Trial)** rewarding Gold, Eclipse Keys, Legendary Gems, and guaranteed Legendary Weapons/Armor with live HUD alert badges.
+  - Added **圣所怪物图鉴与破招指南 (8-Entry Bestiary)** tracking kills across all 5 enemy archetypes and all 3 unique Bosses with parry/dodge tactical counters and mastery Gold + Eclipse Key payouts.
+- **3D Scene, Combat Juice & Audio Finish (`routeStage.ts`, `audioEngine.ts`, `touchControls.ts`, `pauseMenu.ts`, `createGame.ts`):**
+  - Added animated volumetric light columns to Tier II (`cinderVault`) and Tier III (`eclipseCitadel`), Boss Phase II themed screen-edge Enrage Vignette + Boss-specific telegraph & enrage audio cues (`boss-telegraph-molten`, `boss-telegraph-astral`, `boss-enrage-sting`), Low-HP (`<= 30%`) heartbeat vignette + urgent desktop/touch Flask pulse, world-projected Elite Affix overhead badges, weapon-rarity slash arc tinting, golden Level-Up light pillars, Boss-kill `0.22×` slow-mo finishers, and an expandable Combat & Controls Quick-Reference Card in `PauseMenu`.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 chunk-size warnings, entry JS ~104 kB / ~34 kB gzipped).
+- `npm test` passes **88/88** automated unit tests across all 22 test files (`tests/lockDpsAndPolish.test.ts`, `tests/dailyTrialAndBestiary.test.ts`, `tests/transmuteAndHudPolish.test.ts`).
+- Live Chrome MCP inspection was unavailable in this session because Chrome remote debugging was not active on the host; visual & physical Android hardware verification remains open for the user on GitHub Pages / localhost.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

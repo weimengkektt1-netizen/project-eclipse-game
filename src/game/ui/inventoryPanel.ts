@@ -13,7 +13,7 @@ import {
 import type { EquipmentSlot, ItemInstance } from '../loot/items'
 import { getLegendaryPowerForItem } from '../loot/legendaryPowers'
 import { getXpProgress } from '../progression/progression'
-import { REFORGE_GOLD_COST, computeHeroPowerScore, scoreItemPower } from '../progression/forge'
+import { REFORGE_GOLD_COST, TRANSMUTE_RARE_COUNT, computeHeroPowerScore, scoreItemPower } from '../progression/forge'
 import { HERO_TRANSMOGS, HERO_TRANSMOG_IDS } from '../progression/reliquary'
 import type { HeroTransmogId } from '../progression/reliquary'
 import {
@@ -71,6 +71,7 @@ export interface InventoryPanelCallbacks {
   onSalvage(id: string): void
   onToggleLock?(id: string): void
   onBatchSalvageLow(): void
+  onTransmuteRares?(): void
   onAutoEquipBest?(): void
   onSelectTransmog?(id: HeroTransmogId): void
   onOpenReliquary?(): void
@@ -177,6 +178,7 @@ export function createInventoryPanel(
             <span class="inventory-section-label">行囊空间 <em data-capacity>0 / ${INVENTORY_CAPACITY}</em></span>
             <div class="inventory-bag-tools">
               <button class="inventory-auto-equip" type="button" data-action="autoEquipBest" data-auto-equip hidden>✦ 一键最强</button>
+              <button class="inventory-transmute-btn" type="button" data-action="transmuteRares" data-transmute-rares hidden>✦ 熔炼传奇 (3稀有)</button>
               <button class="inventory-batch-salvage" type="button" data-action="batchSalvage" data-batch-salvage hidden>一键分解低阶 (0)</button>
               <button class="inventory-reliquary-link" type="button" data-action="openReliquary" data-bag-reliquary>✦ 暗蚀秘匣</button>
             </div>
@@ -322,6 +324,7 @@ export function createInventoryPanel(
   const setBonusesRoot = query('[data-set-bonuses]')
   const capacity = query('[data-capacity]')
   const autoEquipBtn = query<HTMLButtonElement>('[data-auto-equip]')
+  const transmuteBtn = query<HTMLButtonElement>('[data-transmute-rares]')
   const batchSalvageBtn = query<HTMLButtonElement>('[data-batch-salvage]')
   const bagReliquaryBtn = query<HTMLButtonElement>('[data-bag-reliquary]')
   const grid = query('[data-grid]')
@@ -439,6 +442,9 @@ export function createInventoryPanel(
         break
       case 'batchSalvage':
         callbacks.onBatchSalvageLow()
+        break
+      case 'transmuteRares':
+        callbacks.onTransmuteRares?.()
         break
       case 'autoEquipBest':
         callbacks.onAutoEquipBest?.()
@@ -957,6 +963,9 @@ export function createInventoryPanel(
     const lowCount = inventory.items.filter((it) => !it.locked && (it.rarity === 'common' || it.rarity === 'magic')).length
     batchSalvageBtn.hidden = lowCount === 0
     batchSalvageBtn.textContent = `一键分解低阶 (${lowCount})`
+    const unlockedRareCount = inventory.items.filter((it) => !it.locked && it.rarity === 'rare').length
+    transmuteBtn.hidden = unlockedRareCount < TRANSMUTE_RARE_COUNT
+    transmuteBtn.textContent = `✦ 熔炼传奇 (${unlockedRareCount}/${TRANSMUTE_RARE_COUNT}稀有)`
     const cells: HTMLElement[] = []
     for (let index = 0; index < INVENTORY_CAPACITY; index += 1) {
       const item = inventory.items[index]
