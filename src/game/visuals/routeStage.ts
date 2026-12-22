@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BoxGeometry, Color, CylinderGeometry, DirectionalLight, DodecahedronGeometry,
   FogExp2, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  Object3D, OctahedronGeometry, PlaneGeometry, PointLight, RingGeometry, TorusGeometry,
+  Object3D, OctahedronGeometry, PlaneGeometry, PointLight, RingGeometry, TorusGeometry, Vector2,
 } from 'three'
 import type { BufferGeometry, Material, Scene } from 'three'
 import { BLOOD_MOON_MODIFIER, getDungeonRoute } from '../dungeon/dungeonRoutes'
@@ -54,8 +54,13 @@ export function createRouteStage(
   const brass = new MeshStandardMaterial({ color: lava ? 0xda9351 : 0xcdb2eb, metalness: 0.63, roughness: 0.38 })
   const base = new MeshStandardMaterial({ color: lava ? 0x312729 : 0x2d274a, roughness: 0.76, metalness: 0.28 })
   const slate = new MeshStandardMaterial({
-    color: lava ? 0xb48872 : 0xaba4d4, map: stone?.floorMap ?? null, bumpMap: stone?.floorBump ?? null,
-    bumpScale: 0.075, roughness: lava ? 0.71 : 0.49, metalness: lava ? 0.1 : 0.36,
+    color: lava ? 0xb48872 : 0xaba4d4,
+    map: stone?.floorMap ?? null,
+    normalMap: stone?.floorNormal ?? null,
+    normalScale: new Vector2(0.82, 0.82),
+    roughnessMap: stone?.floorRoughness ?? null,
+    roughness: lava ? 0.68 : 0.48,
+    metalness: lava ? 0.14 : 0.36,
   })
   const fire = new MeshStandardMaterial({ color: ember, emissive: ember, emissiveIntensity: 1.62 })
   const rune = new MeshBasicMaterial({

@@ -5,6 +5,7 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CircleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -26,15 +27,18 @@ import {
   PointLight,
   RingGeometry,
   Scene,
+  ShaderMaterial,
   StaticDrawUsage,
   TorusGeometry,
+  Vector2,
 } from 'three'
 import type { ArenaObstacle, ArenaWorld } from './world'
 import { BLOOD_MOON_MODIFIER, getDungeonRoute } from './dungeon/dungeonRoutes'
 import type { DungeonId } from './dungeon/types'
 import { createGothicStoneTextures } from './visuals/proceduralTextures'
 import { getCombatVfxTextures } from './visuals/runeTextures'
-import { createGodRayShaderMaterial } from './visuals/shaderVfx'
+import { createFireFlameShaderMaterial, createGodRayShaderMaterial } from './visuals/shaderVfx'
+import { pauldron, plate } from './visuals/armor'
 
 export interface EnvironmentController {
   readonly moonlight: DirectionalLight
@@ -56,10 +60,9 @@ interface InstanceSpec {
 }
 
 interface AnimatedFlame {
-  outer: Mesh
-  inner: Mesh
+  flameGroup: Group
+  flameMat: ShaderMaterial
   halo: Mesh
-  outerMat: MeshBasicMaterial
   haloMat: MeshBasicMaterial
   phase: number
   baseY: number
@@ -143,12 +146,12 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   const stoneTex = createGothicStoneTextures()
   const vfxTex = getCombatVfxTextures()
 
-  // 2. Seamless High-Res PBR Cathedral Flagstone Main Floor (high-contrast moonlit masonry!)
+  // 2. Seamless High-Res PBR Cathedral Flagstone Main Floor (true tangent-space Sobel normals!)
   const mainFloorMat = new MeshStandardMaterial({
     color: 0xb6c6de,
     map: stoneTex?.floorMap ?? null,
-    bumpMap: stoneTex?.floorBump ?? null,
-    bumpScale: 0.14,
+    normalMap: stoneTex?.floorNormal ?? null,
+    normalScale: new Vector2(0.88, 0.88),
     roughnessMap: stoneTex?.floorRoughness ?? null,
     roughness: 0.72,
     metalness: 0.18,
@@ -177,8 +180,8 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
     new MeshStandardMaterial({
       color: 0xffffff,
       map: stoneTex?.wallMap ?? null,
-      bumpMap: stoneTex?.wallBump ?? null,
-      bumpScale: 0.06,
+      normalMap: stoneTex?.wallNormal ?? null,
+      normalScale: new Vector2(0.65, 0.65),
       roughness: 0.76,
       metalness: 0.12,
     }),
@@ -190,12 +193,13 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   if (stoneTex) {
     stoneTex.runnerMap.repeat.set(1, 7)
     stoneTex.runnerBump.repeat.set(1, 7)
+    stoneTex.runnerNormal.repeat.set(1, 7)
   }
   const runnerMat = new MeshStandardMaterial({
     color: 0xffffff,
     map: stoneTex?.runnerMap ?? null,
-    bumpMap: stoneTex?.runnerBump ?? null,
-    bumpScale: 0.04,
+    normalMap: stoneTex?.runnerNormal ?? null,
+    normalScale: new Vector2(0.55, 0.55),
     roughness: 0.74,
     metalness: 0.18,
   })
@@ -246,12 +250,12 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
     rotatingSigils.push({ mesh: sigil, speed: spec.speed, mat: sigilMat, baseOpacity: spec.opacity })
   }
 
-  // 5. Chiseled Cathedral Masonry Walls & Perimeter Parapets
+  // 5. Chiseled Cathedral Masonry Walls & Perimeter Parapets (Sobel normal-mapped)
   const wallMat = new MeshStandardMaterial({
     color: 0xffffff,
     map: stoneTex?.wallMap ?? null,
-    bumpMap: stoneTex?.wallBump ?? null,
-    bumpScale: 0.12,
+    normalMap: stoneTex?.wallNormal ?? null,
+    normalScale: new Vector2(0.82, 0.82),
     roughness: 0.78,
     metalness: 0.12,
   })
@@ -261,7 +265,7 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   }
   addInstances(scene, blockGeometry, wallMat, wallBlocks, 'ruined-masonry')
 
-  // 6. Monumental Fluted Gothic Pillars (Stepped Plinth + Octagonal Shaft + Gold Collar + Capital)
+  // 6. Monumental Fluted Gothic Pillars (16-segment smooth shaft + Stepped Plinth + Gold Collar + Capital)
   const pillars = world.obstacles.filter(
     (obstacle): obstacle is Extract<ArenaObstacle, { kind: 'pillar' }> => obstacle.kind === 'pillar',
   )
@@ -273,12 +277,12 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   }))
   addInstances(
     scene,
-    new CylinderGeometry(0.74, 0.88, 1, 8),
+    new CylinderGeometry(0.74, 0.88, 1, 16),
     new MeshStandardMaterial({
       color: 0xffffff,
       map: stoneTex?.wallMap ?? null,
-      bumpMap: stoneTex?.wallBump ?? null,
-      bumpScale: 0.1,
+      normalMap: stoneTex?.wallNormal ?? null,
+      normalScale: new Vector2(0.78, 0.78),
       roughness: 0.74,
       metalness: 0.14,
     }),
@@ -312,18 +316,32 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   }))
   addInstances(scene, new DodecahedronGeometry(1, 0), wallMat, pillarCaps, 'pillar-cap-stone')
 
-  // 7. Fallen Rubble & Weathered Boulders
+  // 7. Fallen Rubble & Weathered Boulders (normal-mapped chiseled stone)
   const rocks = createRockInstances(world, random)
   addInstances(
     scene,
     new DodecahedronGeometry(1, 0),
-    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.06 }),
+    new MeshStandardMaterial({
+      color: 0xffffff,
+      map: stoneTex?.wallMap ?? null,
+      normalMap: stoneTex?.wallNormal ?? null,
+      normalScale: new Vector2(0.75, 0.75),
+      roughness: 0.88,
+      metalness: 0.08,
+    }),
     rocks,
     'fallen-rubble',
   )
 
-  // 8. Grand Outer Cathedral Architecture (Shadow-Casting Gothic Buttresses, Flying Arches, North Arch & Sky Lanterns)
-  const { banners, lanterns } = createOuterCathedralArchitecture(scene, wallMat, brassMat, random)
+  // 8. Grand Outer Cathedral Architecture (Buttresses, Flying Arches, Rose Window, Guardian Statues & Sky Lanterns)
+  const { banners, lanterns, roseWindowMat } = createOuterCathedralArchitecture(
+    scene,
+    wallMat,
+    brassMat,
+    stoneTex?.roseWindowMap ?? null,
+    random,
+  )
+  createGuardianStatues(scene, wallMat, brassMat)
 
   // 9. Upgraded Eclipsed Shrine + 10 Flickering Bronze Braziers (2 collision + 8 perimeter wall torches)
   const shrineRings = createShrine(scene, shrine, brassMat)
@@ -439,10 +457,21 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
           : dungeonId === 'eclipseSpire'
             ? 0xa864ff
             : 0xff7824
+      const flameTipHex = bloodMoon
+        ? 0x8f0a22
+        : dungeonId === 'cinderVault'
+          ? 0xb8220c
+          : dungeonId === 'eclipseSpire'
+            ? 0x4c1d96
+            : 0xb81e12
       for (const f of animatedFlames) {
-        f.outerMat.color.setHex(flameHex)
+        f.flameMat.uniforms.uMid.value.setHex(flameHex)
+        f.flameMat.uniforms.uTip.value.setHex(flameTipHex)
         f.haloMat.color.setHex(flameHex)
       }
+      roseWindowMat.color.setHex(
+        bloodMoon ? 0xff7888 : dungeonId === 'cinderVault' ? 0xffb880 : dungeonId === 'eclipseSpire' ? 0xd2b4ff : 0xffffff,
+      )
       for (let i = 0; i < rotatingSigils.length; i += 1) {
         const sigilHex = bloodMoon
           ? 0xff3b52
@@ -469,14 +498,12 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
           + Math.sin(elapsedSeconds * 12.4 + entry.phase * 1.7) * 0.06
         entry.light.intensity = entry.baseIntensity * (1 + wave)
       }
-      // Dancing brazier flames & ground light halos
+      // Animated GLSL licking fire flames & ground light halos
       for (const f of animatedFlames) {
-        const pulse = Math.sin(elapsedSeconds * 8.5 + f.phase)
-        const flick = Math.cos(elapsedSeconds * 14.2 + f.phase * 1.3)
-        f.outer.scale.set(0.68 + pulse * 0.08, 1.55 + flick * 0.22, 0.68 - pulse * 0.08)
-        f.outer.rotation.y = elapsedSeconds * 1.6 + f.phase
-        f.outer.position.y = f.baseY + pulse * 0.025
-        f.inner.scale.set(0.4 + flick * 0.05, 1.05 + pulse * 0.16, 0.4 + flick * 0.05)
+        const pulse = Math.sin(elapsedSeconds * 7.8 + f.phase)
+        f.flameMat.uniforms.uTime.value = elapsedSeconds + f.phase
+        f.flameGroup.scale.set(1 + pulse * 0.04, 1 + Math.cos(elapsedSeconds * 11.4 + f.phase) * 0.08, 1 - pulse * 0.04)
+        f.flameGroup.position.y = f.baseY + pulse * 0.015
         f.halo.scale.setScalar(1 + pulse * 0.08)
       }
       // Slowly rotating floor rune sigils
@@ -543,8 +570,13 @@ function createOuterCathedralArchitecture(
   scene: Group,
   wallMat: MeshStandardMaterial,
   brassMat: MeshStandardMaterial,
+  roseWindowMap: import('three').Texture | null,
   random: () => number,
-): { banners: Group[]; lanterns: Array<{ group: Group; baseY: number; phase: number }> } {
+): {
+  banners: Group[]
+  lanterns: Array<{ group: Group; baseY: number; phase: number }>
+  roseWindowMat: MeshBasicMaterial
+} {
   const group = new Group()
   group.name = 'outer-cathedral-architecture'
 
@@ -656,20 +688,54 @@ function createOuterCathedralArchitecture(
   }
   // Pointed Gothic arch beams connecting the two North towers
   const leftArch = new Mesh(new BoxGeometry(5.1, 0.85, 1.25), wallMat)
-  leftArch.position.set(-2.0, 8.2, -14.1)
+  leftArch.position.set(-2.0, 7.35, -14.1)
   leftArch.rotation.z = 0.36
   leftArch.castShadow = true
   group.add(leftArch)
   const rightArch = new Mesh(new BoxGeometry(5.1, 0.85, 1.25), wallMat)
-  rightArch.position.set(2.0, 8.2, -14.1)
+  rightArch.position.set(2.0, 7.35, -14.1)
   rightArch.rotation.z = -0.36
   rightArch.castShadow = true
   group.add(rightArch)
   // Radiant golden Eclipse Crest at the apex of the North Arch
   const crest = new Mesh(new TorusGeometry(0.85, 0.11, 8, 24), brassMat)
-  crest.position.set(0, 9.35, -13.95)
+  crest.position.set(0, 8.5, -13.95)
   crest.castShadow = true
   group.add(crest)
+
+  // Colossal Glowing Gothic Stained-Glass Rose Window set cleanly inside the North Arch sightline
+  const roseWindowGroup = new Group()
+  roseWindowGroup.name = 'cathedral-rose-window'
+  roseWindowGroup.position.set(0, 4.35, -13.92)
+  const roseWindowMat = new MeshBasicMaterial({
+    color: 0xffffff,
+    map: roseWindowMap,
+    transparent: true,
+    opacity: 0.94,
+    side: DoubleSide,
+  })
+  const roseGlass = new Mesh(new CircleGeometry(2.05, 32), roseWindowMat)
+  roseWindowGroup.add(roseGlass)
+  const roseStoneRim = new Mesh(new TorusGeometry(2.1, 0.18, 10, 32), wallMat)
+  roseStoneRim.castShadow = true
+  roseWindowGroup.add(roseStoneRim)
+  const roseGoldRing = new Mesh(new TorusGeometry(1.94, 0.065, 8, 32), brassMat)
+  roseGoldRing.position.z = 0.06
+  roseWindowGroup.add(roseGoldRing)
+  const roseBackGlow = new Mesh(
+    new CircleGeometry(2.38, 24),
+    new MeshBasicMaterial({
+      color: 0xdca064,
+      transparent: true,
+      opacity: 0.16,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  )
+  roseBackGlow.position.z = -0.08
+  roseWindowGroup.add(roseBackGlow)
+  group.add(roseWindowGroup)
 
   // Distant abyssal obsidian spires & jagged mountain monoliths rising from the mist
   const spireCoords: ReadonlyArray<readonly [number, number, number, number]> = [
@@ -689,7 +755,122 @@ function createOuterCathedralArchitecture(
   }
 
   scene.add(group)
-  return { banners, lanterns }
+  return { banners, lanterns, roseWindowMat }
+}
+
+/**
+ * 4 Towering Sculpted Gothic Guardian Knight Statues flanking the Sanctum perimeter,
+ * built with lofted plate armor, pauldrons, hooded heads, and grounded cathedral greatswords.
+ */
+function createGuardianStatues(
+  scene: Group,
+  wallMat: MeshStandardMaterial,
+  brassMat: MeshStandardMaterial,
+): void {
+  const statueGroup = new Group()
+  statueGroup.name = 'cathedral-guardian-statues'
+  const stoneArmorColor = 0x5c6678
+  const stoneDarkColor = 0x3b4252
+  const stoneTrimColor = 0x8690a0
+  const bladeMat = new MeshStandardMaterial({
+    color: 0x6b7485,
+    roughness: 0.54,
+    metalness: 0.45,
+  })
+
+  const placements: ReadonlyArray<readonly [number, number, number]> = [
+    [-13.5, 7.5, Math.PI / 2],
+    [13.5, 7.5, -Math.PI / 2],
+    [-13.5, -7.5, Math.PI / 2],
+    [13.5, -7.5, -Math.PI / 2],
+  ]
+
+  for (const [sx, sz, yaw] of placements) {
+    const guardian = new Group()
+    guardian.name = 'gothic-guardian-statue'
+    guardian.position.set(sx, FLOOR_TOP, sz)
+    guardian.rotation.y = yaw
+
+    // Stepped stone pedestal
+    const plinthBase = new Mesh(new BoxGeometry(1.75, 0.36, 1.75), wallMat)
+    plinthBase.position.y = 0.18
+    plinthBase.castShadow = true
+    plinthBase.receiveShadow = true
+    guardian.add(plinthBase)
+
+    const plinthMid = new Mesh(new BoxGeometry(1.38, 0.48, 1.38), wallMat)
+    plinthMid.position.y = 0.6
+    plinthMid.castShadow = true
+    plinthMid.receiveShadow = true
+    guardian.add(plinthMid)
+
+    const plinthTrim = new Mesh(new BoxGeometry(1.46, 0.08, 1.46), brassMat)
+    plinthTrim.position.y = 0.86
+    guardian.add(plinthTrim)
+
+    // Sculpted towering hooded stone knight body (scaled up for monumental cathedral silhouette)
+    const figure = new Group()
+    figure.position.y = 0.9
+    figure.scale.setScalar(1.36)
+
+    const robeBody = plate([
+      [0.0, 0.42, 0.36, 0, 0, stoneDarkColor],
+      [0.55, 0.34, 0.28, 0, 0.02, stoneArmorColor],
+      [0.92, 0.28, 0.24, 0, 0.04, stoneDarkColor],
+      [1.38, 0.42, 0.3, 0, 0.08, stoneArmorColor],
+      [1.62, 0.38, 0.26, 0, 0.06, stoneTrimColor],
+      [1.76, 0.2, 0.18, 0, 0, stoneDarkColor],
+    ], 0.075, 20)
+    robeBody.material.roughness = 0.78
+    robeBody.material.metalness = 0.18
+    robeBody.castShadow = true
+    robeBody.receiveShadow = true
+    figure.add(robeBody)
+
+    // Sculpted stone pauldrons
+    for (const side of [-1, 1]) {
+      const shoulder = pauldron(side, stoneTrimColor)
+      shoulder.material.roughness = 0.76
+      shoulder.material.metalness = 0.22
+      shoulder.position.set(side * 0.44, 1.48, 0)
+      shoulder.scale.set(1.05, 1.0, 1.0)
+      shoulder.castShadow = true
+      figure.add(shoulder)
+    }
+
+    // Hooded knight helm & visor
+    const hood = plate([
+      [1.72, 0.22, 0.24, 0, 0.04, stoneArmorColor],
+      [1.96, 0.25, 0.27, 0.01, 0.05, stoneArmorColor],
+      [2.16, 0.19, 0.22, -0.02, 0, stoneDarkColor],
+      [2.28, 0.03, 0.04, -0.08, 0, stoneDarkColor],
+    ], 0.05, 16)
+    hood.material.roughness = 0.8
+    hood.material.metalness = 0.16
+    hood.castShadow = true
+    figure.add(hood)
+
+    // Grounded two-handed cathedral greatsword planted directly in front of the knight
+    const sword = new Group()
+    sword.position.set(0, 0.02, 0.36)
+    const blade = new Mesh(new BoxGeometry(0.14, 1.38, 0.045), bladeMat)
+    blade.position.y = 0.69
+    blade.castShadow = true
+    const crossguard = new Mesh(new BoxGeometry(0.56, 0.09, 0.09), brassMat)
+    crossguard.position.y = 1.38
+    crossguard.castShadow = true
+    const grip = new Mesh(new CylinderGeometry(0.035, 0.04, 0.34, 8), wallMat)
+    grip.position.y = 1.56
+    const pommel = new Mesh(new OctahedronGeometry(0.068, 0), brassMat)
+    pommel.position.y = 1.76
+    sword.add(blade, crossguard, grip, pommel)
+    figure.add(sword)
+
+    guardian.add(figure)
+    statueGroup.add(guardian)
+  }
+
+  scene.add(statueGroup)
 }
 
 function createPerimeterBlocks(world: ArenaWorld, random: () => number): InstanceSpec[] {
@@ -920,46 +1101,40 @@ function createBrazier(
     roughness: 0.35,
     metalness: 0.8,
   })
-  const outerFlameMat = new MeshBasicMaterial({
-    color: 0xff7824,
-    transparent: true,
-    opacity: 0.88,
-    blending: AdditiveBlending,
-    depthWrite: false,
-  })
-  const innerFlameMat = new MeshBasicMaterial({
-    color: 0xfff0a8,
-    transparent: true,
-    opacity: 0.95,
-    blending: AdditiveBlending,
-    depthWrite: false,
-  })
+  const flameMat = createFireFlameShaderMaterial(0xfff4c2, 0xff7824, 0xb81e12)
 
-  const pedestal = new Mesh(new CylinderGeometry(radius * 0.78, radius * 1.05, 0.34, 8), iron)
+  const pedestal = new Mesh(new CylinderGeometry(radius * 0.78, radius * 1.05, 0.34, 12), iron)
   pedestal.position.y = 0.17
+  pedestal.castShadow = true
   brazier.add(pedestal)
 
-  const stem = new Mesh(new CylinderGeometry(radius * 0.36, radius * 0.54, height * 0.58, 8), iron)
+  const stem = new Mesh(new CylinderGeometry(radius * 0.36, radius * 0.54, height * 0.58, 12), iron)
   stem.position.y = 0.34 + height * 0.29
+  stem.castShadow = true
   brazier.add(stem)
 
-  const bowl = new Mesh(new CylinderGeometry(radius * 0.95, radius * 0.62, 0.28, 8), iron)
+  const bowl = new Mesh(new CylinderGeometry(radius * 0.95, radius * 0.62, 0.28, 12), iron)
   bowl.position.y = height * 0.74
+  bowl.castShadow = true
   brazier.add(bowl)
 
-  const rim = new Mesh(new TorusGeometry(radius * 0.94, 0.045, 6, 16), goldTrim)
+  const rim = new Mesh(new TorusGeometry(radius * 0.94, 0.045, 8, 20), goldTrim)
   rim.rotation.x = Math.PI / 2
   rim.position.y = height * 0.86
   brazier.add(rim)
 
-  const baseY = height * 0.96
-  const outer = new Mesh(new ConeGeometry(0.28, 0.68, 6), outerFlameMat)
-  outer.position.y = baseY
-  brazier.add(outer)
-
-  const inner = new Mesh(new ConeGeometry(0.16, 0.46, 5), innerFlameMat)
-  inner.position.y = baseY - 0.04
-  brazier.add(inner)
+  // Crossed 3-plane animated GLSL licking fire tongues (zero hard cone silhouette!)
+  const baseY = height * 0.88 + 0.44
+  const flameGroup = new Group()
+  flameGroup.name = 'brazier-glsl-fire'
+  flameGroup.position.y = baseY
+  const flameGeo = new PlaneGeometry(0.76, 1.08)
+  for (const rotY of [0, Math.PI / 3, (Math.PI * 2) / 3]) {
+    const sheet = new Mesh(flameGeo, flameMat)
+    sheet.rotation.y = rotY
+    flameGroup.add(sheet)
+  }
+  brazier.add(flameGroup)
 
   // Warm ambient firelight glow pool projected on the stone around the brazier
   const haloMat = new MeshBasicMaterial({
@@ -976,7 +1151,7 @@ function createBrazier(
   brazier.add(halo)
 
   scene.add(brazier)
-  return { outer, inner, halo, outerMat: outerFlameMat, haloMat, phase: index * 1.17, baseY }
+  return { flameGroup, flameMat, halo, haloMat, phase: index * 1.17, baseY }
 }
 
 function createFloorMarkings(): LineSegments {

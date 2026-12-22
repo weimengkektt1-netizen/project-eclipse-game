@@ -3,13 +3,108 @@ import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 export interface GothicStoneTextureSet {
   floorMap: CanvasTexture
   floorBump: CanvasTexture
+  floorNormal: CanvasTexture
   floorRoughness: CanvasTexture
   wallMap: CanvasTexture
   wallBump: CanvasTexture
+  wallNormal: CanvasTexture
   runnerMap: CanvasTexture
   runnerBump: CanvasTexture
+  runnerNormal: CanvasTexture
   mistMap: CanvasTexture
   barrierMap: CanvasTexture
+  roseWindowMap: CanvasTexture
+}
+
+function heightCanvasToNormalCanvas(source: HTMLCanvasElement, strength = 2.6): HTMLCanvasElement {
+  const w = source.width
+  const h = source.height
+  const srcCtx = source.getContext('2d')!
+  const out = createCanvas(w, h)!
+  const outCtx = out.getContext('2d')!
+  const src = srcCtx.getImageData(0, 0, w, h).data
+  const dst = outCtx.createImageData(w, h)
+  const at = (x: number, y: number): number => src[4 * (((y + h) % h) * w + ((x + w) % w))] / 255
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      // 3x3 Sobel filter for smooth, crisp Unity-grade tangent-space normals
+      const tl = at(x - 1, y - 1), tc = at(x, y - 1), tr = at(x + 1, y - 1)
+      const ml = at(x - 1, y), mr = at(x + 1, y)
+      const bl = at(x - 1, y + 1), bc = at(x, y + 1), br = at(x + 1, y + 1)
+      const dx = (tr + 2 * mr + br - (tl + 2 * ml + bl)) * strength
+      const dy = (bl + 2 * bc + br - (tl + 2 * tc + tr)) * strength
+      const inv = 1 / Math.hypot(dx, dy, 1)
+      const idx = 4 * (y * w + x)
+      dst.data[idx] = Math.round(((-dx * inv) * 0.5 + 0.5) * 255)
+      dst.data[idx + 1] = Math.round(((dy * inv) * 0.5 + 0.5) * 255)
+      dst.data[idx + 2] = Math.round(((inv) * 0.5 + 0.5) * 255)
+      dst.data[idx + 3] = 255
+    }
+  }
+  outCtx.putImageData(dst, 0, 0)
+  return out
+}
+
+function createRoseWindowCanvas(): HTMLCanvasElement | null {
+  const size = 256
+  const canvas = createCanvas(size, size)
+  if (!canvas) return null
+  const ctx = canvas.getContext('2d')!
+  const cx = size / 2
+  const cy = size / 2
+  ctx.clearRect(0, 0, size, size)
+
+  // Deep obsidian lead circular frame
+  const bg = ctx.createRadialGradient(cx, cy, 8, cx, cy, 122)
+  bg.addColorStop(0, '#ffe49e')
+  bg.addColorStop(0.22, '#e87838')
+  bg.addColorStop(0.5, '#6c2a8a')
+  bg.addColorStop(0.78, '#1e428c')
+  bg.addColorStop(0.95, '#0e182e')
+  bg.addColorStop(1, 'rgba(10,12,18,0)')
+  ctx.fillStyle = bg
+  ctx.beginPath()
+  ctx.arc(cx, cy, 120, 0, Math.PI * 2)
+  ctx.fill()
+
+  // 12 stained-glass gothic petals in alternating ruby, sapphire, amber & amethyst
+  const petalColors = ['#d94a38', '#3c8ce8', '#f0b84a', '#8e44d9']
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 12) * Math.PI * 2
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(a)
+    ctx.fillStyle = petalColors[i % petalColors.length]
+    ctx.globalAlpha = 0.72
+    ctx.beginPath()
+    ctx.moveTo(24, 0)
+    ctx.quadraticCurveTo(64, -22, 108, 0)
+    ctx.quadraticCurveTo(64, 22, 24, 0)
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = '#12151e'
+    ctx.lineWidth = 4
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // Concentric iron mullions + central Eclipse solar medallion
+  ctx.strokeStyle = '#12151e'
+  for (const [r, lw] of [[116, 10], [82, 5], [46, 5], [22, 4]] as const) {
+    ctx.lineWidth = lw
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  // Golden Eclipse center halo
+  ctx.fillStyle = '#0c0d14'
+  ctx.beginPath()
+  ctx.arc(cx, cy, 16, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#ffd978'
+  ctx.lineWidth = 3.5
+  ctx.stroke()
+  return canvas
 }
 
 function hash2d(x: number, y: number, seed: number): number {
@@ -371,18 +466,27 @@ export function createGothicStoneTextures(): GothicStoneTextureSet | null {
     return tex
   }
 
+  const floorNormalCanvas = heightCanvasToNormalCanvas(floorBumpCanvas, 2.8)
+  const wallNormalCanvas = heightCanvasToNormalCanvas(wallBumpCanvas, 2.6)
+  const runnerNormalCanvas = heightCanvasToNormalCanvas(runnerBumpCanvas, 1.8)
+  const roseWindowCanvas = createRoseWindowCanvas()!
+
   cachedStone = {
     floorMap: wrapTex(floorColorCanvas, true),
     floorBump: wrapTex(floorBumpCanvas, false),
+    floorNormal: wrapTex(floorNormalCanvas, false),
     floorRoughness: wrapTex(floorRoughCanvas, false),
     wallMap: wrapTex(wallColorCanvas, true),
     wallBump: wrapTex(wallBumpCanvas, false),
+    wallNormal: wrapTex(wallNormalCanvas, false),
     runnerMap: wrapTex(runnerColorCanvas, true),
     runnerBump: wrapTex(runnerBumpCanvas, false),
+    runnerNormal: wrapTex(runnerNormalCanvas, false),
     mistMap: wrapTex(mistCanvas, true),
     barrierMap: wrapTex(barrierCanvas, true),
+    roseWindowMap: wrapTex(roseWindowCanvas, true),
   }
-  for (const map of [cachedStone.floorMap, cachedStone.floorBump, cachedStone.floorRoughness]) {
+  for (const map of [cachedStone.floorMap, cachedStone.floorBump, cachedStone.floorNormal, cachedStone.floorRoughness]) {
     map.repeat.set(9, 9)
   }
   return cachedStone

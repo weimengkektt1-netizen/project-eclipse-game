@@ -339,16 +339,18 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
       ? Math.abs(Math.sin(stridePhase)) * 0.065 * moveFactor
       : breathe * 0.4
 
-  // Locomotion limb stride
+  // Locomotion limb stride + subtle heroic shoulder counter-twist & fluid sprint weight transfer
   rig.leftLeg.rotation.x = stride * 0.72
   rig.rightLeg.rotation.x = -stride * 0.72
   const kneeLift = moveFactor * 0.88
   rig.leftLeg.knee.rotation.x = dodge.active ? 0.95 : Math.max(0, -Math.cos(stridePhase)) * kneeLift
   rig.rightLeg.knee.rotation.x = dodge.active ? 0.64 : Math.max(0, Math.cos(stridePhase)) * kneeLift
-  rig.leftArm.rotation.x = -stride * 0.52
-  rig.rightArm.rotation.x = stride * 0.38
-  rig.torso.rotation.y = stride * 0.08
-  rig.torso.position.y = 0.78 + breathe * 0.6
+  rig.leftArm.rotation.x = -stride * 0.56
+  rig.rightArm.rotation.x = stride * 0.42
+  rig.torso.rotation.y = stride * 0.11 + Math.sin(elapsedTime * 1.45) * 0.025 * (1 - moveFactor)
+  rig.torso.rotation.x = moveFactor * 0.08 + breathe * 0.5
+  rig.torso.rotation.z = recoil * 0.135 - stride * 0.035 * moveFactor
+  rig.torso.position.y = 0.78 + breathe * 0.6 + Math.abs(stride) * 0.018 * moveFactor
 
   // Cape & class ambient animations
   rig.cape.rotation.x = rig.baseCapeX + moveFactor * 0.4 + (dodge.active ? 0.38 : 0)

@@ -1,5 +1,7 @@
 import { markShadowCasters } from '../visuals/sceneResources'
 import { Mantle } from '../visuals/mantle'
+import { hornGeometry, pauldron, plate } from '../visuals/armor'
+import { getArmorMetalTextures } from '../visuals/proceduralTextures'
 import {
   BoxGeometry,
   CircleGeometry,
@@ -18,6 +20,7 @@ import {
   RingGeometry,
   SphereGeometry,
   TorusGeometry,
+  Vector2,
 } from 'three'
 import { BARBARIAN_CLASS_DATA } from '../simulation/barbarian'
 import { ENEMY_DEFINITIONS } from '../simulation/enemies'
@@ -81,10 +84,13 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     emissive: baseEmissiveHex,
     emissiveIntensity: elite ? 0.24 : isArcher || isStalker || isSentinel ? 0.16 : 0.08,
   })
+  const metalNorm = getArmorMetalTextures()?.metalNormal ?? null
   const armorMaterial = new MeshStandardMaterial({
-    color: elite ? 0x26252c : isArcher ? 0x201f30 : isStalker ? 0x1a1720 : isSentinel ? 0x202630 : 0x2a2d33,
-    roughness: 0.55,
-    metalness: isSentinel ? 0.68 : 0.48,
+    color: elite ? 0x26252c : isArcher ? 0x201f30 : isStalker ? 0x1a1720 : isSentinel ? 0x222936 : 0x2c3038,
+    roughness: 0.44,
+    metalness: isSentinel ? 0.74 : 0.56,
+    normalMap: metalNorm,
+    normalScale: new Vector2(0.42, 0.42),
   })
   const boneMaterial = new MeshStandardMaterial({
     color: elite ? 0xc2aa8c : isArcher ? 0x9aa4c2 : isSentinel ? 0xd8a854 : 0x9b8974,
@@ -118,42 +124,61 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   torso.position.set(0, 0.72, 0)
   body.add(torso)
 
-  addMesh(torso, new CylinderGeometry(0.31, 0.24, 0.56, 8), bodyMaterial, [0, 0.3, 0])
-  addMesh(torso, new BoxGeometry(0.46, 0.32, 0.34), armorMaterial, [0, 0.38, 0.03])
-  // Rib/breastplate ridges & belt
-  addMesh(torso, new BoxGeometry(0.36, 0.07, 0.08), boneMaterial, [0, 0.44, 0.2])
-  addMesh(torso, new BoxGeometry(0.3, 0.06, 0.08), boneMaterial, [0, 0.32, 0.2])
-  addMesh(torso, new BoxGeometry(0.24, 0.24, 0.06), armorMaterial, [0, -0.1, 0.22])
+  // Sculpted lofted Gothic breastplate & waist tasset (replaces blocky box/cylinder torso!)
+  const torsoTrim = elite ? 0xff9442 : isSentinel ? 0xd8a854 : isArcher ? 0x8670c8 : isStalker ? 0xc92c4c : 0x8c7a68
+  const torsoPrimary = elite ? 0x3b2324 : isArcher ? 0x26223c : isStalker ? 0x1d1824 : isSentinel ? 0x283244 : 0x3a3234
+  const sculptedTorso = plate([
+    [-0.08, 0.2, 0.16, 0, 0.03, 0x181a22],
+    [0.08, 0.23, 0.19, 0, 0.05, torsoTrim],
+    [0.24, 0.29, 0.23, 0, 0.07, torsoPrimary],
+    [0.44, 0.35, 0.26, 0.01, 0.08, torsoPrimary],
+    [0.54, 0.34, 0.25, 0.01, 0.07, torsoTrim],
+    [0.62, 0.21, 0.18, 0, 0.03, 0x181a22],
+  ], 0.07, 18)
+  torso.add(sculptedTorso)
+  // Front armored tasset apron
+  addMesh(torso, new BoxGeometry(0.24, 0.26, 0.05), armorMaterial, [0, -0.1, 0.21])
 
   if (elite) {
     // Blazing molten core in chest
-    addMesh(torso, new OctahedronGeometry(0.11, 0), emberGlow, [0, 0.39, 0.24])
+    addMesh(torso, new OctahedronGeometry(0.11, 0), emberGlow, [0, 0.39, 0.26])
   }
 
-  // Horned skull head
+  // Sculpted Dark-Fantasy Helm / Hooded Skull Head
   const head = new Group()
-  head.position.set(0, 0.68, 0.08)
+  head.position.set(0, 0.66, 0.06)
   torso.add(head)
-  addMesh(head, new DodecahedronGeometry(0.22, 0), boneMaterial, [0, 0.12, 0])
-  addMesh(head, new BoxGeometry(0.18, 0.09, 0.14), boneMaterial, [0, -0.02, 0.09]) // jaw
-  addMesh(head, new BoxGeometry(0.06, 0.032, 0.04), emberGlow, [-0.075, 0.14, 0.18])
-  addMesh(head, new BoxGeometry(0.06, 0.032, 0.04), emberGlow, [0.075, 0.14, 0.18])
+  const sculptedSkull = plate([
+    [-0.02, 0.11, 0.12, 0.02, 0.02, 0x14161e],
+    [0.08, 0.17, 0.18, 0.01, 0.03, isSentinel || elite ? 0x282d38 : 0xa89a84],
+    [0.18, 0.18, 0.19, 0, 0.03, isSentinel || elite ? 0x323846 : 0xb8aa94],
+    [0.27, 0.14, 0.15, -0.01, 0.01, torsoTrim],
+    [0.32, 0.02, 0.02, -0.01, 0, torsoTrim],
+  ], 0.04, 16)
+  head.add(sculptedSkull)
+  addMesh(head, new BoxGeometry(0.068, 0.028, 0.04), emberGlow, [-0.068, 0.14, 0.175])
+  addMesh(head, new BoxGeometry(0.068, 0.028, 0.04), emberGlow, [0.068, 0.14, 0.175])
 
-  // Curved iron/bone horns or hood cowl for Archer/Stalker
+  // Curved sculpted spline horns or hooded assassin cowl
   if (isArcher || isStalker) {
-    addMesh(head, new ConeGeometry(0.28, 0.44, 6), capeMaterial, [0, 0.24, -0.04])
+    const hood = plate([
+      [0.02, 0.21, 0.22, -0.02, 0.02, isArcher ? 0x352052 : 0x521226],
+      [0.18, 0.23, 0.24, -0.04, 0.02, isArcher ? 0x352052 : 0x521226],
+      [0.34, 0.14, 0.18, -0.1, 0, isArcher ? 0x26163c : 0x3c0c1b],
+      [0.42, 0.02, 0.04, -0.16, 0, isArcher ? 0x26163c : 0x3c0c1b],
+    ], 0, 14)
+    head.add(hood)
   } else {
-    const hornHeight = elite ? 0.5 : 0.34
+    const hornScale = elite ? 0.92 : 0.68
     const hornMat = elite ? emberGlow : boneMaterial
-    const leftHorn = addMesh(head, new ConeGeometry(0.065, hornHeight, 5), hornMat, [-0.21, 0.28, -0.02])
-    leftHorn.rotation.z = 0.55
-    leftHorn.rotation.x = 0.15
-    const rightHorn = addMesh(head, new ConeGeometry(0.065, hornHeight, 5), hornMat, [0.21, 0.28, -0.02])
-    rightHorn.rotation.z = -0.55
-    rightHorn.rotation.x = 0.15
+    for (const side of [-1, 1]) {
+      const horn = new Mesh(hornGeometry(side), hornMat)
+      horn.scale.setScalar(hornScale)
+      horn.position.y = 0.02
+      head.add(horn)
+    }
     if (elite) {
-      // Central elite crown spike
-      addMesh(head, new ConeGeometry(0.07, 0.36, 5), armorMaterial, [0, 0.34, 0.04])
+      addMesh(head, new ConeGeometry(0.065, 0.36, 5), armorMaterial, [0, 0.35, 0.03])
     }
   }
 
@@ -166,14 +191,15 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     torso.add(cape)
   }
 
-  // Left arm + jagged pauldron
+  // Left arm + sculpted beveled pauldron
   const leftArm = new Group()
-  leftArm.position.set(-0.42, 0.52, 0.02)
+  leftArm.position.set(-0.38, 0.52, 0.02)
   torso.add(leftArm)
-  addMesh(leftArm, new DodecahedronGeometry(elite ? 0.2 : 0.15, 0), armorMaterial, [-0.04, 0.04, 0])
-  addMesh(leftArm, new ConeGeometry(0.055, 0.22, 5), boneMaterial, [-0.14, 0.18, 0]).rotation.z = 0.58
-  addMesh(leftArm, new CylinderGeometry(0.095, 0.085, 0.44, 6), bodyMaterial, [0, -0.22, 0])
-  addMesh(leftArm, new BoxGeometry(0.14, 0.16, 0.14), armorMaterial, [0, -0.42, 0.03])
+  const leftPauldron = pauldron(-1, torsoTrim)
+  leftPauldron.scale.setScalar(elite ? 0.96 : 0.76)
+  leftArm.add(leftPauldron)
+  addMesh(leftArm, new CylinderGeometry(0.09, 0.08, 0.44, 8), bodyMaterial, [0, -0.22, 0])
+  addMesh(leftArm, new BoxGeometry(0.13, 0.15, 0.13), armorMaterial, [0, -0.42, 0.03])
   if (elite) {
     // Spiked buckler on elite off-hand
     const buckler = addMesh(leftArm, new CylinderGeometry(0.24, 0.24, 0.06, 6), armorMaterial, [-0.15, -0.34, 0.06])
@@ -196,13 +222,14 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     addMesh(leftArm, new BoxGeometry(0.02, 0.68, 0.02), emberGlow, [-0.05, -0.36, 0.22])
   }
 
-  // Right arm + jagged cleaver / elite executioner blade / stalker twin-dagger / archer bolt
+  // Right arm + sculpted pauldron & weapon
   const rightArm = new Group()
-  rightArm.position.set(0.42, 0.52, 0.02)
+  rightArm.position.set(0.38, 0.52, 0.02)
   torso.add(rightArm)
-  addMesh(rightArm, new DodecahedronGeometry(elite ? 0.21 : 0.16, 0), armorMaterial, [0.04, 0.04, 0])
-  addMesh(rightArm, new ConeGeometry(0.055, 0.22, 5), boneMaterial, [0.14, 0.18, 0]).rotation.z = -0.58
-  addMesh(rightArm, new CylinderGeometry(0.1, 0.09, 0.44, 6), bodyMaterial, [0, -0.22, 0])
+  const rightPauldron = pauldron(1, torsoTrim)
+  rightPauldron.scale.setScalar(elite ? 0.96 : 0.76)
+  rightArm.add(rightPauldron)
+  addMesh(rightArm, new CylinderGeometry(0.092, 0.082, 0.44, 8), bodyMaterial, [0, -0.22, 0])
 
   const weapon = new Group()
   weapon.position.set(0.04, -0.42, 0.14)

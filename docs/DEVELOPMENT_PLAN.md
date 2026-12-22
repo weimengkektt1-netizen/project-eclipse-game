@@ -678,6 +678,28 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **90/90** automated unit tests across all 23 test files (`tests/gateOfMistsParity.test.ts` adds full coverage for 3D shader portals, GLSL shaders, painterly slash arcs, shockwaves, parry glints, Companion Wisp, and destructible urns).
 - Live headless Chromium 3D screenshot QA audited 8 rendered views (`1280×720` Desktop Entrance, Combat, Dual 3D Swirling Portals, Boss Arena, Tier II Cinder Vault, Tier III Eclipse Spire; `844×390` Mobile Landscape; `390×844` Mobile Portrait) with **0 console errors and 0 page errors**, catching and fixing bloom over-exposure, Fresnel god-ray edges, portal label framing, camp prop clearance, and mobile portrait spacing across a full before/after visual iteration. Physical Android hardware testing remains the only open hardware gate.
 
+## Unity-URP-Grade Rendering, Sculpted 3D Architecture & Post-Processing Overhaul — implemented, screenshot-audited & verified
+
+**Deliverables**
+
+- **True 3×3 Sobel Tangent-Space PBR Normal Maps (`proceduralTextures.ts`, `createEnvironment.ts`, `routeStage.ts`):**
+  - Replaced scalar bump maps across Cathedral flagstones, chiseled masonry walls, fallen boulders, fluted 16-sided columns, royal runner carpet, and Tier II/III decks with true tangent-space Sobel Normal Maps (`floorNormal`, `wallNormal`, `runnerNormal`), plus a procedural 256×256 jewel-toned Gothic Stained-Glass Rose Window texture (`roseWindowMap`).
+- **Unity-URP-Style Cinematic Post-Processing (`cinematicPostPass.ts`, `createGame.ts`):**
+  - Added `CinematicPostPass` inside `EffectComposer` before `OutputPass`: Filmic S-curve contrast with cool-shadow / warm-highlight split-toning (dynamically shifting crimson on Blood Moon), Unsharp-Mask micro-contrast sharpening, soft optical vignette, and radial combat Chromatic Aberration kicks on Perfect Parry, Crits, Boss Phase II, and Ultimate activation, synced on viewport resize and render quality changes.
+- **High-Detail Sculpted 3D Cathedral Architecture & GLSL Fire (`createEnvironment.ts`, `shaderVfx.ts`, `world.ts`):**
+  - Added **4 Towering Sculpted Gothic Guardian Knight Statues** flanking the courtyard perimeter using lofted `plate()` armor, `pauldron()` shoulders, hooded helms, and grounded cathedral greatswords casting diagonal moonlight shadows.
+  - Installed a **Colossal Glowing Gothic Stained-Glass Rose Window** framed directly inside the North Twin-Spire Cathedral Archway behind the Boss Arena.
+  - Replaced static cone brazier flames with animated 3-plane crossed **GLSL licking fire shaders** (`createFireFlameShaderMaterial`) that tint per Dungeon Tier & Blood Moon, and cleared the entrance rock obscuring the Reliquary chest sightline.
+- **Sculpted 3D Enemy Armor Rigs, Fluid Hero Motion & Optional Lazy GLB Loader (`createEnemyPresentation.ts`, `createPlayer.ts`, `glbLoader.ts`):**
+  - Upgraded all 5 enemy archetypes (`ashenReaver`, `ashenArcher`, `ashenStalker`, `ashenSentinel`, `ashenReaverElite`) with lofted `plate()` breastplates, beveled `pauldron()` shoulders, sculpted helms/hoods, curved `hornGeometry()` horns, and normal-mapped metal armor.
+  - Added fluid locomotion torso lean, lateral weight transfer, and shoulder counter-twist in `animatePlayerProxy`, plus a zero-initial-bundle-cost dynamic `GLTFLoader` hook (`loadOptionalGlbModel`) ready for custom `.glb` assets.
+
+**Testing & Live Screenshot Audit Completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 chunk warnings, entry JS `104.28 kB` / gzip `34.02 kB`, lazy `createGame` `415.63 kB`).
+- `npm test` passes **95/95** automated unit tests across all 24 test files (`tests/unityGradeVisuals.test.ts` adds 5 dedicated tests covering `CinematicPostPass`, GLSL fire & god-ray shaders, all 5 sculpted enemy rigs, Cathedral Rose Window / Guardian Statues / GLSL fire braziers, and headless `glbLoader` safety).
+- Live headless Chromium 3D screenshot QA re-captured and visually verified all 8 scenes (Desktop Entrance, Combat, Dual Portals, Boss Arena, Tier II, Tier III, Mobile Landscape `844×390`, Mobile Portrait `390×844`) with **0 console errors and 0 page errors**, iterating on Rose Window isometric framing, normal-mapped boulders, and unobstructed Entrance Reliquary sightline. Physical Android hardware profiling remains the only open hardware gate.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

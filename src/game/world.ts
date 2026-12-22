@@ -80,7 +80,7 @@ export const ARENA_WORLD: ArenaWorld = {
     { kind: 'rock', x: 11.4, z: 3.2, radius: 0.74, height: 1.05 },
     { kind: 'rock', x: -10.8, z: 9.4, radius: 0.62, height: 0.82 },
     { kind: 'rock', x: 11.2, z: -9.2, radius: 0.68, height: 0.9 },
-    { kind: 'rock', x: -2.2, z: 9.9, radius: 0.7, height: 0.92 },
+    { kind: 'rock', x: -8.6, z: 10.6, radius: 0.7, height: 0.92 },
     { kind: 'rock', x: 4.0, z: -10.4, radius: 0.62, height: 0.84 },
     { kind: 'shrine', x: -6.5, z: -9.2, width: 3.9, depth: 2.72, height: 4.15, rotation: 0 },
     { kind: 'brazier', x: -9.7, z: -7.6, radius: 0.42, height: 1.25 },

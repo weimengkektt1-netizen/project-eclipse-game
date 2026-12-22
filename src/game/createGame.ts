@@ -36,6 +36,8 @@ import type { CampInteractTarget } from './visuals/sanctumCamp'
 import { RoomHazardVisual } from './visuals/roomHazardVisual'
 import { WorldPortalSystem } from './visuals/worldPortals'
 import { DestructibleUrnSystem } from './visuals/destructibles'
+import { createCinematicPostPass } from './visuals/cinematicPostPass'
+import type { CinematicPostController } from './visuals/cinematicPostPass'
 import { createRoomHazard, resetRoomHazard, updateRoomHazard } from './dungeon/roomHazard'
 import { getEliteAffixDef } from './combat/eliteAffixes'
 import { createGemRevealOverlay } from './ui/gemRevealOverlay'
@@ -1438,6 +1440,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
     if (event.type === 'perfectParry') {
       triggerScreenFlash('parry')
+      cinematicPost?.triggerChromaKick(0.011)
       hitStopRemaining = Math.max(hitStopRemaining, 0.065)
       slowMoRemaining = Math.max(slowMoRemaining, 0.28)
       slowMoScale = 0.32
@@ -1502,6 +1505,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     if (event.type === 'bossPhaseTwo') {
       audioEngine.play('boss-enrage-sting')
+      cinematicPost?.triggerChromaKick(0.014)
       hitStopRemaining = Math.max(hitStopRemaining, 0.065)
       cameraShake = Math.max(cameraShake, 0.36)
       fovKick = Math.max(fovKick, 2.6)
@@ -1584,6 +1588,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
       floatingText.spawn(pPos, `${def.zhName}!`, 'banner')
       triggerScreenFlash('ultimate')
+      cinematicPost?.triggerChromaKick(0.013)
       notifications.notify(`${def.zhName}觉醒`, 'legendary', '+40% 伤害 · +25% 移速 · 霸体护盾')
       return
     }
@@ -1727,6 +1732,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     if (event.type === 'attackHit' && event.isCrit) {
       audioEngine.play('crit-hit')
+      cinematicPost?.triggerChromaKick(event.isCounterExecute ? 0.012 : 0.0055)
       addStyleScore(styleRank, event.isCounterExecute ? 36 : 10, true)
       if (activeLegendaryPowers.has('moltenExecutioner') && !event.isGemProc) {
         const hitEntity = gameState.entities.get(event.targetId)
@@ -2001,6 +2007,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   let composer: EffectComposer | null = null
   let bloomPass: UnrealBloomPass | null = null
+  let cinematicPost: CinematicPostController | null = null
   try {
     composer = new EffectComposer(renderer)
     composer.setPixelRatio(getEffectivePixelRatio())
@@ -2013,10 +2020,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       0.94,
     )
     composer.addPass(bloomPass)
+    cinematicPost = createCinematicPostPass(window.innerWidth, window.innerHeight)
+    composer.addPass(cinematicPost.pass)
     composer.addPass(new OutputPass())
   } catch {
     composer = null
     bloomPass = null
+    cinematicPost = null
   }
 
   const cameraOffset = new Vector3(5.6, 10.2, 9.8)
@@ -2186,6 +2196,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       composer.setPixelRatio(getEffectivePixelRatio())
       composer.setSize(w, h)
     }
+    cinematicPost?.setResolution(w, h)
     requestSave('settings')
     refreshInventoryPanel()
   }
@@ -3236,6 +3247,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       composer.setPixelRatio(getEffectivePixelRatio())
       composer.setSize(width, height)
     }
+    cinematicPost?.setResolution(width, height)
     syncShadows()
   }
 
@@ -3981,6 +3993,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       flashTimer = Math.max(0, flashTimer - delta)
       combatScreenFlash.style.opacity = flashTimer > 0 ? String(Math.min(1, flashTimer / 0.14)) : '0'
     }
+    cinematicPost?.setBloodMoon(Boolean(roster.bloodMoon))
+    cinematicPost?.update(delta)
   }
 
   const updatePanel = (now: number): void => {

@@ -276,3 +276,58 @@ export function createGodRayShaderMaterial(colorHex: number, baseOpacity = 0.075
     `,
   })
 }
+
+/**
+ * Animated GLSL licking flame shader for cathedral braziers & torches:
+ * white-hot incandescent core rising into swirling orange/crimson fire tongues.
+ */
+export function createFireFlameShaderMaterial(
+  coreHex = 0xfff2b8,
+  midHex = 0xff7b24,
+  tipHex = 0xb81e12,
+): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uCore: { value: new Color(coreHex) },
+      uMid: { value: new Color(midHex) },
+      uTip: { value: new Color(tipHex) },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform float uTime;
+      uniform vec3 uCore;
+      uniform vec3 uMid;
+      uniform vec3 uTip;
+      ${GLSL_NOISE_LIB}
+      void main() {
+        vec2 uv = vUv;
+        float x = (uv.x - 0.5) * 2.0;
+        float sway = sin(uv.y * 5.0 - uTime * 7.5) * 0.16 * uv.y;
+        float n = fbm(vec2((x + sway) * 2.6, uv.y * 3.4 - uTime * 3.6));
+
+        // Teardrop flame silhouette eroded by upward-flowing noise
+        float width = mix(0.86, 0.08, pow(uv.y, 0.78));
+        float shape = 1.0 - smoothstep(width * 0.25, width, abs(x + sway) + (n - 0.45) * 0.48);
+        float baseMask = smoothstep(0.0, 0.14, uv.y) * (1.0 - smoothstep(0.76, 1.0, uv.y));
+        float fire = shape * baseMask;
+        if (fire < 0.03) discard;
+
+        vec3 col = mix(uTip, uMid, smoothstep(0.15, 0.62, fire));
+        col = mix(col, uCore * 1.35, smoothstep(0.58, 0.92, fire) * (1.0 - uv.y * 0.55));
+        gl_FragColor = vec4(col, clamp(fire * 1.25, 0.0, 0.96));
+      }
+    `,
+  })
+}
