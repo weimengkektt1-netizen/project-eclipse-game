@@ -1,11 +1,14 @@
 import {
+  AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
-  DodecahedronGeometry,
   DirectionalLight,
+  DodecahedronGeometry,
+  DoubleSide,
   FogExp2,
   Group,
   HemisphereLight,
@@ -13,10 +16,13 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  OctahedronGeometry,
   PlaneGeometry,
   PointLight,
+  RingGeometry,
   Scene,
   StaticDrawUsage,
   TorusGeometry,
@@ -25,6 +31,7 @@ import type { ArenaObstacle, ArenaWorld } from './world'
 import { BLOOD_MOON_MODIFIER, getDungeonRoute } from './dungeon/dungeonRoutes'
 import type { DungeonId } from './dungeon/types'
 import { createGothicStoneTextures } from './visuals/proceduralTextures'
+import { getCombatVfxTextures } from './visuals/runeTextures'
 
 export interface EnvironmentController {
   setAtmosphere(dungeonId: DungeonId, bloodMoon?: boolean): void
@@ -32,10 +39,10 @@ export interface EnvironmentController {
 }
 
 const FLOOR_TOP = 0
-const TILE_THICKNESS = 0.16
-const TILE_COLORS = [0x363a40, 0x414047, 0x34383b, 0x49443f, 0x3c4145, 0x302f34]
-const WALL_COLORS = [0x45464a, 0x505054, 0x3a3d42, 0x55514b]
-const ROCK_COLORS = [0x45464a, 0x514d48, 0x393c42, 0x5a554e]
+const TILE_THICKNESS = 0.08
+const TILE_COLORS = [0x8c96a8, 0x9aa2b0, 0x7e8899, 0xa39c94, 0x8892a4, 0x767f90]
+const WALL_COLORS = [0x788090, 0x868c98, 0x6c7484, 0x928c84]
+const ROCK_COLORS = [0x6e7482, 0x7c7874, 0x626a78, 0x868078]
 
 interface InstanceSpec {
   position: [number, number, number]
@@ -44,61 +51,106 @@ interface InstanceSpec {
   color: number
 }
 
+interface AnimatedFlame {
+  outer: Mesh
+  inner: Mesh
+  halo: Mesh
+  phase: number
+  baseY: number
+}
+
+interface AnimatedMist {
+  mesh: Mesh
+  baseX: number
+  baseZ: number
+  driftSpeed: number
+  rotSpeed: number
+  phase: number
+}
+
+interface AnimatedLight {
+  light: PointLight
+  baseIntensity: number
+  phase: number
+}
+
 export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentController {
-  const backgroundColor = new Color(0x0d1219)
-  const fog = new FogExp2(0x0d1219, 0.023)
+  const backgroundColor = new Color(0x111a26)
+  const fog = new FogExp2(0x111a26, 0.0185)
   scene.background = backgroundColor
   scene.fog = fog
 
-  const hemiLight = new HemisphereLight(0xb8c5d0, 0x1b1b20, 1.15)
+  // 1. Cinematic Three-Point Cathedral Lighting (Cool Moonlit Key + Silver Rim + Warm Fire Fill)
+  const hemiLight = new HemisphereLight(0xcce0f5, 0x262c3d, 1.48)
   scene.add(hemiLight)
 
-  const moonlight = new DirectionalLight(0xc5d1dc, 2.05)
-  moonlight.position.set(-7, 17, 8)
+  const moonlight = new DirectionalLight(0xdbe9fa, 2.35)
+  moonlight.position.set(-8, 19, 10)
   scene.add(moonlight)
+
+  const rimLight = new DirectionalLight(0x7ca6e8, 1.05)
+  rimLight.position.set(11, 10, -13)
+  scene.add(rimLight)
+
+  const animatedLights: AnimatedLight[] = []
+  const addFlickerLight = (x: number, y: number, z: number, color: number, intensity: number, distance: number, phase: number): PointLight => {
+    const light = new PointLight(color, intensity, distance, 1.75)
+    light.position.set(x, y, z)
+    scene.add(light)
+    animatedLights.push({ light, baseIntensity: intensity, phase })
+    return light
+  }
 
   const shrine = world.obstacles.find(
     (obstacle): obstacle is Extract<ArenaObstacle, { kind: 'shrine' }> => obstacle.kind === 'shrine',
   )
-  const shrineGlow = new PointLight(0xe4a36f, 23, 18, 2)
-  shrineGlow.position.set(shrine?.x ?? 0, 3.2, (shrine?.z ?? -8.7) + 1.2)
-  scene.add(shrineGlow)
-
-  const groundMaterial = new MeshStandardMaterial({
-    color: 0x181b20,
-    roughness: 0.98,
-    metalness: 0.02,
-  })
-  const ground = new Mesh(new PlaneGeometry(34, 31), groundMaterial)
-  ground.name = 'arena-underfloor'
-  ground.rotation.x = -Math.PI / 2
-  ground.position.y = -0.18
-  scene.add(ground)
+  const shrineGlow = addFlickerLight(shrine?.x ?? -6.5, 3.4, (shrine?.z ?? -9.2) + 1.2, 0xffa85c, 28, 22, 0.3)
+  // Warm firelight pools across Entrance, Ashen Court, Warden Approach, and Boss Sanctum
+  const corridorLights: PointLight[] = [
+    addFlickerLight(0, 3.6, 9.2, 0xffae62, 18, 16, 1.1),
+    addFlickerLight(-6.2, 3.2, 3.4, 0xff9b4a, 20, 17, 2.2),
+    addFlickerLight(6.2, 3.2, 3.4, 0xff9b4a, 20, 17, 3.4),
+    addFlickerLight(0, 3.4, -3.2, 0xffa654, 19, 17, 4.7),
+    addFlickerLight(0, 4.2, -9.0, 0xff7b42, 26, 20, 5.9),
+  ]
 
   const random = createRandom(0x1ec11)
   const blockGeometry = new BoxGeometry(1, 1, 1)
   const stoneTex = createGothicStoneTextures()
+  const vfxTex = getCombatVfxTextures()
 
-  const tiles = createTileInstances(world, random)
-  addInstances(
-    scene,
-    blockGeometry,
-    new MeshStandardMaterial({
-      color: 0xffffff,
-      map: stoneTex?.floorMap ?? null,
-      bumpMap: stoneTex?.floorBump ?? null,
-      bumpScale: 0.08,
-      roughness: 0.84,
-      metalness: 0.06,
-    }),
-    tiles,
-    'broken-stone-floor',
-  )
-
-  const wallBlocks = createPerimeterBlocks(world, random)
-  for (const obstacle of world.obstacles) {
-    if (obstacle.kind === 'wall') wallBlocks.push(...createWallBlocks(obstacle, random))
+  // 2. Seamless High-Res PBR Cathedral Flagstone Main Floor (no dark void cracks!)
+  if (stoneTex) {
+    stoneTex.floorMap.repeat.set(9, 9)
+    stoneTex.floorBump.repeat.set(9, 9)
+    stoneTex.floorRoughness.repeat.set(9, 9)
   }
+  const mainFloorMat = new MeshStandardMaterial({
+    color: 0xa4b0c4,
+    map: stoneTex?.floorMap ?? null,
+    bumpMap: stoneTex?.floorBump ?? null,
+    bumpScale: 0.09,
+    roughnessMap: stoneTex?.floorRoughness ?? null,
+    roughness: 0.78,
+    metalness: 0.14,
+  })
+  const mainFloor = new Mesh(new PlaneGeometry(30, 28), mainFloorMat)
+  mainFloor.name = 'cathedral-main-floor'
+  mainFloor.rotation.x = -Math.PI / 2
+  mainFloor.position.y = FLOOR_TOP - 0.015
+  scene.add(mainFloor)
+
+  // Deep misty abyss floor far below the cathedral terrace
+  const abyssPlane = new Mesh(
+    new PlaneGeometry(120, 120),
+    new MeshBasicMaterial({ color: 0x0a101a }),
+  )
+  abyssPlane.rotation.x = -Math.PI / 2
+  abyssPlane.position.y = -5.5
+  scene.add(abyssPlane)
+
+  // Subtle carved stone relief accents (low-profile flagstones adding 3D depth without black grid gaps)
+  const accentTiles = createAccentTileInstances(world, random)
   addInstances(
     scene,
     blockGeometry,
@@ -106,14 +158,89 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
       color: 0xffffff,
       map: stoneTex?.wallMap ?? null,
       bumpMap: stoneTex?.wallBump ?? null,
-      bumpScale: 0.11,
-      roughness: 0.82,
-      metalness: 0.08,
+      bumpScale: 0.06,
+      roughness: 0.76,
+      metalness: 0.12,
     }),
-    wallBlocks,
-    'ruined-masonry',
+    accentTiles,
+    'broken-stone-floor',
   )
 
+  // 3. Royal Crimson & Burnished Gold Sanctum Processional Runner Carpet (Entrance -> Boss)
+  if (stoneTex) {
+    stoneTex.runnerMap.repeat.set(1, 7)
+    stoneTex.runnerBump.repeat.set(1, 7)
+  }
+  const runnerMat = new MeshStandardMaterial({
+    color: 0xffffff,
+    map: stoneTex?.runnerMap ?? null,
+    bumpMap: stoneTex?.runnerBump ?? null,
+    bumpScale: 0.04,
+    roughness: 0.74,
+    metalness: 0.18,
+  })
+  const runnerMesh = new Mesh(new PlaneGeometry(3.15, 22.8), runnerMat)
+  runnerMesh.name = 'sanctum-royal-runner'
+  runnerMesh.rotation.x = -Math.PI / 2
+  runnerMesh.position.set(0, FLOOR_TOP + 0.008, -0.1)
+  scene.add(runnerMesh)
+
+  // Burnished brass curb rails flanking the runner carpet
+  const brassMat = new MeshStandardMaterial({
+    color: 0xc89a4e,
+    roughness: 0.36,
+    metalness: 0.78,
+    emissive: 0x3a2408,
+    emissiveIntensity: 0.25,
+  })
+  for (const side of [-1, 1]) {
+    const rail = new Mesh(new BoxGeometry(0.1, 0.035, 22.8), brassMat)
+    rail.position.set(side * 1.62, FLOOR_TOP + 0.015, -0.1)
+    scene.add(rail)
+  }
+
+  // 4. Embedded Glowing Gothic Floor Sigils (Entrance, Court, Approach, Colossal Boss Array)
+  const rotatingSigils: Array<{ mesh: Mesh; speed: number; mat: MeshBasicMaterial; baseOpacity: number }> = []
+  const sigilSpecs = [
+    { z: 8.3, radius: 2.35, color: 0x8cc8ff, opacity: 0.34, speed: 0.14 },
+    { z: 3.2, radius: 3.15, color: 0xf4b25e, opacity: 0.32, speed: -0.11 },
+    { z: -3.2, radius: 3.15, color: 0xffa04a, opacity: 0.36, speed: 0.13 },
+    { z: -8.6, radius: 4.35, color: 0xff5a42, opacity: 0.52, speed: -0.18 },
+  ]
+  for (const spec of sigilSpecs) {
+    const sigilMat = new MeshBasicMaterial({
+      color: spec.color,
+      map: vfxTex?.runeCircle ?? null,
+      transparent: true,
+      opacity: spec.opacity,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    })
+    const sigil = new Mesh(new PlaneGeometry(spec.radius * 2, spec.radius * 2), sigilMat)
+    sigil.rotation.x = -Math.PI / 2
+    sigil.position.set(0, FLOOR_TOP + 0.018, spec.z)
+    sigil.name = `floor-sigil-${spec.z}`
+    scene.add(sigil)
+    rotatingSigils.push({ mesh: sigil, speed: spec.speed, mat: sigilMat, baseOpacity: spec.opacity })
+  }
+
+  // 5. Chiseled Cathedral Masonry Walls & Perimeter Parapets
+  const wallMat = new MeshStandardMaterial({
+    color: 0xffffff,
+    map: stoneTex?.wallMap ?? null,
+    bumpMap: stoneTex?.wallBump ?? null,
+    bumpScale: 0.12,
+    roughness: 0.78,
+    metalness: 0.12,
+  })
+  const wallBlocks = createPerimeterBlocks(world, random)
+  for (const obstacle of world.obstacles) {
+    if (obstacle.kind === 'wall') wallBlocks.push(...createWallBlocks(obstacle, random))
+  }
+  addInstances(scene, blockGeometry, wallMat, wallBlocks, 'ruined-masonry')
+
+  // 6. Monumental Fluted Gothic Pillars (Stepped Plinth + Octagonal Shaft + Gold Collar + Capital)
   const pillars = world.obstacles.filter(
     (obstacle): obstacle is Extract<ArenaObstacle, { kind: 'pillar' }> => obstacle.kind === 'pillar',
   )
@@ -125,48 +252,113 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
   }))
   addInstances(
     scene,
-    new CylinderGeometry(0.72, 0.95, 1, 7),
+    new CylinderGeometry(0.74, 0.88, 1, 8),
     new MeshStandardMaterial({
       color: 0xffffff,
       map: stoneTex?.wallMap ?? null,
       bumpMap: stoneTex?.wallBump ?? null,
-      bumpScale: 0.09,
-      roughness: 0.84,
-      metalness: 0.07,
+      bumpScale: 0.1,
+      roughness: 0.74,
+      metalness: 0.14,
     }),
     pillarInstances,
     'broken-pillars',
   )
+  // Stepped stone bases + gilded bronze collars for every pillar
+  const pillarPlinths = pillars.map((pillar): InstanceSpec => ({
+    position: [pillar.x, FLOOR_TOP + 0.16, pillar.z],
+    scale: [pillar.radius * 2.15, 0.34, pillar.radius * 2.15],
+    rotationY: 0,
+    color: 0x5c6472,
+  }))
+  addInstances(scene, blockGeometry, wallMat, pillarPlinths, 'pillar-plinths')
 
-  const pillarCaps = pillars
-    .filter((_, index) => index % 2 === 0)
-    .map((pillar, index): InstanceSpec => ({
-      position: [pillar.x, FLOOR_TOP + pillar.height - 0.08, pillar.z],
-      scale: [pillar.radius * 1.05, 0.18, pillar.radius * 1.05],
-      rotationY: index * 0.31,
-      color: WALL_COLORS[(index + 1) % WALL_COLORS.length],
-    }))
-  addInstances(
-    scene,
-    new DodecahedronGeometry(1, 0),
-    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0.02 }),
-    pillarCaps,
-    'pillar-cap-stone',
-  )
+  const pillarCollars = pillars.map((pillar): InstanceSpec => ({
+    position: [pillar.x, FLOOR_TOP + pillar.height * 0.72, pillar.z],
+    scale: [pillar.radius * 0.96, pillar.radius * 0.96, 1],
+    rotationY: 0,
+    color: 0xdca756,
+  }))
+  const collarGeo = new TorusGeometry(1, 0.085, 6, 16)
+  collarGeo.rotateX(Math.PI / 2)
+  addInstances(scene, collarGeo, brassMat, pillarCollars, 'pillar-gold-collars')
 
+  const pillarCaps = pillars.map((pillar, index): InstanceSpec => ({
+    position: [pillar.x, FLOOR_TOP + pillar.height - 0.06, pillar.z],
+    scale: [pillar.radius * 1.15, 0.24, pillar.radius * 1.15],
+    rotationY: index * 0.31,
+    color: WALL_COLORS[(index + 1) % WALL_COLORS.length],
+  }))
+  addInstances(scene, new DodecahedronGeometry(1, 0), wallMat, pillarCaps, 'pillar-cap-stone')
+
+  // 7. Fallen Rubble & Weathered Boulders
   const rocks = createRockInstances(world, random)
   addInstances(
     scene,
     new DodecahedronGeometry(1, 0),
-    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0.025 }),
+    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.06 }),
     rocks,
     'fallen-rubble',
   )
 
-  createShrine(scene, shrine)
+  // 8. Grand Outer Cathedral Architecture (Towering Gothic Buttresses, North Sanctum Arch, Monoliths & Banners)
+  const banners = createOuterCathedralArchitecture(scene, wallMat, brassMat, random)
+
+  // 9. Upgraded Eclipsed Shrine + 10 Flickering Bronze Braziers (2 collision + 8 perimeter wall torches)
+  const shrineRings = createShrine(scene, shrine, brassMat)
+  const animatedFlames: AnimatedFlame[] = []
   for (const obstacle of world.obstacles) {
-    if (obstacle.kind === 'brazier') createBrazier(scene, obstacle)
+    if (obstacle.kind === 'brazier') {
+      animatedFlames.push(createBrazier(scene, obstacle.x, obstacle.z, obstacle.radius, obstacle.height, animatedFlames.length))
+    }
   }
+  const perimeterBraziers: ReadonlyArray<readonly [number, number]> = [
+    [-4.3, 10.6],
+    [4.3, 10.6],
+    [-11.6, 5.2],
+    [11.6, 5.2],
+    [-11.6, -1.2],
+    [11.6, -1.2],
+    [-4.8, -10.8],
+    [4.8, -10.8],
+  ]
+  for (const [bx, bz] of perimeterBraziers) {
+    animatedFlames.push(createBrazier(scene, bx, bz, 0.36, 1.38, animatedFlames.length))
+  }
+
+  // 10. Volumetric Drifting Mist Clouds around the Abyss & Cathedral Rim
+  const mistMat = new MeshBasicMaterial({
+    color: 0x7098c4,
+    map: stoneTex?.mistMap ?? null,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const animatedMists: AnimatedMist[] = []
+  const mistGeo = new PlaneGeometry(1, 1)
+  mistGeo.rotateX(-Math.PI / 2)
+  for (let i = 0; i < 24; i += 1) {
+    const angle = (i / 24) * Math.PI * 2
+    const ringRadius = i % 2 === 0 ? 15.8 : 19.5
+    const mx = Math.cos(angle) * ringRadius * 1.05
+    const mz = Math.sin(angle) * ringRadius * 0.95
+    const mesh = new Mesh(mistGeo, mistMat)
+    const size = 9 + (i % 4) * 3.2
+    mesh.scale.set(size, 1, size)
+    mesh.position.set(mx, -0.35 + (i % 3) * 0.55, mz)
+    mesh.rotation.y = random() * Math.PI * 2
+    scene.add(mesh)
+    animatedMists.push({
+      mesh,
+      baseX: mx,
+      baseZ: mz,
+      driftSpeed: 0.16 + (i % 5) * 0.045,
+      rotSpeed: (i % 2 === 0 ? 1 : -1) * (0.04 + (i % 3) * 0.015),
+      phase: i * 1.3,
+    })
+  }
+
   scene.add(createFloorMarkings())
 
   return {
@@ -179,18 +371,73 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
       hemiLight.groundColor.setHex(atmosphere.hemiGround)
       moonlight.color.setHex(atmosphere.keyLight)
       shrineGlow.color.setHex(atmosphere.shrineGlow)
+      for (const l of corridorLights) l.color.setHex(atmosphere.shrineGlow)
+
+      // Tint rim light, mist clouds, and floor mood to match each Dungeon Tier
+      const mistTint = bloodMoon
+        ? 0xa83844
+        : dungeonId === 'cinderVault'
+          ? 0xc46c44
+          : dungeonId === 'eclipseSpire'
+            ? 0x8662c8
+            : 0x6c96c4
+      mistMat.color.setHex(mistTint)
+      rimLight.color.setHex(
+        bloodMoon ? 0xe66472 : dungeonId === 'cinderVault' ? 0xf59664 : dungeonId === 'eclipseSpire' ? 0xb084ff : 0x82b0f0,
+      )
+      mainFloorMat.color.setHex(
+        bloodMoon ? 0xa8868c : dungeonId === 'cinderVault' ? 0xb49688 : dungeonId === 'eclipseSpire' ? 0x9c96ba : 0xa6b2c6,
+      )
     },
     update(elapsedSeconds: number) {
-      shrineGlow.intensity = 22 + Math.sin(elapsedSeconds * 5.2) * 3.2 + Math.sin(elapsedSeconds * 11.7) * 1.4
+      // Organic warm firelight flicker across all 6 cathedral light pools
+      for (const entry of animatedLights) {
+        const wave = Math.sin(elapsedSeconds * 5.6 + entry.phase) * 0.13
+          + Math.sin(elapsedSeconds * 12.4 + entry.phase * 1.7) * 0.06
+        entry.light.intensity = entry.baseIntensity * (1 + wave)
+      }
+      // Dancing brazier flames & ground light halos
+      for (const f of animatedFlames) {
+        const pulse = Math.sin(elapsedSeconds * 8.5 + f.phase)
+        const flick = Math.cos(elapsedSeconds * 14.2 + f.phase * 1.3)
+        f.outer.scale.set(0.68 + pulse * 0.08, 1.55 + flick * 0.22, 0.68 - pulse * 0.08)
+        f.outer.rotation.y = elapsedSeconds * 1.6 + f.phase
+        f.outer.position.y = f.baseY + pulse * 0.025
+        f.inner.scale.set(0.4 + flick * 0.05, 1.05 + pulse * 0.16, 0.4 + flick * 0.05)
+        f.halo.scale.setScalar(1 + pulse * 0.08)
+      }
+      // Slowly rotating floor rune sigils
+      for (const s of rotatingSigils) {
+        s.mesh.rotation.z = elapsedSeconds * s.speed
+        s.mat.opacity = s.baseOpacity * (0.86 + Math.sin(elapsedSeconds * 2.2 + s.speed * 10) * 0.14)
+      }
+      // Shrine celestial rings & shard bob
+      if (shrineRings) {
+        shrineRings.ringA.rotation.z = elapsedSeconds * 0.65
+        shrineRings.ringB.rotation.x = Math.PI / 2 + Math.sin(elapsedSeconds * 0.9) * 0.32
+        shrineRings.ringB.rotation.z = -elapsedSeconds * 0.85
+        shrineRings.shard.position.y = 2.35 + Math.sin(elapsedSeconds * 2.1) * 0.12
+        shrineRings.shard.rotation.y = elapsedSeconds * 0.8
+      }
+      // Gently swaying cathedral banners
+      for (let i = 0; i < banners.length; i += 1) {
+        banners[i].rotation.x = 0.06 + Math.sin(elapsedSeconds * 1.9 + i * 0.9) * 0.08
+      }
+      // Volumetric drifting ground mist
+      for (const m of animatedMists) {
+        m.mesh.position.x = m.baseX + Math.sin(elapsedSeconds * m.driftSpeed + m.phase) * 1.4
+        m.mesh.position.z = m.baseZ + Math.cos(elapsedSeconds * m.driftSpeed * 0.8 + m.phase) * 1.1
+        m.mesh.rotation.y = m.phase + elapsedSeconds * m.rotSpeed
+      }
     },
   }
 }
 
-function createTileInstances(world: ArenaWorld, random: () => number): InstanceSpec[] {
+function createAccentTileInstances(world: ArenaWorld, random: () => number): InstanceSpec[] {
   const instances: InstanceSpec[] = []
-  const columns = 17
-  const rows = 16
-  const spacing = 1.55
+  const columns = 15
+  const rows = 14
+  const spacing = 1.75
   const startX = -(columns - 1) * spacing / 2
   const startZ = -(rows - 1) * spacing / 2
 
@@ -198,20 +445,129 @@ function createTileInstances(world: ArenaWorld, random: () => number): InstanceS
     for (let column = 0; column < columns; column += 1) {
       const x = startX + column * spacing
       const z = startZ + row * spacing
-      if (Math.abs(x) > world.bounds.maxX + 0.4 || Math.abs(z) > world.bounds.maxZ + 0.4) continue
-      if ((row * 17 + column * 29) % 47 === 9 && (Math.abs(x) > 5 || Math.abs(z) > 5)) continue
+      if (Math.abs(x) < 2.2) continue // keep central gilded runner clean
+      if (Math.abs(x) > world.bounds.maxX - 0.3 || Math.abs(z) > world.bounds.maxZ - 0.3) continue
+      if ((row * 13 + column * 19) % 5 !== 0) continue
 
-      const tileHeight = TILE_THICKNESS * (0.82 + random() * 0.34)
+      const tileHeight = TILE_THICKNESS * (0.65 + random() * 0.4)
       instances.push({
-        position: [x, FLOOR_TOP - tileHeight / 2, z],
-        scale: [1.46 + random() * 0.045, tileHeight, 1.43 + random() * 0.07],
-        rotationY: (random() - 0.5) * 0.035,
+        position: [x, FLOOR_TOP - tileHeight / 2 + 0.012, z],
+        scale: [1.35 + random() * 0.25, tileHeight, 1.35 + random() * 0.25],
+        rotationY: (random() - 0.5) * 0.04,
         color: TILE_COLORS[Math.floor(random() * TILE_COLORS.length)],
       })
     }
   }
-
   return instances
+}
+
+function createOuterCathedralArchitecture(
+  scene: Scene,
+  wallMat: MeshStandardMaterial,
+  brassMat: MeshStandardMaterial,
+  random: () => number,
+): Group[] {
+  const group = new Group()
+  group.name = 'outer-cathedral-architecture'
+
+  const bannerMat = new MeshStandardMaterial({
+    color: 0x7c1c28,
+    roughness: 0.82,
+    metalness: 0.12,
+    side: DoubleSide,
+  })
+  const monolithMat = new MeshStandardMaterial({
+    color: 0x2a3140,
+    roughness: 0.84,
+    metalness: 0.18,
+  })
+
+  const banners: Group[] = []
+
+  // Towering Gothic Buttress Columns flanking East & West outer rims (x = ±14.8)
+  for (const side of [-1, 1]) {
+    for (const z of [-10, -5, 0, 5, 10]) {
+      const h = 6.2 + (Math.abs(z) === 10 ? 1.8 : random() * 1.4)
+      const col = new Mesh(new BoxGeometry(1.15, h, 1.15), wallMat)
+      col.position.set(side * 14.8, h / 2 - 0.4, z)
+      group.add(col)
+
+      // Tapered gothic pinnacle spire on top of each buttress
+      const spire = new Mesh(new ConeGeometry(0.72, 2.2, 4), wallMat)
+      spire.rotation.y = Math.PI / 4
+      spire.position.set(side * 14.8, h + 0.65, z)
+      group.add(spire)
+
+      // Burnished gold trim ring halfway up
+      const trim = new Mesh(new BoxGeometry(1.3, 0.16, 1.3), brassMat)
+      trim.position.set(side * 14.8, 3.2, z)
+      group.add(trim)
+
+      // Hanging crimson-gold cathedral banner facing inward
+      if (Math.abs(z) <= 5) {
+        const bannerPivot = new Group()
+        bannerPivot.position.set(side * 14.1, 4.4, z)
+        bannerPivot.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2
+        const cloth = new Mesh(new PlaneGeometry(0.95, 2.65), bannerMat)
+        cloth.position.y = -1.32
+        const goldBar = new Mesh(new BoxGeometry(1.15, 0.1, 0.1), brassMat)
+        const goldHem = new Mesh(new BoxGeometry(0.95, 0.08, 0.04), brassMat)
+        goldHem.position.y = -2.58
+        bannerPivot.add(cloth, goldBar, goldHem)
+        group.add(bannerPivot)
+        banners.push(bannerPivot)
+      }
+    }
+  }
+
+  // Grand North Sanctum Twin-Spire Cathedral Archway framing the Boss & Exit Portal (z = -14.1)
+  for (const x of [-4.2, 4.2]) {
+    const tower = new Mesh(new BoxGeometry(1.65, 9.2, 1.65), wallMat)
+    tower.position.set(x, 4.2, -14.1)
+    group.add(tower)
+
+    const cap = new Mesh(new ConeGeometry(1.1, 2.9, 4), wallMat)
+    cap.rotation.y = Math.PI / 4
+    cap.position.set(x, 10.2, -14.1)
+    group.add(cap)
+
+    const goldRing = new Mesh(new BoxGeometry(1.85, 0.22, 1.85), brassMat)
+    goldRing.position.set(x, 6.4, -14.1)
+    group.add(goldRing)
+  }
+  // Pointed Gothic arch beams connecting the two North towers
+  const leftArch = new Mesh(new BoxGeometry(5.1, 0.85, 1.25), wallMat)
+  leftArch.position.set(-2.0, 8.2, -14.1)
+  leftArch.rotation.z = 0.36
+  group.add(leftArch)
+  const rightArch = new Mesh(new BoxGeometry(5.1, 0.85, 1.25), wallMat)
+  rightArch.position.set(2.0, 8.2, -14.1)
+  rightArch.rotation.z = -0.36
+  group.add(rightArch)
+  // Radiant golden Eclipse Crest at the apex of the North Arch
+  const crest = new Mesh(new TorusGeometry(0.85, 0.11, 8, 24), brassMat)
+  crest.position.set(0, 9.35, -13.95)
+  group.add(crest)
+
+  // Distant abyssal obsidian spires & jagged mountain monoliths rising from the mist
+  const spireCoords: ReadonlyArray<readonly [number, number, number, number]> = [
+    [-21, -17, 3.2, 16],
+    [-12, -21, 2.8, 19],
+    [0, -23, 3.8, 22],
+    [13, -20, 3.0, 18],
+    [22, -15, 3.4, 15],
+    [-22, 2, 2.6, 13],
+    [22, 3, 2.9, 14],
+  ]
+  for (const [sx, sz, rad, h] of spireCoords) {
+    const spire = new Mesh(new ConeGeometry(rad, h, 5), monolithMat)
+    spire.position.set(sx, h * 0.34 - 4.5, sz)
+    spire.rotation.y = random() * Math.PI
+    group.add(spire)
+  }
+
+  scene.add(group)
+  return banners
 }
 
 function createPerimeterBlocks(world: ArenaWorld, random: () => number): InstanceSpec[] {
@@ -231,10 +587,12 @@ function createPerimeterBlocks(world: ArenaWorld, random: () => number): Instanc
     const segmentWidth = side.length / segmentCount
 
     for (let index = 0; index < segmentCount; index += 1) {
+      // Leave clean dramatic view opening at the north archway center
+      if (sideIndex === 0 && Math.abs(-side.length / 2 + (index + 0.5) * segmentWidth) < 2.2) continue
       if ((index + sideIndex * 3) % 13 === 5 || (index + sideIndex * 5) % 17 === 9) continue
 
       const along = -side.length / 2 + (index + 0.5) * segmentWidth
-      const height = 1.25 + random() * 1.35
+      const height = 1.25 + random() * 1.25
       const alongX = side.rotationY === 0 ? along : 0
       const alongZ = side.rotationY === 0 ? 0 : along
       const baseX = side.centerX + alongX
@@ -243,16 +601,16 @@ function createPerimeterBlocks(world: ArenaWorld, random: () => number): Instanc
       blocks.push({
         position: [baseX, FLOOR_TOP + height / 2 - 0.04, baseZ],
         scale: [segmentWidth * (0.9 + random() * 0.08), height, 1.15],
-        rotationY: side.rotationY + (random() - 0.5) * 0.04,
+        rotationY: side.rotationY + (random() - 0.5) * 0.03,
         color: WALL_COLORS[Math.floor(random() * WALL_COLORS.length)],
       })
 
       if (index % 3 === 1) {
-        const upperHeight = 0.38 + random() * 0.55
+        const upperHeight = 0.36 + random() * 0.5
         blocks.push({
           position: [baseX, FLOOR_TOP + height + upperHeight / 2 - 0.02, baseZ],
-          scale: [segmentWidth * (0.42 + random() * 0.18), upperHeight, 0.98],
-          rotationY: side.rotationY + (random() - 0.5) * 0.08,
+          scale: [segmentWidth * (0.44 + random() * 0.16), upperHeight, 0.98],
+          rotationY: side.rotationY + (random() - 0.5) * 0.06,
           color: WALL_COLORS[Math.floor(random() * WALL_COLORS.length)],
         })
       }
@@ -274,20 +632,20 @@ function createWallBlocks(
 
   for (let index = 0; index < segmentCount; index += 1) {
     const localX = -obstacle.width / 2 + (index + 0.5) * segmentWidth
-    const height = obstacle.height * (0.63 + random() * 0.37)
+    const height = obstacle.height * (0.66 + random() * 0.34)
     blocks.push({
       position: [
         obstacle.x + localX * cosine,
         FLOOR_TOP + height / 2 - 0.03,
         obstacle.z - localX * sine,
       ],
-      scale: [segmentWidth * 0.94, height, obstacle.depth * (1.05 + random() * 0.12)],
-      rotationY: obstacle.rotation + (random() - 0.5) * 0.035,
+      scale: [segmentWidth * 0.94, height, obstacle.depth * (1.05 + random() * 0.1)],
+      rotationY: obstacle.rotation + (random() - 0.5) * 0.03,
       color: WALL_COLORS[Math.floor(random() * WALL_COLORS.length)],
     })
 
     if (index % 2 === 0) {
-      const capHeight = 0.3 + random() * 0.42
+      const capHeight = 0.28 + random() * 0.38
       blocks.push({
         position: [
           obstacle.x + localX * cosine,
@@ -295,7 +653,7 @@ function createWallBlocks(
           obstacle.z - localX * sine,
         ],
         scale: [segmentWidth * 0.48, capHeight, obstacle.depth * 0.94],
-        rotationY: obstacle.rotation + (random() - 0.5) * 0.08,
+        rotationY: obstacle.rotation + (random() - 0.5) * 0.06,
         color: WALL_COLORS[Math.floor(random() * WALL_COLORS.length)],
       })
     }
@@ -323,8 +681,6 @@ function createRockInstances(world: ArenaWorld, random: () => number): InstanceS
     [11.8, -6.0, 0.4],
     [-4.3, 11.6, 0.36],
     [4.6, -11.5, 0.38],
-    [-12.0, -10.9, 0.33],
-    [12.1, 10.8, 0.35],
   ] as const
 
   for (const [x, z, size] of rubble) {
@@ -339,8 +695,12 @@ function createRockInstances(world: ArenaWorld, random: () => number): InstanceS
   return rocks
 }
 
-function createShrine(scene: Scene, obstacle: ArenaObstacle | undefined): void {
-  if (!obstacle || obstacle.kind !== 'shrine') return
+function createShrine(
+  scene: Scene,
+  obstacle: ArenaObstacle | undefined,
+  brassMat: MeshStandardMaterial,
+): { ringA: Mesh; ringB: Mesh; shard: Mesh } | null {
+  if (!obstacle || obstacle.kind !== 'shrine') return null
 
   const shrine = new Group()
   shrine.name = 'eclipsed-shrine'
@@ -348,123 +708,166 @@ function createShrine(scene: Scene, obstacle: ArenaObstacle | undefined): void {
   shrine.rotation.y = obstacle.rotation
 
   const iron = new MeshStandardMaterial({
-    color: 0x292f36,
-    roughness: 0.7,
-    metalness: 0.42,
+    color: 0x353c48,
+    roughness: 0.56,
+    metalness: 0.58,
   })
   const stone = new MeshStandardMaterial({
-    color: 0x545057,
-    roughness: 0.93,
-    metalness: 0.07,
+    color: 0x6c7280,
+    roughness: 0.82,
+    metalness: 0.14,
   })
   const ember = new MeshStandardMaterial({
-    color: 0x875a43,
-    emissive: 0x6a2b13,
-    emissiveIntensity: 1.1,
-    roughness: 0.48,
-    metalness: 0.1,
+    color: 0xffc878,
+    emissive: 0xff6e24,
+    emissiveIntensity: 1.85,
+    roughness: 0.2,
+    metalness: 0.2,
   })
 
-  const plinth = new Mesh(new BoxGeometry(3.9, 0.62, 2.72), iron)
-  plinth.position.set(0, 0.28, 0)
-  shrine.add(plinth)
+  // Two-tier carved dais plinth
+  const plinthBase = new Mesh(new BoxGeometry(4.0, 0.32, 2.8), stone)
+  plinthBase.position.set(0, 0.16, 0)
+  shrine.add(plinthBase)
 
-  const backstone = new Mesh(new BoxGeometry(1.05, obstacle.height, 0.78), stone)
+  const plinthTop = new Mesh(new BoxGeometry(3.45, 0.34, 2.3), iron)
+  plinthTop.position.set(0, 0.48, 0)
+  shrine.add(plinthTop)
+
+  const backstone = new Mesh(new BoxGeometry(1.15, obstacle.height, 0.82), stone)
   backstone.position.set(0, obstacle.height / 2 + 0.54, -0.58)
   shrine.add(backstone)
 
-  const crown = new Mesh(new DodecahedronGeometry(0.8, 0), stone)
-  crown.scale.set(1.15, 0.45, 0.85)
-  crown.position.set(0, obstacle.height + 0.47, -0.58)
+  const crown = new Mesh(new ConeGeometry(0.95, 1.35, 4), brassMat)
+  crown.rotation.y = Math.PI / 4
+  crown.position.set(0, obstacle.height + 0.95, -0.58)
   shrine.add(crown)
 
-  const shard = new Mesh(new DodecahedronGeometry(0.34, 0), ember)
-  shard.scale.set(0.55, 1.8, 0.62)
-  shard.position.set(0, 2.25, 0.6)
+  // Floating luminous crystal relic + twin celestial orbital rings + vertical beam
+  const shard = new Mesh(new OctahedronGeometry(0.42, 0), ember)
+  shard.scale.set(0.62, 1.85, 0.62)
+  shard.position.set(0, 2.35, 0.6)
   shrine.add(shard)
 
-  const ring = new Mesh(new TorusGeometry(0.68, 0.045, 6, 28), iron)
-  ring.rotation.x = Math.PI / 2
-  ring.position.set(0, 1.8, 0.6)
-  shrine.add(ring)
+  const ringA = new Mesh(new TorusGeometry(0.86, 0.055, 8, 32), brassMat)
+  ringA.position.set(0, 2.35, 0.6)
+  shrine.add(ringA)
+
+  const ringB = new Mesh(new TorusGeometry(1.12, 0.04, 8, 32), brassMat)
+  ringB.rotation.x = Math.PI / 2
+  ringB.position.set(0, 2.35, 0.6)
+  shrine.add(ringB)
+
+  const beam = new Mesh(
+    new CylinderGeometry(0.28, 0.68, 4.6, 16, 1, true),
+    new MeshBasicMaterial({
+      color: 0xffb85c,
+      transparent: true,
+      opacity: 0.16,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  )
+  beam.position.set(0, 2.6, 0.6)
+  shrine.add(beam)
 
   scene.add(shrine)
+  return { ringA, ringB, shard }
 }
 
 function createBrazier(
   scene: Scene,
-  obstacle: Extract<ArenaObstacle, { kind: 'brazier' }>,
-): void {
+  x: number,
+  z: number,
+  radius: number,
+  height: number,
+  index: number,
+): AnimatedFlame {
   const brazier = new Group()
   brazier.name = 'cold-iron-brazier'
-  brazier.position.set(obstacle.x, FLOOR_TOP, obstacle.z)
+  brazier.position.set(x, FLOOR_TOP, z)
 
   const iron = new MeshStandardMaterial({
-    color: 0x33373b,
-    roughness: 0.72,
-    metalness: 0.55,
+    color: 0x3b404c,
+    roughness: 0.58,
+    metalness: 0.68,
   })
-  const ember = new MeshStandardMaterial({
-    color: 0xb2764b,
-    emissive: 0x7d3517,
-    emissiveIntensity: 1.25,
-    roughness: 0.45,
-    metalness: 0.08,
+  const goldTrim = new MeshStandardMaterial({
+    color: 0xd49d4a,
+    roughness: 0.35,
+    metalness: 0.8,
+  })
+  const outerFlameMat = new MeshBasicMaterial({
+    color: 0xff7824,
+    transparent: true,
+    opacity: 0.88,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  })
+  const innerFlameMat = new MeshBasicMaterial({
+    color: 0xfff0a8,
+    transparent: true,
+    opacity: 0.95,
+    blending: AdditiveBlending,
+    depthWrite: false,
   })
 
-  const pedestal = new Mesh(
-    new CylinderGeometry(obstacle.radius * 0.72, obstacle.radius, 0.32, 7),
-    iron,
-  )
-  pedestal.position.y = 0.16
+  const pedestal = new Mesh(new CylinderGeometry(radius * 0.78, radius * 1.05, 0.34, 8), iron)
+  pedestal.position.y = 0.17
   brazier.add(pedestal)
 
-  const stem = new Mesh(
-    new CylinderGeometry(obstacle.radius * 0.35, obstacle.radius * 0.52, obstacle.height * 0.58, 6),
-    iron,
-  )
-  stem.position.y = 0.32 + obstacle.height * 0.29
+  const stem = new Mesh(new CylinderGeometry(radius * 0.36, radius * 0.54, height * 0.58, 8), iron)
+  stem.position.y = 0.34 + height * 0.29
   brazier.add(stem)
 
-  const bowl = new Mesh(
-    new CylinderGeometry(obstacle.radius * 0.85, obstacle.radius * 0.62, 0.24, 7),
-    iron,
-  )
-  bowl.position.y = obstacle.height * 0.73
+  const bowl = new Mesh(new CylinderGeometry(radius * 0.95, radius * 0.62, 0.28, 8), iron)
+  bowl.position.y = height * 0.74
   brazier.add(bowl)
 
-  const flame = new Mesh(new DodecahedronGeometry(0.22, 0), ember)
-  flame.scale.set(0.62, 1.5, 0.62)
-  flame.position.y = obstacle.height * 0.88
-  brazier.add(flame)
+  const rim = new Mesh(new TorusGeometry(radius * 0.94, 0.045, 6, 16), goldTrim)
+  rim.rotation.x = Math.PI / 2
+  rim.position.y = height * 0.86
+  brazier.add(rim)
+
+  const baseY = height * 0.96
+  const outer = new Mesh(new ConeGeometry(0.28, 0.68, 6), outerFlameMat)
+  outer.position.y = baseY
+  brazier.add(outer)
+
+  const inner = new Mesh(new ConeGeometry(0.16, 0.46, 5), innerFlameMat)
+  inner.position.y = baseY - 0.04
+  brazier.add(inner)
+
+  // Warm ambient firelight glow pool projected on the stone around the brazier
+  const halo = new Mesh(
+    new RingGeometry(0.15, radius * 4.4, 24),
+    new MeshBasicMaterial({
+      color: 0xff8c38,
+      transparent: true,
+      opacity: 0.14,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  )
+  halo.rotation.x = -Math.PI / 2
+  halo.position.y = 0.02
+  brazier.add(halo)
 
   scene.add(brazier)
+  return { outer, inner, halo, phase: index * 1.17, baseY }
 }
 
 function createFloorMarkings(): LineSegments {
   const positions: number[] = []
-  const centerY = FLOOR_TOP + 0.009
-
-  for (const radius of [2.4, 3.25]) {
-    const segmentCount = 96
-    for (let index = 0; index < segmentCount; index += 1) {
-      if (radius > 3 && index % 6 === 0) continue
-      const start = index * Math.PI * 2 / segmentCount
-      const end = (index + 1) * Math.PI * 2 / segmentCount
-      positions.push(
-        Math.cos(start) * radius, centerY, Math.sin(start) * radius,
-        Math.cos(end) * radius, centerY, Math.sin(end) * radius,
-      )
-    }
-  }
+  const centerY = FLOOR_TOP + 0.012
 
   const cracks = [
     [[-7.4, -2.4], [-6.9, -2.1], [-6.6, -1.4], [-6.1, -1.15]],
     [[6.5, 2.7], [6.9, 2.3], [6.6, 1.7], [7.3, 1.2]],
     [[-3.9, 6.1], [-3.4, 5.7], [-3.3, 5.1], [-2.7, 4.8]],
     [[3.8, -5.7], [3.1, -5.2], [3.5, -4.7], [2.8, -4.3]],
-    [[-10.6, 3.7], [-10.0, 3.2], [-9.5, 3.1]],
-    [[10.4, -4.7], [9.9, -4.1], [9.3, -4.0]],
   ] as const
 
   for (const crack of cracks) {
@@ -478,9 +881,9 @@ function createFloorMarkings(): LineSegments {
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
   const material = new LineBasicMaterial({
-    color: 0x82715f,
+    color: 0xc2aa86,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.36,
     depthWrite: false,
   })
 

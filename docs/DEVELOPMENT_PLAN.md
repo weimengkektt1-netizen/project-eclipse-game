@@ -433,6 +433,23 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Verified `[E] 秘境行商 · 战前补给` prompt appearing on `eliteCleared`, opening the 4-card Merchant Modal at `1280x720` (4-column) and `720x450` (2×2 grid, 0 clipping), purchasing free `圣泉休整` (`已购罄`) and `淬火战药` (`318G -> 238G`, `淬火战药 +18%` HUD buff tag), and resuming cleanly.
 - Physical Android device testing remains unverified.
 
+## Wave 8 — Cinematic Dark-Fantasy Cathedral Scene & Atmosphere Overhaul — implemented and build/unit-tested (user live testing)
+
+**Deliverables**
+
+- **512×512 Procedural PBR Texture Pipeline (`proceduralTextures.ts`):** Upgraded gothic flagstone albedo + bump + damp specular roughness map (eliminating dark void grid gaps), chiseled cathedral masonry, royal crimson & burnished gold processional runner carpet (`runnerMap`/`runnerBump`), drifting volumetric ground mist clouds (`mistMap`), and shimmering arcane barrier curtain (`barrierMap`).
+- **Cinematic Cathedral Architecture, Multi-Light Pools & Volumetric Mist (`createEnvironment.ts`, `dungeonRoutes.ts`):**
+  - Replaced pitch-black single-light mood with three-point moonlight + silver rim light + **6 flickering warm firelight point lights** distributed across Entrance, Ashen Court, Warden Approach, and Boss Sanctum.
+  - Added seamless PBR cathedral floor + central royal crimson-gold runner carpet with brass rails + 4 slowly rotating additive floor rune sigils (including a 4.35m Boss Eclipse Array).
+  - Upgraded pillars with stepped plinths, fluted octagonal shafts, and burnished bronze collars; added towering outer cathedral buttresses with pointed spires, swaying crimson-gold banners, grand North Sanctum pointed twin-spire archway, distant abyssal mountain monoliths, **10 animated dual-flame bronze braziers**, triple-ring radiant Eclipsed Shrine, and **24 volumetric drifting mist clouds** tinted dynamically per Dungeon Tier & Blood Moon.
+- **Arcane Rune Barrier Gates & Celestial Victory Portal (`createDungeonPresentation.ts`):** Replaced plain rectangular fence bars with carved obsidian archways + UV-scrolling shimmering rune barrier curtains that dissolve upward on unlock, plus a luminous rotating Celestial Exit Portal at the Sanctum apex.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **59/59** automated unit tests across all 13 test files.
+- Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.
