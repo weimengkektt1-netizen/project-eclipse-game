@@ -16,10 +16,16 @@ import {
 import {
   applyGemResonanceVisual,
   applyHeroTransmogVisual,
+  refreshHeroGlbModel,
   syncEquipment,
   createPlayer,
 } from '../createPlayer'
 import type { PlayerProxy } from '../createPlayer'
+import {
+  clearCustomHeroGlbOverride,
+  getCustomHeroGlbOverride,
+  setCustomHeroGlbOverride,
+} from '../visuals/glbLoader'
 import type { InventoryState } from '../loot/inventory'
 import type { HeroTransmogId } from '../progression/reliquary'
 import type { PlayerClassId } from '../simulation/types'
@@ -48,6 +54,74 @@ export function createHeroShowcase(): HeroShowcase {
   hint.className = 'hero-showcase-hint'
   hint.textContent = '拖动旋转 3D 英雄'
   wrap.appendChild(hint)
+
+  // Live .GLB High-Poly Model Importer Bar (supports Tripo3D / Meshy / Mixamo / Blender exports directly!)
+  const glbBar = document.createElement('div')
+  glbBar.className = 'hero-glb-toolbar'
+  const glbInput = document.createElement('input')
+  glbInput.type = 'file'
+  glbInput.accept = '.glb,.gltf'
+  glbInput.hidden = true
+
+  const glbImportBtn = document.createElement('button')
+  glbImportBtn.type = 'button'
+  glbImportBtn.className = 'hero-glb-btn'
+  glbImportBtn.textContent = '导入 .GLB 高模'
+
+  const glbResetBtn = document.createElement('button')
+  glbResetBtn.type = 'button'
+  glbResetBtn.className = 'hero-glb-btn is-reset'
+  glbResetBtn.textContent = '还原'
+  glbResetBtn.hidden = true
+
+  const glbStatus = document.createElement('span')
+  glbStatus.className = 'hero-glb-status'
+  glbStatus.hidden = true
+
+  glbBar.append(glbInput, glbImportBtn, glbResetBtn, glbStatus)
+  wrap.appendChild(glbBar)
+
+  const syncGlbToolbar = (label: string | null, clipCount = 0): void => {
+    const hasCustom = Boolean(currentClass && getCustomHeroGlbOverride(currentClass))
+    glbResetBtn.hidden = !hasCustom
+    if (label) {
+      glbStatus.hidden = false
+      glbStatus.textContent = clipCount > 0 ? `${label} (${clipCount}动作)` : `${label}`
+    } else {
+      glbStatus.hidden = true
+      glbStatus.textContent = ''
+    }
+  }
+
+  glbImportBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    glbInput.value = ''
+    glbInput.click()
+  })
+  glbImportBtn.addEventListener('pointerdown', (e) => e.stopPropagation())
+  glbResetBtn.addEventListener('pointerdown', (e) => e.stopPropagation())
+  glbResetBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    if (!currentClass) return
+    clearCustomHeroGlbOverride(currentClass)
+    syncGlbToolbar(null, 0)
+  })
+  glbInput.addEventListener('change', async () => {
+    const file = glbInput.files?.[0]
+    if (!file || !currentClass) return
+    glbStatus.hidden = false
+    glbStatus.textContent = '载入中...'
+    try {
+      const buffer = await file.arrayBuffer()
+      setCustomHeroGlbOverride(currentClass, file.name, buffer)
+      if (proxy) {
+        const ctrl = await refreshHeroGlbModel(proxy)
+        syncGlbToolbar(ctrl ? file.name : 'GLB 解析失败', ctrl?.clipCount ?? 0)
+      }
+    } catch {
+      syncGlbToolbar('GLB 读取失败', 0)
+    }
+  })
 
   let renderer: WebGLRenderer | null = null
   let scene: Scene | null = null
@@ -146,10 +220,14 @@ export function createHeroShowcase(): HeroShowcase {
     if (!dragging) yaw += dt * 0.27
     if (proxy) {
       proxy.root.rotation.y = yaw
-      proxy.rig.cape.animate(elapsed, 0)
-      proxy.rig.flowingHair?.animate(elapsed, 0)
-      proxy.rig.regalia?.animate(elapsed)
-      proxy.body.position.y = Math.sin(elapsed * 2.4) * 0.022
+      if (proxy.rig.glbController) {
+        proxy.rig.glbController.update(dt, 'idle', 0)
+      } else {
+        proxy.rig.cape.animate(elapsed, 0)
+        proxy.rig.flowingHair?.animate(elapsed, 0)
+        proxy.rig.regalia?.animate(elapsed)
+        proxy.body.position.y = Math.sin(elapsed * 2.4) * 0.022
+      }
       if (proxy.rig.leftWing && proxy.rig.rightWing && proxy.rig.resonanceWings?.visible) {
         const flap = Math.sin(elapsed * 2.8) * 0.14
         proxy.rig.leftWing.rotation.y = 0.34 + flap
@@ -170,6 +248,8 @@ export function createHeroShowcase(): HeroShowcase {
       if (!ensureRenderer() || !scene) return
       if (currentClass !== classId || !proxy) {
         if (proxy) {
+          proxy.rig.glbUnsubscribe?.()
+          proxy.rig.glbController?.dispose()
           scene.remove(proxy.root)
           disposeObject3D(proxy.root)
         }
@@ -178,6 +258,9 @@ export function createHeroShowcase(): HeroShowcase {
         if (proxy.rig.heroLight) proxy.rig.heroLight.intensity = 0.8
         currentClass = classId
         scene.add(proxy.root)
+        void refreshHeroGlbModel(proxy, (ctrl, label) => {
+          syncGlbToolbar(label, ctrl?.clipCount ?? 0)
+        })
       }
       syncEquipment(proxy, equipment)
       applyGemResonanceVisual(proxy, totalGemRank)
@@ -205,6 +288,10 @@ export function createHeroShowcase(): HeroShowcase {
       wrap.removeEventListener('pointermove', onPointerMove)
       wrap.removeEventListener('pointerup', onPointerUp)
       wrap.removeEventListener('pointercancel', onPointerUp)
+      if (proxy) {
+        proxy.rig.glbUnsubscribe?.()
+        proxy.rig.glbController?.dispose()
+      }
       if (scene) disposeObject3D(scene)
       renderer?.dispose()
       renderer = null

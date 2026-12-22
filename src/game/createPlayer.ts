@@ -2,6 +2,15 @@ import { createRegalia } from './visuals/equipment'
 import type { InventoryState } from './loot/inventory'
 import { markShadowCasters } from './visuals/sceneResources'
 import { Mantle } from './visuals/mantle'
+import { GlbCharacterController } from './visuals/glbCharacterRuntime'
+import type { GlbAnimState } from './visuals/glbCharacterRuntime'
+import {
+  getCustomHeroGlbOverride,
+  getHeroGlbUrl,
+  loadGlbFromArrayBuffer,
+  loadOptionalGlbModel,
+  subscribeHeroGlbOverride,
+} from './visuals/glbLoader'
 import {
   buildImmortalSword,
   buildRestrictionBanner,
@@ -61,6 +70,10 @@ export interface PlayerRig {
   activeTransmog?: HeroTransmogId
   companionWisp?: Group
   companionCoreMat?: MeshBasicMaterial
+  glbController?: GlbCharacterController | null
+  glbLastElapsed?: number
+  glbSourceLabel?: string | null
+  glbUnsubscribe?: () => void
   weaponGlowMaterial: MeshStandardMaterial
   defaultWeaponColor: number
   defaultWeaponEmissive: number
@@ -240,7 +253,74 @@ export function createPlayer(classId: PlayerClassId = 'barbarian'): PlayerProxy 
   markShadowCasters(proxy.body)
   attachResonanceWings(proxy)
   attachCompanionWisp(proxy)
+  // Auto-load high-poly rigged .glb if present in public/models/ or imported live via Hero Showcase
+  if (typeof window !== 'undefined') {
+    void refreshHeroGlbModel(proxy)
+    rig.glbUnsubscribe = subscribeHeroGlbOverride((changedClass) => {
+      if (changedClass === proxy.classId) {
+        void refreshHeroGlbModel(proxy)
+      }
+    })
+  }
   return proxy
+}
+
+/**
+ * Asynchronously loads and mounts a commercial rigged .glb hero model (from live user upload or public/models/).
+ * Gracefully falls back to the procedural Xianxia hero if no .glb exists.
+ */
+export async function refreshHeroGlbModel(
+  proxy: PlayerProxy,
+  onReady?: (controller: GlbCharacterController | null, label: string | null) => void,
+): Promise<GlbCharacterController | null> {
+  const { rig, root, body, classId } = proxy
+  const override = getCustomHeroGlbOverride(classId)
+  const asset = override
+    ? await loadGlbFromArrayBuffer(override.buffer, 2.08)
+    : await loadOptionalGlbModel(getHeroGlbUrl(classId), 2.08)
+
+  // Clean up any previously mounted GLB instance
+  if (rig.glbController) {
+    root.remove(rig.glbController.root)
+    rig.glbController.dispose()
+    rig.glbController = null
+    rig.glbSourceLabel = null
+  }
+
+  if (!asset) {
+    body.visible = true
+    onReady?.(null, null)
+    return null
+  }
+
+  const glbRoot = asset.scene
+  glbRoot.name = `hero-glb-${classId}`
+  const controller = new GlbCharacterController(glbRoot, asset.animations)
+
+  // Attach glowing Xianxia weapon cleanly to right-hand bone socket if the GLB has a humanoid rig
+  if (controller.handBone && classId !== 'demonHunter') {
+    const socketWeapon = new Group()
+    socketWeapon.name = 'glb-hand-weapon-socket'
+    const palette = WANG_LIN_PALETTES[classId]
+    if (classId === 'barbarian') {
+      buildImmortalSword(socketWeapon, palette, rig.weaponGlowMaterial)
+      socketWeapon.rotation.set(Math.PI / 2, 0, 0)
+    } else if (classId === 'wizard') {
+      buildRestrictionBanner(socketWeapon, palette, rig.weaponGlowMaterial)
+      socketWeapon.rotation.set(Math.PI / 2, 0, 0)
+    }
+    // Compensate for GLB root normalization scale so weapon remains true real-world size
+    const invScale = glbRoot.scale.y > 1e-4 ? 1 / glbRoot.scale.y : 1
+    socketWeapon.scale.setScalar(invScale)
+    controller.handBone.add(socketWeapon)
+  }
+
+  root.add(glbRoot)
+  body.visible = false
+  rig.glbController = controller
+  rig.glbSourceLabel = override ? override.name : getHeroGlbUrl(classId).split('/').pop() ?? 'hero.glb'
+  onReady?.(controller, rig.glbSourceLabel)
+  return controller
 }
 
 export function poseHeroForDisplay({ classId, rig, weapon }: PlayerProxy): void {
@@ -293,6 +373,28 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   const stridePhase = elapsedTime * (9.5 + moveFactor * 3.5)
   const stride = Math.sin(stridePhase) * moveFactor
   const breathe = Math.sin(elapsedTime * 2.8) * 0.018
+
+  // Drive loaded high-poly .glb AnimationMixer if active (smooth cross-fade across all combat states!)
+  if (rig.glbController) {
+    const dt = rig.glbLastElapsed !== undefined
+      ? Math.max(0, Math.min(0.1, elapsedTime - rig.glbLastElapsed))
+      : 1 / 60
+    rig.glbLastElapsed = elapsedTime
+    const desiredState: GlbAnimState = isDead
+      ? 'death'
+      : dodge.active
+        ? 'dodge'
+        : combat.guard?.active
+          ? 'guard'
+          : anySkillTimer > 0
+            ? 'skill'
+            : attack.phase === 'windup' || attack.phase === 'active' || attack.phase === 'recovery'
+              ? 'attack'
+              : moveFactor > 0.08
+                ? 'run'
+                : 'idle'
+    rig.glbController.update(dt, desiredState, moveFactor)
+  }
 
   // Body bob, lean, dodge squash & Awakened Ultimate heroic scale
   const ultActive = combat.ultimate.activeRemaining > 0

@@ -1197,6 +1197,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     player.root.rotation.y = transform.rotationY
   }
   const rebuildPlayerPresentation = (classId: PlayerClassId): void => {
+    player.rig.glbUnsubscribe?.()
+    player.rig.glbController?.dispose()
     scene.remove(player.root)
     disposeObject3D(player.root)
     player = createPlayer(classId)

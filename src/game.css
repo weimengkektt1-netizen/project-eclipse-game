@@ -4314,6 +4314,52 @@ body {
   pointer-events: none;
 }
 
+.hero-glb-toolbar {
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  z-index: 4;
+}
+
+.hero-glb-btn {
+  appearance: none;
+  border: 1px solid rgba(212, 176, 114, 0.5);
+  background: rgba(16, 18, 28, 0.86);
+  color: #f3dfb8;
+  font-size: 9.5px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.hero-glb-btn:hover {
+  background: rgba(54, 42, 24, 0.92);
+  border-color: #f4c873;
+}
+
+.hero-glb-btn.is-reset {
+  border-color: rgba(224, 102, 102, 0.55);
+  color: #f5b4b4;
+}
+
+.hero-glb-status {
+  max-width: 118px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 5px;
+  border-radius: 2px;
+  background: rgba(12, 15, 24, 0.84);
+  color: #9ed2ff;
+  font-size: 9px;
+}
+
 .hero-resonance-badge {
   width: 100%;
   margin-top: 4px;
