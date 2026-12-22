@@ -137,7 +137,13 @@ import {
   rollBlessingChoices,
 } from './progression/blessings'
 import type { BlessingId } from './progression/blessings'
+import {
+  computeMerchantRunBonuses,
+  createMerchantState,
+  purchaseMerchantOffer,
+} from './progression/merchant'
 import { createBlessingOverlay } from './ui/blessingOverlay'
+import { createMerchantOverlay } from './ui/merchantOverlay'
 import {
   RENDER_QUALITY_PIXEL_RATIO,
   allocateItemId,
@@ -594,6 +600,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   `
   shell.append(killStreakHud)
 
+  const merchantPromptBtn = document.createElement('button')
+  merchantPromptBtn.type = 'button'
+  merchantPromptBtn.className = 'merchant-prompt-btn'
+  merchantPromptBtn.dataset.merchantPrompt = 'true'
+  merchantPromptBtn.hidden = true
+  merchantPromptBtn.innerHTML = '<kbd>E</kbd><span>秘境行商 · 战前补给</span>'
+  shell.append(merchantPromptBtn)
+
   const debugPanel = document.createElement('section')
   debugPanel.className = 'debug-panel'
   debugPanel.setAttribute('aria-label', 'Performance and player debug information')
@@ -880,6 +894,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let pendingUltimateClick = false
   let guardButtonHeld = false
   let runBlessings: BlessingId[] = []
+  let merchantState = createMerchantState()
   let grantedCombatBlessing = false
   let grantedEliteBlessing = false
   let runEnded = false
@@ -922,13 +937,19 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const syncDerivedStats = (healToFull = false): void => {
     const blessingTotals = computeRunBlessingTotals(runBlessings)
+    const merchantBonuses = computeMerchantRunBonuses(merchantState)
+    const combinedRunBonuses = {
+      ...blessingTotals,
+      damagePercent: blessingTotals.damagePercent + merchantBonuses.damagePercent,
+      critChance: blessingTotals.critChance + merchantBonuses.critChance,
+    }
     derivedStats = computeDerivedStats(
       profile.progression.level,
       profile.inventory.equipment,
       roster.selectedClass,
       profile.talents,
       profile.gems,
-      blessingTotals,
+      combinedRunBonuses,
     )
     applyDerivedStats(playerEntity, derivedStats, healToFull)
     combatSystem.setThunderEdgeEnabled(blessingTotals.lightningOn3rdHit)
@@ -1275,9 +1296,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     classSelectPanel.close()
     pauseMenu.close()
     blessingOverlay.close()
+    merchantOverlay.close()
     runResultOverlay.hide()
     clearHostilePresentations()
     runBlessings = []
+    merchantState = createMerchantState()
+    merchantPromptBtn.hidden = true
     grantedCombatBlessing = false
     grantedEliteBlessing = false
     guardButtonHeld = false
@@ -1411,6 +1435,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       || classSelectPanel.isOpen
       || pauseMenu.isOpen
       || blessingOverlay.isOpen
+      || merchantOverlay.isOpen
     if (modalOpen) {
       input.clear()
       touchControls.clear()
@@ -1454,35 +1479,39 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   fullscreenBtn.addEventListener('click', handleFullscreenToggle)
   syncFullscreenButton(isFullscreenActive(), false)
 
+  const applyPickedBlessing = (id: BlessingId): void => {
+    runBlessings.push(id)
+    const def = getBlessingDefinition(id)
+    syncDerivedStats(false)
+    const pPos = playerEntity.components.transform.position
+    if (def.immediateGold && def.immediateGold > 0) {
+      profile.gold += def.immediateGold
+      runGoldGained += def.immediateGold
+      floatingText.spawn(pPos, `+${def.immediateGold}G`, 'gold')
+    }
+    if (def.immediateHealPct && def.immediateHealPct > 0 && !playerEntity.components.health.isDead) {
+      const healAmt = Math.round(playerEntity.components.health.maximum * def.immediateHealPct)
+      const before = playerEntity.components.health.current
+      playerEntity.components.health.current = Math.min(playerEntity.components.health.maximum, before + healAmt)
+      const actual = playerEntity.components.health.current - before
+      if (actual > 0) floatingText.spawn(pPos, `+${actual}`, 'heal')
+    }
+    if (def.grantFlask) {
+      refillFlaskCharge(playerEntity, 1)
+    }
+    audioEngine.play(def.rarity === 'legendary' ? 'rare-drop' : 'level-up')
+    combatVfx.spawnRuneArray(pPos.x, pPos.z, def.rarity === 'legendary' ? 0xffd24d : 0x70c8ff, 3.0, 0.8)
+    floatingText.spawn(pPos, `${def.zhName}!`, 'banner')
+    notifications.notify(
+      '秘境赐福已激活',
+      def.rarity === 'legendary' ? 'legendary' : 'level',
+      `${def.zhName} · ${def.summary}`,
+    )
+  }
+
   const blessingOverlay = createBlessingOverlay(shell, {
     onPick(id) {
-      runBlessings.push(id)
-      const def = getBlessingDefinition(id)
-      syncDerivedStats(false)
-      const pPos = playerEntity.components.transform.position
-      if (def.immediateGold && def.immediateGold > 0) {
-        profile.gold += def.immediateGold
-        runGoldGained += def.immediateGold
-        floatingText.spawn(pPos, `+${def.immediateGold}G`, 'gold')
-      }
-      if (def.immediateHealPct && def.immediateHealPct > 0 && !playerEntity.components.health.isDead) {
-        const healAmt = Math.round(playerEntity.components.health.maximum * def.immediateHealPct)
-        const before = playerEntity.components.health.current
-        playerEntity.components.health.current = Math.min(playerEntity.components.health.maximum, before + healAmt)
-        const actual = playerEntity.components.health.current - before
-        if (actual > 0) floatingText.spawn(pPos, `+${actual}`, 'heal')
-      }
-      if (def.grantFlask) {
-        refillFlaskCharge(playerEntity, 1)
-      }
-      audioEngine.play(def.rarity === 'legendary' ? 'rare-drop' : 'level-up')
-      combatVfx.spawnRuneArray(pPos.x, pPos.z, def.rarity === 'legendary' ? 0xffd24d : 0x70c8ff, 3.0, 0.8)
-      floatingText.spawn(pPos, `${def.zhName}!`, 'banner')
-      notifications.notify(
-        '秘境赐福已激活',
-        def.rarity === 'legendary' ? 'legendary' : 'level',
-        `${def.zhName} · ${def.summary}`,
-      )
+      applyPickedBlessing(id)
       syncModalPause()
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -1490,6 +1519,66 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     onReroll() {
       audioEngine.play('ui-click')
       return rollBlessingChoices(runBlessings, randomSource, 3)
+    },
+  })
+
+  const merchantOverlay = createMerchantOverlay(shell, {
+    onPurchase(offerId) {
+      const purse = { value: profile.gold }
+      const result = purchaseMerchantOffer(merchantState, offerId, purse)
+      if (!result.ok) {
+        audioEngine.play('ui-click')
+        return
+      }
+      profile.gold = purse.value
+      const pPos = playerEntity.components.transform.position
+      if (offerId === 'sanctumSpring') {
+        const healAmt = Math.round(playerEntity.components.health.maximum * 0.65)
+        const before = playerEntity.components.health.current
+        playerEntity.components.health.current = Math.min(playerEntity.components.health.maximum, before + healAmt)
+        refillFlaskCharge(playerEntity, 1)
+        combatVfx.spawnShockwave(pPos.x, pPos.z, 0x4be396, 2.8, 0.4)
+        floatingText.spawn(pPos, '圣泉休整!', 'heal')
+        audioEngine.play('skill-buff')
+        notifications.notify('圣泉休整完成', 'level', '恢复 65% 生命并补充 +1 生命血瓶')
+      } else if (offerId === 'crimsonElixir') {
+        syncDerivedStats(false)
+        combatVfx.spawnShockwave(pPos.x, pPos.z, 0xff9838, 2.8, 0.4)
+        floatingText.spawn(pPos, '淬火战药!', 'banner')
+        audioEngine.play('level-up')
+        notifications.notify('淬火战药生效', 'legendary', '本局永久 +18% 伤害 · +10% 暴击率')
+      } else if (offerId === 'arcaneScroll') {
+        const [picked] = rollBlessingChoices(runBlessings, randomSource, 1)
+        if (picked) applyPickedBlessing(picked.id)
+      } else if (offerId === 'mysteryRelic') {
+        const rarity: ItemRarity = randomSource.next() < 0.4 ? 'legendary' : 'rare'
+        const relic = rollItem(
+          rarity,
+          Math.max(1, profile.progression.level + 1),
+          randomSource,
+          () => allocateItemId(profile),
+        )
+        const added = addItem(profile.inventory, relic)
+        if (!added.ok) {
+          const drop = spawnDrop(rewardState, relic, pPos.x + 0.8, pPos.z + 0.8)
+          handleRewardEvent({ type: 'lootDropped', drop })
+        }
+        audioEngine.play('rare-drop')
+        floatingText.spawn(pPos, rarity === 'legendary' ? '传奇圣物!' : '稀有圣物!', 'banner')
+        notifications.notify(
+          rarity === 'legendary' ? '传奇圣物启封' : '稀有圣物启封',
+          rarity === 'legendary' ? 'legendary' : 'rare',
+          `${relic.name} 已放入行囊`,
+        )
+      }
+      requestSave('checkpoint')
+      merchantOverlay.render(merchantState, profile.gold)
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onClose() {
+      audioEngine.play('ui-click')
+      syncModalPause()
     },
   })
 
@@ -1848,6 +1937,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (runResultOverlay.isVisible) return
     inventoryPanel.toggle('bounties')
   }
+  const handleMerchantPromptClick = (): void => {
+    if (gameState.mode !== 'playing' || dungeonState.phase !== 'eliteCleared') return
+    if (blessingOverlay.isOpen || merchantOverlay.isOpen) return
+    audioEngine.play('ui-click')
+    merchantOverlay.open(merchantState, profile.gold)
+    syncModalPause()
+  }
   const handleCanvasPointerMove = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse' || gameState.mode !== 'playing') {
       cinemaReticle.hidden = true
@@ -1870,6 +1966,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   guardQuickButton?.addEventListener('pointercancel', handleGuardPointerUp)
   gemsQuickButton?.addEventListener('click', handleGemsQuickClick)
   bountiesQuickButton?.addEventListener('click', handleBountiesQuickClick)
+  merchantPromptBtn.addEventListener('click', handleMerchantPromptClick)
   ultimateButton.addEventListener('click', handleUltimateClick)
   desktopSkillBar.addEventListener('click', handleDesktopSkillClick)
   canvas.addEventListener('pointermove', handleCanvasPointerMove)
@@ -1897,6 +1994,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (runResultOverlay.isVisible) return
       event.preventDefault()
       inventoryPanel.toggle('bounties')
+    } else if (event.code === 'KeyE') {
+      if (runResultOverlay.isVisible || blessingOverlay.isOpen) return
+      if (dungeonState.phase === 'eliteCleared' && gameState.mode === 'playing') {
+        event.preventDefault()
+        handleMerchantPromptClick()
+      }
     } else if (event.code === 'KeyC') {
       if (runResultOverlay.isVisible) return
       event.preventDefault()
@@ -1909,7 +2012,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
       if (runResultOverlay.isVisible) return
       event.preventDefault()
-      if (inventoryPanel.isOpen) inventoryPanel.close()
+      if (merchantOverlay.isOpen) merchantOverlay.close()
+      else if (inventoryPanel.isOpen) inventoryPanel.close()
       else if (classSelectPanel.isOpen) classSelectPanel.close()
       else pauseMenu.toggle()
     } else if (event.code === 'KeyR' && runResultOverlay.isVisible) {
@@ -2387,6 +2491,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       tag.textContent = `秘境赐福 ×${runBlessings.length}`
       buffTags.push(tag)
     }
+    if ((merchantState.purchased.crimsonElixir ?? 0) > 0) {
+      const tag = document.createElement('span')
+      tag.className = 'hud-buff-tag is-damage'
+      tag.textContent = '淬火战药 +18%'
+      buffTags.push(tag)
+    }
+    merchantPromptBtn.hidden = !(
+      dungeonState.phase === 'eliteCleared'
+      && gameState.mode === 'playing'
+      && !blessingOverlay.isOpen
+      && !merchantOverlay.isOpen
+    )
     hudBuffs.hidden = buffTags.length === 0
     hudBuffs.replaceChildren(...buffTags)
 
@@ -2887,6 +3003,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       guardQuickButton?.removeEventListener('pointercancel', handleGuardPointerUp)
       gemsQuickButton?.removeEventListener('click', handleGemsQuickClick)
       bountiesQuickButton?.removeEventListener('click', handleBountiesQuickClick)
+      merchantPromptBtn.removeEventListener('click', handleMerchantPromptClick)
       ultimateButton.removeEventListener('click', handleUltimateClick)
       fullscreenBtn.removeEventListener('click', handleFullscreenToggle)
       canvas.removeEventListener('pointermove', handleCanvasPointerMove)
@@ -2898,6 +3015,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       audioEngine.dispose()
       pauseMenu.dispose()
       blessingOverlay.dispose()
+      merchantOverlay.dispose()
       inventoryPanel.dispose()
       classSelectPanel.dispose()
       runResultOverlay.dispose()

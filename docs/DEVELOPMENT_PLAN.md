@@ -411,6 +411,28 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
   - Verified `720x450` mobile landscape Boss HUD width (`296×69`) has 0 overlap with top-left stage HUD (`75.6px` gap) and top-right utility medallions (`17.6px` gap).
 - Physical Android device testing remains unverified.
 
+## Wave 7 — Multi-Archetype Enemy AI (Ranged Kiter Archer + Dash Assassin Stalker) & Pre-Boss Sanctum Merchant Camp — implemented and browser-validated
+
+**Deliverables**
+
+- **Multi-Archetype Enemy AI & Hostile Projectiles (`enemies.ts`, `enemySystem.ts`, `projectileSystem.ts`, `combatSystem.ts`):**
+  - Added **`ashenArcher` (暗蚀弩手 — Ranged Kiter AI)**: retreats/kites backward when the player closes within preferred range, locks aim with a crimson laser sightline during windup, and fires crimson **`hostileBolt`** projectiles that can be dodged or **Perfect Parried (`F`)**.
+  - Added **`ashenStalker` (影刃刺客 — Dash Assassin AI)**: fast stalker (`1.42 m/s`) that locks a crimson floor dash-lane telegraph during windup and lunges forward `3.1m` through the player with a parryable slash.
+  - Upgraded all 3 Dungeon Routes (`gloamSanctum`, `cinderVault`, `eclipseSpire`) in `dungeonRoutes.ts` & `dungeonFlow.ts` to spawn tactical mixes of Reaver bruisers, Archers, and Stalkers.
+  - Built distinct 3D silhouettes & attack telegraphs in `createEnemyPresentation.ts` (hooded violet-robed Archer with recurve bow + sniper line telegraph; twin-dagger crouched Stalker with flowing dark scarf + dash-lane strip telegraph) and crimson glowing bolt visuals in `createEffectPresentation.ts`.
+- **Pre-Boss Sanctum Merchant & Rest Camp (`merchant.ts`, `merchantOverlay.ts`, `createGame.ts`):**
+  - Added an interactive pre-boss camp triggered after clearing the Elite (`eliteCleared` phase) via the floating **`[E] 秘境行商 · 战前补给`** prompt button and `KeyE` shortcut.
+  - Offers 4 per-run camp supplies: **圣泉休整** (free once/run: `+65%` HP & `+1` Flask), **淬火战药** (`80G`: permanent in-run `+18%` Damage & `+10%` Crit Chance), **古卷赐福** (`100G`: immediate random unowned Roguelike Blessing), and **秘境圣物匣** (`120G`: high-level Rare/40%-Legendary gear roll).
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **59/59** automated unit tests across all 13 test files (`tests/archetypesAndMerchant.test.ts` adds 4 new tests covering Archer kiting + `hostileBolt` Perfect Parry, Stalker dash lunge, Gloam Sanctum multi-archetype wave & 3D rigs, and Merchant purchase/elixir bonuses).
+- Live browser verification (`http://localhost:5173/`, `1280x720` desktop and `720x450` mobile landscape) passed with **0 console/page errors** and **0 failed network requests**:
+  - Verified Reaver, Archer (hooded violet robe + laser aim-line telegraph), and Stalker (twin daggers + crimson dash-lane telegraph) in live Ashen Court combat.
+  - Verified `[E] 秘境行商 · 战前补给` prompt appearing on `eliteCleared`, opening the 4-card Merchant Modal at `1280x720` (4-column) and `720x450` (2×2 grid, 0 clipping), purchasing free `圣泉休整` (`已购罄`) and `淬火战药` (`318G -> 238G`, `淬火战药 +18%` HUD buff tag), and resuming cleanly.
+- Physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

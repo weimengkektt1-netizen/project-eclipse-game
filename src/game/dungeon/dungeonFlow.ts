@@ -1,5 +1,5 @@
 import { createAshenReaverEliteEntity } from '../simulation/ashenReaverElite'
-import { createAshenReaverEntity } from '../simulation/ashenReaver'
+import { createEnemyEntity } from '../simulation/enemies'
 import { createAshenWardenEntity } from '../simulation/ashenWarden'
 import { allocateEntityId, getPlayerEntity } from '../simulation/gameState'
 import type { GameState } from '../simulation/types'
@@ -91,9 +91,9 @@ export function updateDungeonFlow(
 function spawnNormalWave(game: GameState, dungeon: DungeonState): void {
   const route = getDungeonRoute(dungeon.id)
   const bmMult = dungeon.bloodMoon ? BLOOD_MOON_MODIFIER.enemyHealthMultiplier : 1
-  for (const position of route.normalSpawns) {
+  for (const spawn of route.normalSpawns) {
     const id = allocateEntityId(game)
-    const enemy = createAshenReaverEntity(id, position)
+    const enemy = createEnemyEntity(id, spawn.type ?? 'ashenReaver', spawn)
     scaleHostileHealth(enemy.components.health, route.enemyHealthMultiplier * bmMult)
     game.entities.set(id, enemy)
     dungeon.normalEnemyIds.push(id)

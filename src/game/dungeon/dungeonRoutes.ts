@@ -1,3 +1,4 @@
+import type { EnemyType } from '../simulation/types'
 import type { DungeonId, DungeonPhase } from './types'
 
 export interface DungeonAtmosphere {
@@ -20,7 +21,7 @@ export interface DungeonRouteDefinition {
   bossName: string
   zhBossName: string
   recommendedLevel: number
-  normalSpawns: ReadonlyArray<{ readonly x: number; readonly z: number }>
+  normalSpawns: ReadonlyArray<{ readonly x: number; readonly z: number; readonly type?: EnemyType }>
   enemyHealthMultiplier: number
   bossHealthMultiplier: number
   damageMultiplier: number
@@ -47,9 +48,9 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
     zhBossName: '灰烬守望者',
     recommendedLevel: 1,
     normalSpawns: [
-      { x: -1.65, z: 3.5 },
-      { x: 0.15, z: 2.75 },
-      { x: 1.8, z: 3.6 },
+      { x: -1.65, z: 3.5, type: 'ashenReaver' },
+      { x: 0.15, z: 2.75, type: 'ashenArcher' },
+      { x: 1.8, z: 3.6, type: 'ashenStalker' },
     ],
     enemyHealthMultiplier: 1,
     bossHealthMultiplier: 1,
@@ -98,10 +99,10 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
     zhBossName: '熔火守望者',
     recommendedLevel: 3,
     normalSpawns: [
-      { x: -2.1, z: 3.6 },
-      { x: -0.55, z: 2.65 },
-      { x: 0.85, z: 2.8 },
-      { x: 2.15, z: 3.65 },
+      { x: -2.1, z: 3.6, type: 'ashenReaver' },
+      { x: -0.55, z: 2.65, type: 'ashenArcher' },
+      { x: 0.85, z: 2.8, type: 'ashenStalker' },
+      { x: 2.15, z: 3.65, type: 'ashenArcher' },
     ],
     enemyHealthMultiplier: 1.35,
     bossHealthMultiplier: 1.45,
@@ -150,11 +151,11 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
     zhBossName: '暗蚀领主',
     recommendedLevel: 5,
     normalSpawns: [
-      { x: -2.4, z: 3.7 },
-      { x: -1.1, z: 2.55 },
-      { x: 0.15, z: 3.2 },
-      { x: 1.35, z: 2.55 },
-      { x: 2.4, z: 3.7 },
+      { x: -2.4, z: 3.7, type: 'ashenReaver' },
+      { x: -1.1, z: 2.55, type: 'ashenStalker' },
+      { x: 0.15, z: 3.2, type: 'ashenArcher' },
+      { x: 1.35, z: 2.55, type: 'ashenStalker' },
+      { x: 2.4, z: 3.7, type: 'ashenArcher' },
     ],
     enemyHealthMultiplier: 1.75,
     bossHealthMultiplier: 1.9,

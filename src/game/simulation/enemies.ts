@@ -1,12 +1,19 @@
 import type { EnemyEntityState, EnemyType, EntityId } from './types'
 
+export type EnemyArchetypeRole = 'melee' | 'ranged' | 'dash'
+
 export interface EnemyDefinition {
+  role: EnemyArchetypeRole
   health: number
+  poiseMax: number
   colliderRadius: number
   movementSpeed: number
   detectionRange: number
   leashRadius: number
   attackRange: number
+  preferredRange?: number
+  dashDistance?: number
+  projectileSpeed?: number
   damage: number
   attackCooldown: number
   attackWindup: number
@@ -15,7 +22,9 @@ export interface EnemyDefinition {
 
 export const ENEMY_DEFINITIONS: Readonly<Record<EnemyType, EnemyDefinition>> = {
   ashenReaver: {
+    role: 'melee',
     health: 64,
+    poiseMax: 40,
     colliderRadius: 0.42,
     movementSpeed: 0.85,
     detectionRange: 7.5,
@@ -26,8 +35,41 @@ export const ENEMY_DEFINITIONS: Readonly<Record<EnemyType, EnemyDefinition>> = {
     attackWindup: 0.62,
     attackRecovery: 0.54,
   },
+  ashenArcher: {
+    role: 'ranged',
+    health: 64,
+    poiseMax: 28,
+    colliderRadius: 0.38,
+    movementSpeed: 1.02,
+    detectionRange: 9.5,
+    leashRadius: 12,
+    attackRange: 7.6,
+    preferredRange: 4.4,
+    projectileSpeed: 10.5,
+    damage: 11,
+    attackCooldown: 1.55,
+    attackWindup: 0.68,
+    attackRecovery: 0.45,
+  },
+  ashenStalker: {
+    role: 'dash',
+    health: 64,
+    poiseMax: 32,
+    colliderRadius: 0.38,
+    movementSpeed: 1.42,
+    detectionRange: 8.5,
+    leashRadius: 12,
+    attackRange: 3.5,
+    dashDistance: 3.1,
+    damage: 15,
+    attackCooldown: 1.4,
+    attackWindup: 0.56,
+    attackRecovery: 0.52,
+  },
   ashenReaverElite: {
+    role: 'melee',
     health: 132,
+    poiseMax: 85,
     colliderRadius: 0.55,
     movementSpeed: 1.05,
     detectionRange: 8.5,
@@ -78,7 +120,7 @@ export function createEnemyEntity(
       deathElapsed: 0,
       poise: {
         current: 0,
-        maximum: enemyType === 'ashenReaverElite' ? 85 : 40,
+        maximum: definition.poiseMax,
         staggeredRemaining: 0,
       },
     },

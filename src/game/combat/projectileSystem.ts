@@ -39,6 +39,23 @@ export function updateProjectiles(
         break
       }
 
+      if (projectile.ownerId !== player.id) {
+        if (!player.components.health.isDead) {
+          const pdx = player.components.transform.position.x - projectile.x
+          const pdz = player.components.transform.position.z - projectile.z
+          const reach = projectile.radius + player.components.collider.radius
+          if (pdx * pdx + pdz * pdz <= reach * reach) {
+            const owner = state.entities.get(projectile.ownerId)
+            if (owner && (owner.kind === 'enemy' || owner.kind === 'boss')) {
+              resolveHostileStrike(owner, player, projectile.damage, true, emit)
+            }
+            expired = true
+            break
+          }
+        }
+        continue
+      }
+
       const hit = findProjectileTarget(state, projectile)
       if (hit) {
         projectile.hitEntityIds.add(hit.id)

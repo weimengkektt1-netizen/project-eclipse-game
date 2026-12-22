@@ -154,6 +154,23 @@ export class CombatSystem {
             isGemProc: true,
           })
         }
+      } else if (event.type === 'enemyProjectileCast') {
+        state.projectiles.push({
+          id: allocateEffectId(state),
+          ownerId: event.enemyId,
+          kind: 'hostileBolt',
+          x: event.x,
+          y: 1.05,
+          z: event.z,
+          vx: event.dirX * event.speed,
+          vz: event.dirZ * event.speed,
+          radius: 0.26,
+          damage: event.damage,
+          distanceRemaining: event.range,
+          pierce: false,
+          hitEntityIds: new Set(),
+          resourceGainOnHit: 0,
+        })
       } else if (event.type === 'bossTrackingCast') {
         state.areaEffects.push({
           id: allocateEffectId(state),
@@ -280,7 +297,7 @@ export class CombatSystem {
           emitWithResource,
           this.hostileDamageMultiplier,
         )
-        if (entity.combat.state === 'attack') {
+        if (entity.combat.state === 'attack' && entity.enemyType !== 'ashenArcher') {
           this.activeMeleeAttackerId = entity.id
         } else if (this.activeMeleeAttackerId === entity.id) {
           this.activeMeleeAttackerId = null

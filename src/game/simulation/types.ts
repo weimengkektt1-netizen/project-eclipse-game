@@ -128,7 +128,7 @@ export interface PlayerEntityState {
   combat: PlayerCombatState
 }
 
-export type EnemyType = 'ashenReaver' | 'ashenReaverElite'
+export type EnemyType = 'ashenReaver' | 'ashenArcher' | 'ashenStalker' | 'ashenReaverElite'
 export type EnemyAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'return' | 'dead'
 export type EnemyAttackPhase = 'none' | 'windup' | 'recovery'
 export type BossAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'recovery' | 'enraged' | 'dead'
@@ -199,6 +199,7 @@ export type ProjectileKind =
   | 'piercingBolt'
   | 'starlightLance'
   | 'duskSnipe'
+  | 'hostileBolt'
 
 export interface ProjectileState {
   id: number

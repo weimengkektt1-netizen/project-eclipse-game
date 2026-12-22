@@ -103,7 +103,7 @@ function getObjective(game: GameState, dungeon: Readonly<DungeonState>): string 
     case 'elite':
       return '击败暗蚀精英守卫'
     case 'eliteCleared':
-      return `精英已伏诛 · ${route.zhRooms.boss}已开启`
+      return `精英伏诛 · 按 [E] 秘境行商补给，或进入${route.zhRooms.boss}`
     case 'boss':
       return getBossObjective(game, dungeon, route.zhBossName)
     case 'complete':

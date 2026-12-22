@@ -94,12 +94,33 @@ export function updateEnemy(
 
     case 'chase': {
       const attackDistance = definition.attackRange + player.components.collider.radius
+      const slowMult = combat.slowRemaining > 0 ? 0.48 : 1
+
+      // Ranged Archers kite backward when player gets too close (and shot is on cooldown or very close)
+      if (
+        definition.role === 'ranged'
+        && definition.preferredRange
+        && distance < definition.preferredRange * 0.72
+        && (combat.attackCooldownRemaining > 0 || distance < 2.2)
+      ) {
+        moveDirection.x = distance > 1e-6 ? -dx / distance : 0
+        moveDirection.z = distance > 1e-6 ? -dz / distance : -1
+        enemy.components.transform.rotationY = Math.atan2(dx, dz)
+        world.playerRadius = enemy.components.collider.radius
+        movePlayerWithinArena(
+          enemyPosition,
+          moveDirection,
+          definition.movementSpeed * 0.92 * slowMult * delta,
+          world,
+        )
+        return
+      }
+
       if (distance > attackDistance) {
         moveDirection.x = distance > 1e-6 ? dx / distance : 0
         moveDirection.z = distance > 1e-6 ? dz / distance : 0
         enemy.components.transform.rotationY = Math.atan2(moveDirection.x, moveDirection.z)
         world.playerRadius = enemy.components.collider.radius
-        const slowMult = combat.slowRemaining > 0 ? 0.48 : 1
         movePlayerWithinArena(
           enemyPosition,
           moveDirection,
@@ -109,7 +130,8 @@ export function updateEnemy(
         return
       }
 
-      if (combat.attackCooldownRemaining === 0 && canStartAttack) {
+      const canFire = definition.role === 'ranged' ? true : canStartAttack
+      if (combat.attackCooldownRemaining === 0 && canFire) {
         combat.state = 'attack'
         combat.attackPhase = 'windup'
         combat.timer = 0
@@ -134,8 +156,41 @@ export function updateEnemy(
       if (combat.attackPhase === 'windup' && combat.timer >= definition.attackWindup) {
         if (!combat.strikeResolved) {
           combat.strikeResolved = true
-          if (canHitPlayer(enemy, player, definition.attackRange)) {
-            resolveHostileStrike(enemy, player, Math.round(definition.damage * damageMultiplier), true, emit)
+          const scaledDamage = Math.round(definition.damage * damageMultiplier)
+          if (definition.role === 'ranged') {
+            emit({
+              type: 'enemyProjectileCast',
+              enemyId: enemy.id,
+              x: enemyPosition.x + combat.attackDirection.x * 0.55,
+              z: enemyPosition.z + combat.attackDirection.z * 0.55,
+              dirX: combat.attackDirection.x,
+              dirZ: combat.attackDirection.z,
+              speed: definition.projectileSpeed ?? 10.5,
+              damage: scaledDamage,
+              range: definition.attackRange + 2.2,
+              audioCue: 'bolt-cast',
+            })
+          } else if (definition.role === 'dash') {
+            // Stalker lunges forward along locked dash lane in substeps, hitting if passing through player
+            const totalDash = definition.dashDistance ?? 3.1
+            const steps = 6
+            const stepDist = totalDash / steps
+            world.playerRadius = enemy.components.collider.radius
+            let hitConnected = false
+            for (let s = 0; s < steps; s += 1) {
+              movePlayerWithinArena(enemyPosition, combat.attackDirection, stepDist, world)
+              if (!hitConnected && !player.components.health.isDead) {
+                const pdx = playerPosition.x - enemyPosition.x
+                const pdz = playerPosition.z - enemyPosition.z
+                const hitRad = enemy.components.collider.radius + player.components.collider.radius + 0.55
+                if (pdx * pdx + pdz * pdz <= hitRad * hitRad) {
+                  hitConnected = true
+                  resolveHostileStrike(enemy, player, scaledDamage, true, emit)
+                }
+              }
+            }
+          } else if (canHitPlayer(enemy, player, definition.attackRange)) {
+            resolveHostileStrike(enemy, player, scaledDamage, true, emit)
           }
         }
         combat.attackPhase = 'recovery'

@@ -121,6 +121,18 @@ export type CombatEvent =
     audioCue: 'enemy-telegraph'
   }
   | {
+    type: 'enemyProjectileCast'
+    enemyId: EntityId
+    x: number
+    z: number
+    dirX: number
+    dirZ: number
+    speed: number
+    damage: number
+    range: number
+    audioCue: 'bolt-cast'
+  }
+  | {
     type: 'bossTelegraph'
     bossId: EntityId
     attackType: 'heavyStrike' | 'groundSlam'

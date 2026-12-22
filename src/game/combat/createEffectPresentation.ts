@@ -81,6 +81,12 @@ export class EffectPresentation {
         emissiveIntensity: 1.4,
         roughness: 0.15,
       }),
+      hostileBolt: new MeshStandardMaterial({
+        color: 0xff6b7c,
+        emissive: 0xff1e38,
+        emissiveIntensity: 1.55,
+        roughness: 0.15,
+      }),
     }
   }
 
@@ -168,6 +174,8 @@ export class EffectPresentation {
     bolt.material = mat
     if (kind === 'starlightLance' || kind === 'duskSnipe') {
       bolt.scale.set(1.35, 1.35, 2.3)
+    } else if (kind === 'hostileBolt') {
+      bolt.scale.set(1.15, 1.15, 1.9)
     } else if (kind === 'piercingBolt') {
       bolt.scale.set(1.35, 1.35, 1.35)
     } else {

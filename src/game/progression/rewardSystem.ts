@@ -51,7 +51,8 @@ export function resetRewardState(state: RewardState): void {
 }
 
 export function getRewardSource(entity: HostileEntityState): LootSource {
-  return entity.kind === 'boss' ? entity.bossType : entity.enemyType
+  if (entity.kind === 'boss') return entity.bossType
+  return entity.enemyType === 'ashenReaverElite' ? 'ashenReaverElite' : 'ashenReaver'
 }
 
 export interface RewardModifiers {

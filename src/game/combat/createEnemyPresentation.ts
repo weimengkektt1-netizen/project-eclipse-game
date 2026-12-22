@@ -42,6 +42,8 @@ export interface EnemyPresentation {
 
 export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): EnemyPresentation {
   const elite = enemyType === 'ashenReaverElite'
+  const isArcher = enemyType === 'ashenArcher'
+  const isStalker = enemyType === 'ashenStalker'
   const root = new Group()
   root.name = enemyType
 
@@ -49,33 +51,39 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   body.name = `${enemyType}-body`
   root.add(body)
 
-  const baseEmissiveHex = elite ? 0xb8431e : 0x6b2019
+  const baseEmissiveHex = elite
+    ? 0xb8431e
+    : isArcher
+      ? 0x4b2478
+      : isStalker
+        ? 0x7a1a34
+        : 0x6b2019
   const bodyMaterial = new MeshStandardMaterial({
-    color: elite ? 0x5c342e : 0x473938,
+    color: elite ? 0x5c342e : isArcher ? 0x2e2a45 : isStalker ? 0x241d28 : 0x473938,
     roughness: 0.78,
     metalness: 0.24,
     emissive: baseEmissiveHex,
-    emissiveIntensity: elite ? 0.24 : 0.08,
+    emissiveIntensity: elite ? 0.24 : isArcher || isStalker ? 0.16 : 0.08,
   })
   const armorMaterial = new MeshStandardMaterial({
-    color: elite ? 0x26252c : 0x2a2d33,
+    color: elite ? 0x26252c : isArcher ? 0x201f30 : isStalker ? 0x1a1720 : 0x2a2d33,
     roughness: 0.65,
     metalness: 0.48,
   })
   const boneMaterial = new MeshStandardMaterial({
-    color: elite ? 0xc2aa8c : 0x9b8974,
+    color: elite ? 0xc2aa8c : isArcher ? 0x9aa4c2 : 0x9b8974,
     roughness: 0.85,
     metalness: 0.08,
   })
   const emberGlow = new MeshStandardMaterial({
-    color: elite ? 0xffae4a : 0xff6b3d,
-    emissive: elite ? 0xe05d18 : 0xb82e12,
-    emissiveIntensity: elite ? 1.35 : 1.0,
+    color: elite ? 0xffae4a : isArcher ? 0xff4c78 : isStalker ? 0xff3b52 : 0xff6b3d,
+    emissive: elite ? 0xe05d18 : isArcher ? 0xc91e52 : isStalker ? 0xd9183b : 0xb82e12,
+    emissiveIntensity: elite ? 1.35 : 1.18,
     roughness: 0.25,
     metalness: 0.15,
   })
   const capeMaterial = new MeshStandardMaterial({
-    color: 0x6b1e28,
+    color: isArcher ? 0x352052 : isStalker ? 0x521226 : 0x6b1e28,
     roughness: 0.86,
     metalness: 0.08,
   })
@@ -115,25 +123,34 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   addMesh(head, new BoxGeometry(0.06, 0.032, 0.04), emberGlow, [-0.075, 0.14, 0.18])
   addMesh(head, new BoxGeometry(0.06, 0.032, 0.04), emberGlow, [0.075, 0.14, 0.18])
 
-  // Curved iron/bone horns
-  const hornHeight = elite ? 0.5 : 0.34
-  const hornMat = elite ? emberGlow : boneMaterial
-  const leftHorn = addMesh(head, new ConeGeometry(0.065, hornHeight, 5), hornMat, [-0.21, 0.28, -0.02])
-  leftHorn.rotation.z = 0.55
-  leftHorn.rotation.x = 0.15
-  const rightHorn = addMesh(head, new ConeGeometry(0.065, hornHeight, 5), hornMat, [0.21, 0.28, -0.02])
-  rightHorn.rotation.z = -0.55
-  rightHorn.rotation.x = 0.15
-  if (elite) {
-    // Central elite crown spike
-    addMesh(head, new ConeGeometry(0.07, 0.36, 5), armorMaterial, [0, 0.34, 0.04])
+  // Curved iron/bone horns or hood cowl for Archer/Stalker
+  if (isArcher || isStalker) {
+    addMesh(head, new ConeGeometry(0.28, 0.44, 6), capeMaterial, [0, 0.24, -0.04])
+  } else {
+    const hornHeight = elite ? 0.5 : 0.34
+    const hornMat = elite ? emberGlow : boneMaterial
+    const leftHorn = addMesh(head, new ConeGeometry(0.065, hornHeight, 5), hornMat, [-0.21, 0.28, -0.02])
+    leftHorn.rotation.z = 0.55
+    leftHorn.rotation.x = 0.15
+    const rightHorn = addMesh(head, new ConeGeometry(0.065, hornHeight, 5), hornMat, [0.21, 0.28, -0.02])
+    rightHorn.rotation.z = -0.55
+    rightHorn.rotation.x = 0.15
+    if (elite) {
+      // Central elite crown spike
+      addMesh(head, new ConeGeometry(0.07, 0.36, 5), armorMaterial, [0, 0.34, 0.04])
+    }
   }
 
   let cape: Group | undefined
-  if (elite) {
+  if (elite || isArcher || isStalker) {
     cape = new Group()
     cape.position.set(0, 0.56, -0.22)
-    addMesh(cape, new BoxGeometry(0.62, 0.86, 0.05), capeMaterial, [0, -0.4, -0.05])
+    addMesh(
+      cape,
+      new BoxGeometry(elite ? 0.62 : isStalker ? 0.34 : 0.48, elite ? 0.86 : 0.72, 0.05),
+      capeMaterial,
+      [0, -0.36, -0.05],
+    )
     torso.add(cape)
   }
 
@@ -150,9 +167,18 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     const buckler = addMesh(leftArm, new CylinderGeometry(0.24, 0.24, 0.06, 6), armorMaterial, [-0.15, -0.34, 0.06])
     buckler.rotation.z = Math.PI / 2
     addMesh(leftArm, new ConeGeometry(0.07, 0.18, 5), emberGlow, [-0.24, -0.34, 0.06]).rotation.z = Math.PI / 2
+  } else if (isStalker) {
+    // Off-hand curved assassin dagger
+    addMesh(leftArm, new BoxGeometry(0.06, 0.44, 0.03), armorMaterial, [-0.03, -0.5, 0.16])
+    addMesh(leftArm, new BoxGeometry(0.025, 0.42, 0.02), emberGlow, [-0.03, -0.5, 0.19])
+  } else if (isArcher) {
+    // Arcane recurve bow held in left hand
+    const bow = addMesh(leftArm, new TorusGeometry(0.36, 0.032, 6, 14, Math.PI), armorMaterial, [-0.05, -0.36, 0.24])
+    bow.rotation.y = Math.PI / 2
+    addMesh(leftArm, new BoxGeometry(0.02, 0.68, 0.02), emberGlow, [-0.05, -0.36, 0.22])
   }
 
-  // Right arm + jagged cleaver / elite executioner blade
+  // Right arm + jagged cleaver / elite executioner blade / stalker twin-dagger / archer bolt
   const rightArm = new Group()
   rightArm.position.set(0.42, 0.52, 0.02)
   torso.add(rightArm)
@@ -170,6 +196,13 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     addMesh(weapon, new BoxGeometry(0.18, 0.82, 0.06), armorMaterial, [0, 0.6, 0])
     addMesh(weapon, new BoxGeometry(0.045, 0.84, 0.025), emberGlow, [0.095, 0.6, 0])
     addMesh(weapon, new ConeGeometry(0.1, 0.22, 4), emberGlow, [0, 1.1, 0])
+  } else if (isArcher) {
+    // Crimson energy arrow nocked in right hand
+    addMesh(weapon, new CylinderGeometry(0.02, 0.02, 0.56, 5), emberGlow, [0, 0.18, 0.14]).rotation.x = Math.PI / 2
+  } else if (isStalker) {
+    // Main-hand curved crimson shadow blade
+    addMesh(weapon, new BoxGeometry(0.07, 0.52, 0.032), armorMaterial, [0.02, 0.34, 0.04])
+    addMesh(weapon, new BoxGeometry(0.028, 0.5, 0.02), emberGlow, [0.05, 0.34, 0.06])
   } else {
     // Jagged notched cleaver
     addMesh(weapon, new BoxGeometry(0.17, 0.58, 0.055), armorMaterial, [0.04, 0.42, 0])
@@ -211,33 +244,54 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   healthBar.position.y = elite ? 2.28 : 2.1
   root.add(healthBar)
 
-  // Attack telegraph
+  // Attack telegraph (sniper aim line for Archer, dash lane for Stalker, arc ring for Melee)
   const definition = ENEMY_DEFINITIONS[enemyType]
-  const telegraphRange = definition.attackRange + BARBARIAN_CLASS_DATA.colliderRadius
-  const telegraphArc = Math.acos(0.45) * 2
-  const telegraphStart = Math.PI / 2 - telegraphArc / 2
-  const telegraph = new Mesh(
-    new RingGeometry(
-      telegraphRange - 0.12,
-      telegraphRange,
-      32,
-      1,
-      telegraphStart,
-      telegraphArc,
-    ),
-    new MeshBasicMaterial({
-      color: elite ? 0xff9352 : 0xe19170,
-      transparent: true,
-      opacity: 0.58,
-      depthWrite: false,
-      side: DoubleSide,
-    }),
-  )
-  telegraph.name = 'enemy-attack-telegraph'
-  telegraph.rotation.x = Math.PI / 2
-  telegraph.position.y = 0.035
-  telegraph.visible = false
-  root.add(telegraph)
+  let telegraph: Mesh
+  if (isArcher || isStalker) {
+    const laneLength = isArcher ? definition.attackRange : (definition.dashDistance ?? 3.1) + 0.5
+    const laneWidth = isArcher ? 0.16 : 0.78
+    const stripGeo = new BoxGeometry(laneWidth, 0.02, laneLength)
+    stripGeo.translate(0, 0, laneLength / 2)
+    telegraph = new Mesh(
+      stripGeo,
+      new MeshBasicMaterial({
+        color: isArcher ? 0xff426e : 0xff3b52,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+      }),
+    )
+    telegraph.name = 'enemy-attack-telegraph'
+    telegraph.position.y = 0.045
+    telegraph.visible = false
+    root.add(telegraph)
+  } else {
+    const telegraphRange = definition.attackRange + BARBARIAN_CLASS_DATA.colliderRadius
+    const telegraphArc = Math.acos(0.45) * 2
+    const telegraphStart = Math.PI / 2 - telegraphArc / 2
+    telegraph = new Mesh(
+      new RingGeometry(
+        telegraphRange - 0.12,
+        telegraphRange,
+        32,
+        1,
+        telegraphStart,
+        telegraphArc,
+      ),
+      new MeshBasicMaterial({
+        color: elite ? 0xff9352 : 0xe19170,
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false,
+        side: DoubleSide,
+      }),
+    )
+    telegraph.name = 'enemy-attack-telegraph'
+    telegraph.rotation.x = Math.PI / 2
+    telegraph.position.y = 0.035
+    telegraph.visible = false
+    root.add(telegraph)
+  }
 
   return {
     root,
