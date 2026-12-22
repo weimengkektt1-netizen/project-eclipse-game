@@ -31,7 +31,9 @@ import {
   createPlayer,
 } from './createPlayer'
 import { CombatVfxSystem } from './visuals/combatVfx'
+import { CombatTrailSystem } from './visuals/afterimageTrail'
 import { AmbientWeatherSystem } from './visuals/ambientWeather'
+import { getEliteAffixDef } from './combat/eliteAffixes'
 import { createGemRevealOverlay } from './ui/gemRevealOverlay'
 import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
@@ -929,7 +931,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const dropPresentation = new DropPresentation(scene)
   const effectPresentation = new EffectPresentation(scene)
   const combatVfx = new CombatVfxSystem(scene)
+  const combatTrails = new CombatTrailSystem(scene)
   const ambientWeather = new AmbientWeatherSystem(scene)
+  let dodgeTrailTimer = 0
 
   // 3D Target Lock Ground Reticle (highlights nearest alive hostile within 9m)
   const targetLockMat = new MeshBasicMaterial({
@@ -1244,6 +1248,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       fovKick = Math.max(fovKick, 1.4)
       addStyleScore(styleRank, 22, true)
       combatVfx.spawnShockwave(pPos.x, pPos.z, 0x7ef2ff, 2.5, 0.28)
+      combatTrails.spawnDodgeAfterimage(pPos.x, pPos.y, pPos.z, playerEntity.components.transform.rotationY, 0xffe88c, true)
       floatingText.spawn(pPos, '极限闪避!', 'banner')
       if (activeLegendaryPowers.has('eclipseSiphon')) {
         triggerEclipseSiphon()
@@ -1287,6 +1292,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (event.type === 'dodgeStarted') {
       combatVfx.spawnShockwave(pPos.x, pPos.z, classVfxColor, 1.65, 0.24)
       combatVfx.spawnHitBurst(pPos.x, 0.35, pPos.z, classVfxColor, 6, 0.85)
+      combatTrails.spawnDodgeAfterimage(pPos.x, pPos.y, pPos.z, playerEntity.components.transform.rotationY, classVfxColor, false)
+      dodgeTrailTimer = 0.09
       return
     }
     if (event.type === 'ultimateActivated') {
@@ -1319,6 +1326,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           1.75,
           stage,
         )
+        combatTrails.spawnBladeArc(
+          pPos.x,
+          pPos.y,
+          pPos.z,
+          playerEntity.components.transform.rotationY,
+          stage === 3 ? 2.25 : 1.75,
+          stage === 3 ? 0xff7b33 : classVfxColor,
+          stage,
+        )
       }
     }
     if (event.type === 'entityDefeated' && event.attackerId === playerEntity.id) {
@@ -1328,6 +1344,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         const isHighTier = deadTarget.kind === 'boss' || (deadTarget.kind === 'enemy' && deadTarget.enemyType === 'ashenReaverElite')
         combatVfx.spawnHitBurst(dp.x, 0.9, dp.z, isHighTier ? 0xff9633 : 0xd9483b, isHighTier ? 18 : 11, isHighTier ? 1.4 : 1.05)
         combatVfx.spawnBloodDecal(dp.x, dp.z, isHighTier ? 0xff6230 : 0xa81c2e, isHighTier ? 1.85 : 1.1)
+        combatTrails.spawnGroundScorch(dp.x, dp.z, isHighTier ? 1.75 : 1.0, isHighTier ? 0xff7838 : 0xb82e24)
+        if (deadTarget.kind === 'enemy' && deadTarget.combat.eliteAffix === 'molten') {
+          floatingText.spawn(dp, '灼炎新星即将引爆!', 'banner')
+          combatVfx.spawnShockwave(dp.x, dp.z, 0xff5a28, 2.6, 0.45)
+        }
         if (isHighTier) {
           combatVfx.spawnRuneArray(dp.x, dp.z, 0xffb84d, 3.6, 0.95)
           hitStopRemaining = Math.max(hitStopRemaining, 0.068)
@@ -1361,12 +1382,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         // Barbarian 4-Skill Signature VFX
         case 'sunderCleave':
           combatVfx.spawnWhirlwindRing(pPos.x, pPos.z, 0xff8a30, 0xffe272)
+          combatTrails.spawnBladeArc(pPos.x, pPos.y, pPos.z, facingY, 2.55, 0xff8a30, 3)
           break
         case 'ironRoar':
           combatVfx.spawnSonicRoar(pPos.x, pPos.z, 0xff6e38)
           break
         case 'ruinSlam':
           combatVfx.spawnSkyBladeBarrage(fx, fz, 0xff6824, 0xffd86b)
+          combatTrails.spawnGroundScorch(fx, fz, 2.1, 0xff6824)
           break
         case 'bloodWard':
           combatVfx.spawnAegisPillar(pPos.x, pPos.z, 0xff3b58, 0x4be396)
@@ -1375,9 +1398,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         case 'eclipseNova':
           combatVfx.spawnRuneArray(fx, fz, 0x70c8ff, 3.3, 0.92)
           combatVfx.spawnHitBurst(pPos.x, 1.2, pPos.z, 0x9ad8ff, 10, 1.1)
+          combatTrails.spawnGroundScorch(fx, fz, 2.2, 0x70c8ff)
           break
         case 'frostRing':
           combatVfx.spawnFrostNova(pPos.x, pPos.z)
+          combatTrails.spawnGroundScorch(pPos.x, pPos.z, 2.4, 0x76e0ff)
           break
         case 'starlightLance':
           combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0x8ce8ff, 8.2)
@@ -1513,6 +1538,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
       if (event.isCounterExecute) {
         combatVfx.spawnSkyBladeBarrage(tp.x, tp.z, 0xffe066, 0xff9438)
+        combatTrails.spawnBladeArc(pPos.x, pPos.y, pPos.z, playerEntity.components.transform.rotationY, 2.6, 0xffe066, 3)
+        combatTrails.spawnGroundScorch(tp.x, tp.z, 1.65, 0xffb84a)
         hitStopRemaining = Math.max(hitStopRemaining, 0.06)
         fovKick = Math.max(fovKick, 2.2)
         floatingText.spawn(tp, `破煞处决 ${event.amount}!`, 'banner')
@@ -2647,6 +2674,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           presentation = createEnemyPresentation(entity.enemyType)
           enemyPresentations.set(entity.id, presentation)
           scene.add(presentation.root)
+          if (entity.enemyType === 'ashenReaverElite') {
+            const affix = getEliteAffixDef(entity)
+            if (affix) {
+              floatingText.spawn(entity.components.transform.position, `精英 · [${affix.zhName}]`, 'banner')
+              notifications.notify(`精英词缀 · ${affix.zhName}`, 'rare', affix.desc)
+            }
+          }
         }
         updateEnemyPresentation(presentation, entity, elapsedTime)
       } else if (entity.kind === 'boss') {
@@ -2723,6 +2757,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     elapsedTime += delta
     environment.update(elapsedTime)
     combatVfx.update(delta)
+    combatTrails.update(delta)
+    if (playerEntity.combat.dodge.active) {
+      dodgeTrailTimer -= delta
+      if (dodgeTrailTimer <= 0) {
+        dodgeTrailTimer = 0.1
+        const dp = playerEntity.components.transform.position
+        const trailHex = playerEntity.classId === 'wizard'
+          ? 0x70c8ff
+          : playerEntity.classId === 'demonHunter'
+            ? 0xff7852
+            : 0xffc85a
+        combatTrails.spawnDodgeAfterimage(dp.x, dp.y, dp.z, playerEntity.components.transform.rotationY, trailHex, false)
+      }
+    }
     ambientWeather.update(delta, playerEntity.components.transform.position.x, playerEntity.components.transform.position.z)
     const hpRatio = Math.max(0, playerEntity.components.health.current / Math.max(1, playerEntity.components.health.maximum))
     if (hpRatio >= delayedHealthFraction) {
@@ -3373,7 +3421,22 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         : `剩余敌群 · ${aliveCount}`
     }
 
-    minimap.update(gameState, dungeonState, rewardState.drops)
+    // Sync Adaptive Symphonic BGM Intensity (Explore -> Combat -> Boss)
+    let hasAliveBoss = false
+    let hasAliveHostile = false
+    for (const entity of gameState.entities.values()) {
+      if (entity.kind === 'player' || entity.components.health.isDead) continue
+      hasAliveHostile = true
+      if (entity.kind === 'boss') hasAliveBoss = true
+    }
+    audioEngine.setMusicIntensity(hasAliveBoss ? 'boss' : hasAliveHostile ? 'combat' : 'explore')
+
+    minimap.update(gameState, dungeonState, rewardState.drops, {
+      shrines: dungeonShrines,
+      ritualBeacon: ritualBeaconState,
+      showMerchant: !endlessRift.active && dungeonState.phase === 'eliteCleared',
+      endlessRiftActive: endlessRift.active,
+    })
     dungeonHud.update(gameState, dungeonState, runElapsedSeconds)
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`
     renderValue.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`
@@ -3789,6 +3852,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       gemRevealOverlay.destroy()
       shrinePresentation.dispose()
       ambientWeather.dispose()
+      combatTrails.dispose()
       combatVfx.dispose()
       composer?.dispose()
       notifications.dispose()

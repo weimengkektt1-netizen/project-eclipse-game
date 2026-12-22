@@ -1,4 +1,5 @@
 import { createAshenReaverEliteEntity } from '../simulation/ashenReaverElite'
+import { assignEliteAffix } from '../combat/eliteAffixes'
 import { createEnemyEntity } from '../simulation/enemies'
 import { createAshenWardenEntity } from '../simulation/ashenWarden'
 import { allocateEntityId, getPlayerEntity } from '../simulation/gameState'
@@ -54,6 +55,7 @@ export function updateDungeonFlow(
         const elite = createAshenReaverEliteEntity(id, { x: 0, z: -3.5 })
         const bmMult = dungeon.bloodMoon ? BLOOD_MOON_MODIFIER.enemyHealthMultiplier : 1
         scaleHostileHealth(elite.components.health, getDungeonRoute(dungeon.id).enemyHealthMultiplier * bmMult)
+        assignEliteAffix(elite)
         game.entities.set(id, elite)
         dungeon.eliteEnemyId = id
         dungeon.phase = 'elite'

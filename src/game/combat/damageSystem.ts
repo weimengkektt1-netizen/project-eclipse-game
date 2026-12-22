@@ -96,8 +96,9 @@ export function resolveHostileStrike(
   rawDamage: number,
   blockable: boolean,
   emit: (event: CombatEvent) => void,
+  allowDeadAttacker = false,
 ): number {
-  if (attacker.components.health.isDead || player.components.health.isDead) return 0
+  if ((!allowDeadAttacker && attacker.components.health.isDead) || player.components.health.isDead) return 0
 
   // 1. Perfect Dodge during i-frames
   if (player.combat.dodge.invulnerabilityRemaining > 0) {
@@ -135,7 +136,7 @@ export function resolveHostileStrike(
     }
     // Standard guard reduces damage by 70%
     const mitigated = Math.max(1, Math.round(rawDamage * 0.3))
-    const applied = applyDamage(attacker, player, mitigated)
+    const applied = applyDamage(attacker, player, mitigated, allowDeadAttacker)
     if (applied > 0) {
       emit({
         type: 'guardBlocked',
@@ -157,7 +158,7 @@ export function resolveHostileStrike(
   }
 
   // 3. Unmitigated hit
-  const applied = applyDamage(attacker, player, rawDamage)
+  const applied = applyDamage(attacker, player, rawDamage, allowDeadAttacker)
   if (applied > 0) {
     emit({
       type: 'playerDamaged',
@@ -182,8 +183,9 @@ export function applyDamage(
   source: GameEntityState,
   target: GameEntityState,
   amount: number,
+  allowDeadSource = false,
 ): number {
-  if (source.components.health.isDead || target.components.health.isDead) return 0
+  if ((!allowDeadSource && source.components.health.isDead) || target.components.health.isDead) return 0
   if (
     target.kind === 'player'
     && target.combat.dodge.invulnerabilityRemaining > 0
@@ -211,8 +213,32 @@ export function applyDamage(
     }
   }
 
+  // Elite Arcane Shield affix absorbs damage before HP and staggers on shatter
+  let shieldAbsorbed = 0
+  if (
+    target.kind === 'enemy'
+    && target.combat.eliteShield
+    && target.combat.eliteShield > 0
+    && remainingDamage > 0
+  ) {
+    shieldAbsorbed = Math.min(target.combat.eliteShield, remainingDamage)
+    target.combat.eliteShield -= shieldAbsorbed
+    remainingDamage -= shieldAbsorbed
+    if (target.combat.eliteShield <= 0) {
+      target.combat.eliteShield = 0
+      if (target.combat.poise) {
+        target.combat.poise.current = 0
+        target.combat.poise.staggeredRemaining = Math.max(target.combat.poise.staggeredRemaining, 1.8)
+      }
+      target.combat.attackPhase = 'none'
+      target.combat.state = 'chase'
+      target.combat.strikeResolved = false
+      target.combat.timer = 0
+    }
+  }
+
   const applied = applyHealthDamage(target.components.health, remainingDamage)
-  if (applied > 0) target.combat.hitFlashRemaining = 0.16
+  if (applied > 0 || shieldAbsorbed > 0) target.combat.hitFlashRemaining = 0.16
 
   if (applied > 0 && target.components.health.isDead) {
     if (target.kind === 'enemy' || target.kind === 'boss') {
@@ -235,5 +261,5 @@ export function applyDamage(
     }
   }
 
-  return applied
+  return applied + shieldAbsorbed
 }

@@ -19,6 +19,7 @@ import {
 } from 'three'
 import { BARBARIAN_CLASS_DATA } from '../simulation/barbarian'
 import { ENEMY_DEFINITIONS } from '../simulation/enemies'
+import { getEliteAffixDef } from './eliteAffixes'
 import type { EnemyEntityState, EnemyType } from '../simulation/types'
 
 export interface EnemyPresentation {
@@ -392,6 +393,13 @@ export function updateEnemyPresentation(
 
   if (presentation.eliteAura) {
     presentation.eliteAura.visible = alive
+    const affix = getEliteAffixDef(enemy)
+    if (affix) {
+      const auraMat = presentation.eliteAura.material as MeshBasicMaterial
+      const hasArcaneShield = Boolean(combat.eliteShield && combat.eliteShield > 0)
+      auraMat.color.setHex(hasArcaneShield ? 0x6ec0ff : affix.auraHex)
+      auraMat.opacity = hasArcaneShield ? 0.85 : 0.62
+    }
     const auraScale = 1 + Math.sin(elapsedTime * 4.2) * 0.06
     presentation.eliteAura.scale.set(auraScale, auraScale, 1)
   }

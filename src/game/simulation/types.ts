@@ -129,6 +129,7 @@ export interface PlayerEntityState {
 }
 
 export type EnemyType = 'ashenReaver' | 'ashenArcher' | 'ashenStalker' | 'ashenSentinel' | 'ashenReaverElite'
+export type EliteAffixId = 'molten' | 'haste' | 'vampiric' | 'arcaneShield'
 export type EnemyAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'return' | 'dead'
 export type EnemyAttackPhase = 'none' | 'windup' | 'recovery'
 export type BossAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'recovery' | 'enraged' | 'dead'
@@ -157,6 +158,9 @@ export interface EnemyEntityState {
     slowRemaining: number
     deathElapsed: number
     poise: PoiseState
+    eliteAffix?: EliteAffixId
+    eliteShield?: number
+    eliteShieldMax?: number
   }
 }
 
@@ -244,6 +248,7 @@ export interface AreaEffectState {
   visualRemaining: number
   totalVisual: number
   isGemProc?: boolean
+  allowDeadOwner?: boolean
 }
 
 export interface GameState {

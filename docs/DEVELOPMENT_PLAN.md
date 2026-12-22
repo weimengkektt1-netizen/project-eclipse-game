@@ -558,6 +558,29 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **67/67** automated unit tests across all 15 test files (`tests/legendaryAndRift.test.ts` adds 2 new tests verifying Legendary Unique Power determinism/filtering and Endless Rift floor progression, Guardian Boss on Floor 3, and reward scaling).
 - Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
 
+## Wave 15 — 3D Blade Arcs & Dodge Afterimages, Diablo Elite Monster Affixes, Adaptive Symphonic Boss BGM & Tactical Radar 2.0 — implemented and build/unit-tested
+
+**Deliverables**
+
+- **3D Blade Arc Ribbons, Dodge Afterimage Ghosts & Ground Scorch Decals (`afterimageTrail.ts`, `createGame.ts`):**
+  - Added a pooled zero-dependency 3D trail layer that spawns class-colored translucent holographic hero ghosts behind every Dodge (and radiant gold-white ghosts on Perfect Dodge), sweeping tapered crescent blade ribbons across Barbarian combos / Sunder Cleave / Counter-Executes, and fading floor scorch/crater decals on heavy skills and kills.
+- **4 Diablo-Style Elite Monster Affixes (`eliteAffixes.ts`, `damageSystem.ts`, `enemySystem.ts`, `combatSystem.ts`, `createEnemyPresentation.ts`):**
+  - Spawned Elites (both dungeon and Endless Rift) roll one of 4 modifiers with matching 3D aura colors, HUD callouts, and combat mechanics while preserving base `health.maximum`:
+    - **`灼炎新星` (`molten`)**: spawns a `0.85s` telegraphed death-nova AoE (`allowDeadOwner`) that can be dodged or Perfect Parried.
+    - **`疾风狂袭` (`haste`)**: `+22%` movement speed with electric cyan-gold aura.
+    - **`吸血霸体` (`vampiric`)**: heals `10%` Max HP on player hit and increases Poise cap by `+25%`.
+    - **`奥术护壁` (`arcaneShield`)**: spawns with a `28%` Max HP arcane shield that absorbs damage first and triggers an instant `1.8s` poise stagger upon shatter.
+- **Adaptive Gothic Symphonic BGM (`audioEngine.ts`, `createGame.ts`):**
+  - Upgraded the procedural Web Audio soundtrack with live `explore` / `combat` / `boss` intensity transitions (solemn cathedral organ → rhythmic combat war-drums → driving Boss power-chords + rapid percussion + high tense string ostinato).
+- **Tactical Minimap 2.0 (`minimap.ts`):**
+  - Localized header (`秘境雷达 · N 敌`) and added real-time canvas pings for unconsumed Shrines (4-point stars), active Ritual Beacon circle, Pre-Boss Merchant Camp diamond, and affix-colored Elite halos.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **69/69** automated unit tests across all 16 test files (`tests/eliteAffixesAndTrails.test.ts` verifies all Elite Affixes, Arcane Shield shatter stagger, Molten death-nova detonation, 3D `CombatTrailSystem` lifecycle, and adaptive BGM intensity transitions).
+- Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

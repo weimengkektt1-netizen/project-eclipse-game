@@ -1,4 +1,5 @@
 import { createEnemyEntity } from '../simulation/enemies'
+import { assignEliteAffix } from '../combat/eliteAffixes'
 import { createAshenWardenEntity } from '../simulation/ashenWarden'
 import { allocateEntityId, getPlayerEntity } from '../simulation/gameState'
 import type { EnemyType, EntityId, GameState } from '../simulation/types'
@@ -107,6 +108,7 @@ export function spawnRiftFloor(
     const scaledHp = Math.round(enemy.components.health.maximum * hpMult)
     enemy.components.health.maximum = scaledHp
     enemy.components.health.current = scaledHp
+    if (type === 'ashenReaverElite') assignEliteAffix(enemy)
     enemy.combat.state = 'chase'
     game.entities.set(id, enemy)
     rift.waveEntityIds.push(id)

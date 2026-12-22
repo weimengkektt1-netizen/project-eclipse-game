@@ -95,6 +95,7 @@ export function updateEnemy(
     case 'chase': {
       const attackDistance = definition.attackRange + player.components.collider.radius
       const slowMult = combat.slowRemaining > 0 ? 0.48 : 1
+      const hasteMult = combat.eliteAffix === 'haste' ? 1.22 : 1
 
       // Ranged Archers kite backward when player gets too close (and shot is on cooldown or very close)
       if (
@@ -124,7 +125,7 @@ export function updateEnemy(
         movePlayerWithinArena(
           enemyPosition,
           moveDirection,
-          definition.movementSpeed * slowMult * delta,
+          definition.movementSpeed * slowMult * hasteMult * delta,
           world,
         )
         return
@@ -190,7 +191,14 @@ export function updateEnemy(
               }
             }
           } else if (canHitPlayer(enemy, player, definition.attackRange)) {
-            resolveHostileStrike(enemy, player, scaledDamage, true, emit)
+            const dealt = resolveHostileStrike(enemy, player, scaledDamage, true, emit)
+            if (dealt > 0 && combat.eliteAffix === 'vampiric' && !enemy.components.health.isDead) {
+              const heal = Math.max(4, Math.round(enemy.components.health.maximum * 0.1))
+              enemy.components.health.current = Math.min(
+                enemy.components.health.maximum,
+                enemy.components.health.current + heal,
+              )
+            }
           }
         }
         combat.attackPhase = 'recovery'

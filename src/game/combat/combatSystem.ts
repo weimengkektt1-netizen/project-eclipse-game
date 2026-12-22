@@ -207,6 +207,26 @@ export class CombatSystem {
         })
       } else if (event.type === 'entityDefeated' && event.attackerId === player.id) {
         addUltimateCharge(player, 12)
+        const fallen = state.entities.get(event.targetId)
+        if (fallen && fallen.kind === 'enemy' && fallen.combat.eliteAffix === 'molten') {
+          const fp = fallen.components.transform.position
+          state.areaEffects.push({
+            id: allocateEffectId(state),
+            ownerId: fallen.id,
+            kind: 'ruinSlam',
+            x: fp.x,
+            z: fp.z,
+            radius: 2.6,
+            damage: Math.round(22 * this.hostileDamageMultiplier),
+            slowDuration: 0,
+            delayRemaining: 0.85,
+            totalDelay: 0.85,
+            resolved: false,
+            visualRemaining: 0.36,
+            totalVisual: 0.36,
+            allowDeadOwner: true,
+          })
+        }
       }
       emit(event)
     }

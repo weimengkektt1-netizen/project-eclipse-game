@@ -23,6 +23,7 @@ export const DEFAULT_AUDIO_SETTINGS: Readonly<AudioSettings> = {
 }
 
 export type AudioEngineState = 'unavailable' | 'uninitialized' | 'suspended' | 'running' | 'muted'
+export type MusicIntensity = 'explore' | 'combat' | 'boss'
 
 /**
  * Original procedural Web Audio synthesizer for PROJECT ECLIPSE.
@@ -35,6 +36,7 @@ export class AudioEngine implements CombatAudioSink {
   private bgmGain: GainNode | null = null
   private bgmTimer: number | null = null
   private bgmStep = 0
+  private musicIntensity: MusicIntensity = 'explore'
   private noiseBuffer: AudioBuffer | null = null
   private settings: AudioSettings
   private unlocked = false
@@ -96,6 +98,14 @@ export class AudioEngine implements CombatAudioSink {
 
   getSettings(): Readonly<AudioSettings> {
     return { ...this.settings }
+  }
+
+  setMusicIntensity(next: MusicIntensity): void {
+    this.musicIntensity = next
+  }
+
+  getMusicIntensity(): MusicIntensity {
+    return this.musicIntensity
   }
 
   getState(): AudioEngineState {
@@ -271,55 +281,97 @@ export class AudioEngine implements CombatAudioSink {
 
   private startGothicAmbience(): void {
     if (this.bgmTimer !== null || typeof window === 'undefined') return
-    // Slow solemn D-minor dark cathedral organ/cello progression + distant war-drum pulse
+    // Adaptive Gothic Symphony: Explore (solemn organ), Combat (driving drums + bass), Boss (epic brass + rapid war-drums)
     const progression: ReadonlyArray<readonly [number, number, number]> = [
       [73.42, 110.0, 174.61], // Dm
       [58.27, 87.31, 174.61], // Bb
       [65.41, 98.0, 196.0],   // C
       [55.0, 82.41, 164.81],  // A
     ]
-    const playBar = (): void => {
+    const bossProgression: ReadonlyArray<readonly [number, number, number]> = [
+      [73.42, 110.0, 146.83], // Dm power
+      [58.27, 87.31, 116.54], // Bb power
+      [98.0, 146.83, 196.0],  // Gm power
+      [82.41, 110.0, 164.81], // A tension
+    ]
+
+    const triggerDrum = (t: number, startHz: number, endHz: number, peak: number): void => {
+      if (!this.context || !this.bgmGain) return
+      const drumOsc = this.context.createOscillator()
+      const drumGain = this.context.createGain()
+      drumOsc.type = 'sine'
+      drumOsc.frequency.setValueAtTime(startHz, t)
+      drumOsc.frequency.exponentialRampToValueAtTime(endHz, t + 0.34)
+      drumGain.gain.setValueAtTime(0.001, t)
+      drumGain.gain.linearRampToValueAtTime(peak, t + 0.025)
+      drumGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42)
+      drumOsc.connect(drumGain)
+      drumGain.connect(this.bgmGain)
+      drumOsc.start(t)
+      drumOsc.stop(t + 0.45)
+    }
+
+    const playTick = (): void => {
       if (this.disposed || this.settings.muted || !this.context || !this.bgmGain || this.context.state !== 'running') {
         return
       }
       const t = this.context.currentTime
-      const chord = progression[this.bgmStep % progression.length]
+      const step = this.bgmStep
       this.bgmStep += 1
-      for (const freq of chord) {
+      const mode = this.musicIntensity
+      const barLength = mode === 'explore' ? 6 : 4
+      const beatInBar = step % barLength
+      const barIndex = Math.floor(step / barLength)
+
+      if (beatInBar === 0) {
+        const chords = mode === 'boss' ? bossProgression : progression
+        const chord = chords[barIndex % chords.length]
+        const chordDur = mode === 'explore' ? 3.8 : 2.55
+        const filterPeak = mode === 'boss' ? 880 : mode === 'combat' ? 560 : 400
+        const vol = mode === 'boss' ? 0.19 : mode === 'combat' ? 0.16 : 0.13
+
+        for (const freq of chord) {
+          const osc = this.context.createOscillator()
+          const filter = this.context.createBiquadFilter()
+          const gain = this.context.createGain()
+          osc.type = 'sawtooth'
+          osc.frequency.setValueAtTime(freq, t)
+          filter.type = 'lowpass'
+          filter.frequency.setValueAtTime(240, t)
+          filter.frequency.linearRampToValueAtTime(filterPeak, t + chordDur * 0.45)
+          filter.frequency.linearRampToValueAtTime(220, t + chordDur)
+          gain.gain.setValueAtTime(0.0001, t)
+          gain.gain.linearRampToValueAtTime(vol, t + (mode === 'boss' ? 0.25 : 0.7))
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + chordDur)
+          osc.connect(filter)
+          filter.connect(gain)
+          gain.connect(this.bgmGain)
+          osc.start(t)
+          osc.stop(t + chordDur + 0.05)
+        }
+        triggerDrum(t, mode === 'boss' ? 78 : 64, 34, mode === 'boss' ? 0.42 : 0.28)
+      } else if (mode === 'combat' && beatInBar === 2) {
+        triggerDrum(t, 68, 36, 0.24)
+      } else if (mode === 'boss') {
+        // Driving boss percussion + high tense string ostinato on off-beats
+        triggerDrum(t, beatInBar === 2 ? 74 : 62, 34, beatInBar === 2 ? 0.36 : 0.22)
+        const ostinatoNotes = [293.66, 349.23, 329.63, 440.0] // D4 F4 E4 A4
+        const freq = ostinatoNotes[step % ostinatoNotes.length]
         const osc = this.context.createOscillator()
-        const filter = this.context.createBiquadFilter()
         const gain = this.context.createGain()
-        osc.type = 'sawtooth'
+        osc.type = 'triangle'
         osc.frequency.setValueAtTime(freq, t)
-        filter.type = 'lowpass'
-        filter.frequency.setValueAtTime(260, t)
-        filter.frequency.linearRampToValueAtTime(420, t + 1.8)
-        filter.frequency.linearRampToValueAtTime(220, t + 3.8)
         gain.gain.setValueAtTime(0.0001, t)
-        gain.gain.linearRampToValueAtTime(0.14, t + 0.9)
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.95)
-        osc.connect(filter)
-        filter.connect(gain)
+        gain.gain.linearRampToValueAtTime(0.09, t + 0.04)
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.52)
+        osc.connect(gain)
         gain.connect(this.bgmGain)
         osc.start(t)
-        osc.stop(t + 4.0)
+        osc.stop(t + 0.55)
       }
-      // Subtle solemn cathedral war-drum thud on beat 1
-      const drumOsc = this.context.createOscillator()
-      const drumGain = this.context.createGain()
-      drumOsc.type = 'sine'
-      drumOsc.frequency.setValueAtTime(64, t)
-      drumOsc.frequency.exponentialRampToValueAtTime(34, t + 0.45)
-      drumGain.gain.setValueAtTime(0.001, t)
-      drumGain.gain.linearRampToValueAtTime(0.28, t + 0.03)
-      drumGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55)
-      drumOsc.connect(drumGain)
-      drumGain.connect(this.bgmGain)
-      drumOsc.start(t)
-      drumOsc.stop(t + 0.58)
     }
-    playBar()
-    this.bgmTimer = window.setInterval(playBar, 3900)
+    playTick()
+    this.bgmTimer = window.setInterval(playTick, 650)
   }
 
   private syncGain(): void {

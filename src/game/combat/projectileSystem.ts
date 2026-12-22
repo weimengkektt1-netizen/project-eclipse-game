@@ -129,14 +129,21 @@ export function updateAreaEffects(
           if (
             owner
             && (owner.kind === 'enemy' || owner.kind === 'boss')
-            && !owner.components.health.isDead
+            && (effect.allowDeadOwner || !owner.components.health.isDead)
             && !player.components.health.isDead
           ) {
             const dx = player.components.transform.position.x - effect.x
             const dz = player.components.transform.position.z - effect.z
             const reach = effect.radius + player.components.collider.radius
             if (dx * dx + dz * dz <= reach * reach) {
-              resolveHostileStrike(owner, player, effect.damage, false, emit)
+              resolveHostileStrike(
+                owner,
+                player,
+                effect.damage,
+                Boolean(effect.allowDeadOwner),
+                emit,
+                Boolean(effect.allowDeadOwner),
+              )
             }
           }
           continue
