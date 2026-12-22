@@ -385,6 +385,12 @@ declare global {
   }
 }
 
+const TOUCH_SKILL_LABELS: Record<string, string> = {
+  CLEAVE: '横扫', ROAR: '战吼', SLAM: '震地', WARD: '铁壁',
+  NOVA: '星爆', FROST: '冰环', LANCE: '冰枪', AEGIS: '护盾',
+  VOLLEY: '齐射', SNARE: '陷阱', SNIPE: '狙击', SURGE: '突袭',
+}
+
 const MAX_DELTA = 0.05
 const BASE_CAMERA_FOV = 44
 const BASE_CAMERA_ASPECT = 16 / 9
@@ -3326,7 +3332,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       ui.fill.style.opacity = cdFraction > 0.01 ? '1' : '0'
       ui.button.dataset.ready = String(ready)
       ui.button.title = `${spec.name}: ${spec.description}`
-      touchControls.setSkillState(slot, spec.shortLabel, hasResource, cdFraction)
+      touchControls.setSkillState(slot, TOUCH_SKILL_LABELS[spec.shortLabel] ?? spec.shortLabel, hasResource, cdFraction)
     }
     touchControls.setClassNote(`${classDef.name.toUpperCase()} · ${classDef.resource.label}`)
     const flask = playerEntity.combat.flask

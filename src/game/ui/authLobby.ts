@@ -21,6 +21,12 @@ const CLASS_CN: Readonly<Record<PlayerClassId, string>> = {
   demonHunter: '恶魔猎手',
 }
 
+const CLASS_PLAYSTYLE: Record<PlayerClassId, string> = {
+  barbarian: '近身连斩 · 怒气',
+  wizard: '范围控场 · 法力',
+  demonHunter: '远程速射 · 专注',
+}
+
 export function mountAuthLobby(
   root: HTMLElement,
   client: SupabaseCloudClient,
@@ -47,6 +53,7 @@ export function mountAuthLobby(
   const render = (): void => {
     if (disposed) return
     const session = client.getSession()
+    shell.classList.toggle('is-welcome', !session)
     if (!session) renderAuthScreen()
     else renderCharacterLobby(session.user.email)
   }
@@ -67,15 +74,19 @@ export function mountAuthLobby(
     shell.innerHTML = `
       ${renderBackdrop()}
       ${renderFullscreenBtn()}
+      <header class="eclipse-title">
+        <h1>暗蚀纪元</h1>
+        <div aria-hidden="true"><i></i>PROJECT ECLIPSE<i></i></div>
+      </header>
       <section class="auth-card diablo-ornate" aria-label="账号登录与注册">
-        <div class="lobby-brand">
-          <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
-          <div>
-            <div class="brand-title">暗蚀纪元 <strong>ECLIPSE</strong></div>
-            <div class="brand-subtitle">暗黑奇幻动作角色扮演 · 永恒圣所</div>
-          </div>
+        <div class="auth-crest" aria-hidden="true">
+          <svg width="78" height="46" viewBox="0 0 78 46" fill="none" stroke="currentColor">
+            <circle cx="39" cy="23" r="15" />
+            <circle cx="39" cy="23" r="19" stroke-dasharray="1 3" />
+            <path d="M39 0l3.5 22L39 46l-3.5-24zM0 23l25-3-4 3 4 3zm78 0-25-3 4 3-4 3z" fill="currentColor" stroke="none" />
+            <path d="M28 12Q14 23 28 34Q21 23 28 12M50 12Q64 23 50 34Q57 23 50 12" fill="currentColor"/>
+          </svg>
         </div>
-
         <div class="auth-tabs" role="tablist">
           <button type="button" class="auth-tab ${authMode === 'login' ? 'is-active' : ''}" data-auth-tab="login" role="tab" aria-selected="${authMode === 'login'}">账号登录</button>
           <button type="button" class="auth-tab ${authMode === 'register' ? 'is-active' : ''}" data-auth-tab="register" role="tab" aria-selected="${authMode === 'register'}">注册账号</button>
@@ -95,18 +106,18 @@ export function mountAuthLobby(
             <input type="email" name="email" autocomplete="email" required placeholder="hero@eclipse.dark" value="${escapeAttr(savedEmail)}" ${busy ? 'disabled' : ''} />
           </label>
           <label class="lobby-field">
-            <span>账户密码（至少 6 位）</span>
+            <span>密码（至少 6 位）</span>
             <input type="password" name="password" autocomplete="${authMode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required placeholder="••••••••" ${busy ? 'disabled' : ''} />
           </label>
           <button class="diablo-gold-btn auth-submit" type="submit" ${busy || !configured ? 'disabled' : ''}>
-            ${busy ? '正在进入圣所…' : authMode === 'login' ? '踏入英雄殿堂' : '缔结灵魂契约'}
+            ${busy ? '正在进入圣所…' : authMode === 'login' ? '踏入英雄殿堂' : '注册并进入圣所'}
           </button>
         </form>
 
         <div class="auth-divider"><span>或</span></div>
 
         <button class="inventory-button inventory-button-quiet auth-offline" type="button" data-offline-play ${busy ? 'disabled' : ''}>
-          快速开始 · 离线试玩模式
+          离线试玩 · 本机存档
         </button>
       </section>
     `
@@ -256,7 +267,7 @@ export function mountAuthLobby(
     <form class="create-hero-form" data-create-form>
       <div class="create-hero-top">
         <label class="lobby-field create-name-field">
-          <span>角色名称 · HERO NAME (2–24 字符)</span>
+          <span>角色名称（2–24 个字符）</span>
           <input type="text" name="heroName" minlength="2" maxlength="24" required placeholder="例如：灰烬战神 / Ashwalker" value="${escapeAttr(savedHeroName)}" ${busy ? 'disabled' : ''} />
         </label>
       </div>
@@ -271,17 +282,17 @@ export function mountAuthLobby(
                 <div class="class-card-portrait">${getHeroPortrait(classId, 50)}</div>
                 <div class="class-card-head-meta">
                   <div class="class-card-top">
-                    <span class="class-card-role">${def.role}</span>
-                    <span class="class-card-level">${CLASS_CN[classId]}</span>
+                    <span class="class-card-role">${CLASS_PLAYSTYLE[classId]}</span>
+                    <span class="class-card-level">${def.name.toUpperCase()}</span>
                   </div>
-                  <h3>${def.name.toUpperCase()}</h3>
+                  <h3>${CLASS_CN[classId]}</h3>
                 </div>
               </div>
               <dl class="class-card-metrics">
-                <div><dt>VITALITY</dt><dd>${def.health.maximum}</dd></div>
-                <div><dt>RESOURCE</dt><dd>${def.resource.label}</dd></div>
-                <div><dt>SPEED</dt><dd>${def.movementSpeed.toFixed(2)}</dd></div>
-                <div><dt>SKILLS</dt><dd>4 ACTIVE</dd></div>
+                <div><dt>生命</dt><dd>${def.health.maximum}</dd></div>
+                <div><dt>资源</dt><dd>${def.resource.label}</dd></div>
+                <div><dt>移速</dt><dd>${def.movementSpeed.toFixed(2)}</dd></div>
+                <div><dt>技能</dt><dd>4 主动</dd></div>
               </dl>
               <div class="class-card-kit">
                 <div><strong>BASIC · ${def.basicAttackName}</strong><span>${def.basicAttackSummary}</span></div>
@@ -294,7 +305,7 @@ export function mountAuthLobby(
 
       <div class="create-hero-footer">
         <button class="run-result-button create-hero-submit" type="submit" ${busy ? 'disabled' : ''}>
-          ${busy ? '创建中…' : `创建 ${CLASS_CN[selectedCreateClass]} 并进入地牢 · CREATE HERO`}
+          ${busy ? '创建中…' : `创建 ${CLASS_CN[selectedCreateClass]} 并进入地牢`}
         </button>
       </div>
     </form>
@@ -321,10 +332,12 @@ export function mountAuthLobby(
     if (!target) return
 
     if (target.hasAttribute('data-lobby-fullscreen')) {
-      void toggleFullscreen(document.documentElement).then(() => render())
+      void toggleFullscreen(document.documentElement).then(refreshFullscreenButton)
       return
     }
     if (target.dataset.authTab) {
+      if (busy || authMode === target.dataset.authTab) return
+      savedEmail = shell.querySelector<HTMLInputElement>('input[name="email"]')?.value ?? savedEmail
       authMode = target.dataset.authTab as 'login' | 'register'
       statusMessage = null
       render()
@@ -367,8 +380,13 @@ export function mountAuthLobby(
     if (target.dataset.pickClass) {
       const nameInput = shell.querySelector<HTMLInputElement>('input[name="heroName"]')
       if (nameInput) savedHeroName = nameInput.value
+      const list = shell.querySelector('.character-lobby')
+      const scroll = list?.scrollTop ?? 0
       selectedCreateClass = target.dataset.pickClass as PlayerClassId
       render()
+      const nextList = shell.querySelector('.character-lobby')
+      if (nextList) nextList.scrollTop = scroll
+      shell.querySelector<HTMLButtonElement>('.create-class-option.is-selected')?.focus({ preventScroll: true })
       return
     }
     if (target.hasAttribute('data-sign-out')) {
@@ -444,7 +462,7 @@ export function mountAuthLobby(
             authMode = 'login'
             statusMessage = {
               tone: 'success',
-              text: `注册成功！请前往 ${result.email} 查收验证邮件后再登录（或在 Supabase Auth → Email 中关闭 Confirm email 即可免验证直接登录）。`,
+              text: `注册成功！请前往 ${result.email} 查收验证邮件后再登录。`,
             }
             busy = false
             render()
@@ -484,7 +502,12 @@ export function mountAuthLobby(
 
   shell.addEventListener('click', handleClick)
   shell.addEventListener('submit', handleSubmit)
-  const unsubscribeFullscreen = subscribeFullscreenChange(() => render())
+  // Toggling fullscreen must not replace a form containing unsent credentials.
+  function refreshFullscreenButton(): void {
+    const button = shell.querySelector('[data-lobby-fullscreen]')
+    if (button) button.outerHTML = renderFullscreenBtn()
+  }
+  const unsubscribeFullscreen = subscribeFullscreenChange(refreshFullscreenButton)
 
   // Initial boot: restore existing cloud session if present
   void (async () => {
