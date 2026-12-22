@@ -24,14 +24,20 @@ import { createEnvironment } from './createEnvironment'
 import {
   animatePlayerProxy,
   applyGemResonanceVisual,
+  applyHeroTransmogVisual,
   syncEquipment,
   createPlayer,
 } from './createPlayer'
 import { CombatVfxSystem } from './visuals/combatVfx'
 import { CombatTrailSystem } from './visuals/afterimageTrail'
 import { AmbientWeatherSystem } from './visuals/ambientWeather'
+import { SanctumCampPresentation, getNearbyCampTarget } from './visuals/sanctumCamp'
+import type { CampInteractTarget } from './visuals/sanctumCamp'
+import { RoomHazardVisual } from './visuals/roomHazardVisual'
+import { createRoomHazard, resetRoomHazard, updateRoomHazard } from './dungeon/roomHazard'
 import { getEliteAffixDef } from './combat/eliteAffixes'
 import { createGemRevealOverlay } from './ui/gemRevealOverlay'
+import { createReliquaryOverlay } from './ui/reliquaryOverlay'
 import { KeyboardInput } from './input'
 import { worldForDungeon } from './dungeon/terrain'
 import { TouchControls } from './touchControls'
@@ -135,8 +141,16 @@ import {
   reforgeCharacterItem,
   salvageBagItem,
   salvageLowRarityBagItems,
+  autoEquipBestGear,
   upgradeCharacterItem,
 } from './progression/forge'
+import {
+  HERO_TRANSMOGS,
+  ensureReliquaryState,
+  grantReliquaryKeys,
+  openReliquaryPulls,
+  selectHeroTransmog,
+} from './progression/reliquary'
 import {
   TALENT_DEFINITIONS,
   allocateTalentPoint,
@@ -532,6 +546,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       </button>
       <div class="hud-gold-pill cinema-gold-caption" data-hud-gold>0 金币</div>
     </div>
+    <button class="cinema-circle-btn hud-reliquary-btn" type="button" data-reliquary-toggle aria-label="开启暗蚀秘匣">
+      <span class="cinema-btn-icon reliquary-btn-sigil">✦</span>
+      <strong class="cinema-badge" data-reliquary-keys hidden>0</strong>
+      <kbd class="cinema-side-key">U</kbd>
+    </button>
     <button class="cinema-circle-btn cinema-hero-btn hud-class-button" type="button" data-class-toggle aria-label="切换英雄职业">
       <span class="cinema-portrait-ring" data-hero-portrait></span>
       <kbd class="cinema-side-key">C</kbd>
@@ -542,6 +561,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     </button>
   `
   shell.append(topRightCluster)
+  const reliquaryToggle = topRightCluster.querySelector<HTMLButtonElement>('[data-reliquary-toggle]')!
+  const reliquaryKeysBadge = topRightCluster.querySelector<HTMLElement>('[data-reliquary-keys]')!
   const fullscreenBtn = topRightCluster.querySelector<HTMLButtonElement>('[data-fullscreen-toggle]')!
 
   // Bottom-left circular utility & defensive medallions (Flask Q, Dodge Space, Gems G, Bounties B)
@@ -678,6 +699,16 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   merchantPromptBtn.hidden = true
   merchantPromptBtn.innerHTML = '<kbd>E</kbd><span>秘境行商 · 战前补给</span>'
   shell.append(merchantPromptBtn)
+
+  const campPromptBtn = document.createElement('button')
+  campPromptBtn.type = 'button'
+  campPromptBtn.className = 'merchant-prompt-btn camp-prompt-btn'
+  campPromptBtn.dataset.campPrompt = 'true'
+  campPromptBtn.hidden = true
+  campPromptBtn.innerHTML = '<kbd>E</kbd><span data-camp-prompt-label>开启暗蚀秘匣</span>'
+  shell.append(campPromptBtn)
+  const campPromptLabel = campPromptBtn.querySelector<HTMLElement>('[data-camp-prompt-label]')!
+  let nearbyCampTarget: CampInteractTarget = null
 
   const bossIntroBanner = document.createElement('div')
   bossIntroBanner.className = 'boss-intro-banner'
@@ -972,6 +1003,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const combatVfx = new CombatVfxSystem(scene)
   const combatTrails = new CombatTrailSystem(scene)
   const ambientWeather = new AmbientWeatherSystem(scene)
+  const sanctumCamp = new SanctumCampPresentation(scene)
+  const roomHazard = createRoomHazard()
+  const roomHazardVisual = new RoomHazardVisual()
+  scene.add(roomHazardVisual)
   let dodgeTrailTimer = 0
 
   // 3D Target Lock Ground Reticle (highlights nearest alive hostile within 9m)
@@ -1042,6 +1077,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let player = createPlayer(roster.selectedClass)
   syncEquipment(player, profile.inventory.equipment)
   applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
+  applyHeroTransmogVisual(player, ensureReliquaryState(profile).activeTransmog)
   scene.add(player.root)
   const syncPlayerPresentation = (): void => {
     const transform = playerEntity.components.transform
@@ -1058,6 +1094,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     player = createPlayer(classId)
     syncEquipment(player, profile.inventory.equipment)
     applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
+    applyHeroTransmogVisual(player, ensureReliquaryState(profile).activeTransmog)
     scene.add(player.root)
     syncPlayerPresentation()
   }
@@ -1158,7 +1195,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       className: characterName ? `${characterName} (${classTitle})` : classTitle,
       level: profile.progression.level,
       clears: profile.dungeon.clears,
+      reliquaryKeys: ensureReliquaryState(profile).keys,
+      bestRiftFloor: profile.dungeon.bestRiftFloor ?? 0,
     })
+    if (reliquaryOverlay.isOpen) {
+      reliquaryOverlay.render({
+        reliquary: ensureReliquaryState(profile),
+        gold: profile.gold,
+      })
+    }
   }
 
   const syncDerivedStats = (healToFull = false): void => {
@@ -1186,6 +1231,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     combatSystem.setThunderEdgeEnabled(blessingTotals.lightningOn3rdHit)
     syncEquipment(player, profile.inventory.equipment)
     applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
+    applyHeroTransmogVisual(player, ensureReliquaryState(profile).activeTransmog)
   }
 
   const saveScheduler = repository
@@ -1364,13 +1410,16 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       return
     }
     if (event.type === 'attackStarted' && event.attackerId === playerEntity.id) {
+      const tmId = ensureReliquaryState(profile).activeTransmog
+      const tmAccent = tmId !== 'default' ? HERO_TRANSMOGS[tmId].accentHex : null
       if (playerEntity.classId === 'barbarian') {
         const stage = (event.comboStage === 2 ? 2 : event.comboStage === 3 ? 3 : 1) as 1 | 2 | 3
+        const arcHex = tmAccent ?? (stage === 3 ? 0xff7b33 : classVfxColor)
         combatVfx.spawnSlashArc(
           pPos.x,
           pPos.z,
           playerEntity.components.transform.rotationY,
-          stage === 3 ? 0xff7b33 : classVfxColor,
+          arcHex,
           1.75,
           stage,
         )
@@ -1380,9 +1429,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           pPos.z,
           playerEntity.components.transform.rotationY,
           stage === 3 ? 2.25 : 1.75,
-          stage === 3 ? 0xff7b33 : classVfxColor,
+          arcHex,
           stage,
         )
+      } else {
+        // Crisp muzzle surge ring for Wizard & Demon Hunter basic casts
+        const facingY = playerEntity.components.transform.rotationY
+        const mx = pPos.x + Math.sin(facingY) * 0.72
+        const mz = pPos.z + Math.cos(facingY) * 0.72
+        combatVfx.spawnHitBurst(mx, 1.08, mz, tmAccent ?? classVfxColor, 5, 0.72)
       }
     }
     if (event.type === 'entityDefeated' && event.attackerId === playerEntity.id) {
@@ -1476,6 +1531,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           break
       }
     } else if (event.type === 'attackHit' && event.isCrit) {
+      audioEngine.play('crit-hit')
       addStyleScore(styleRank, event.isCounterExecute ? 36 : 10, true)
       if (activeLegendaryPowers.has('moltenExecutioner') && !event.isGemProc) {
         const hitEntity = gameState.entities.get(event.targetId)
@@ -1622,6 +1678,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           notifications.notify('悬赏达成', 'level', `${b.zhTitle} · 按 [B] 领奖`)
         }
         const codexGain = event.source === 'ashenWarden' ? 50 : event.source === 'ashenReaverElite' ? 20 : 0
+        if (event.source === 'ashenWarden') {
+          grantReliquaryKeys(profile, 1)
+          floatingText.spawn({ x: event.x, y: 0.7, z: event.z }, '+1 暗蚀秘钥!', 'banner')
+          notifications.notify('获得暗蚀秘钥', 'legendary', '击败首领奖励 +1 暗蚀秘钥 · 按 [U] 开启秘匣')
+        }
         if (codexGain > 0) {
           const unlocked = addCodexPoints(profile.codex, codexGain)
           if (unlocked.length > 0) {
@@ -1774,8 +1835,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     blessingOverlay.close()
     chamberChoiceOverlay.close()
     merchantOverlay.close()
+    reliquaryOverlay.close()
     runResultOverlay.hide()
     clearHostilePresentations()
+    resetRoomHazard(roomHazard)
+    roomHazardVisual.sync(roomHazard)
+    nearbyCampTarget = null
+    campPromptBtn.hidden = true
     runBlessings = []
     merchantState = createMerchantState()
     activeChamberOath = null
@@ -1938,6 +2004,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       || blessingOverlay.isOpen
       || chamberChoiceOverlay.isOpen
       || merchantOverlay.isOpen
+      || reliquaryOverlay.isOpen
     if (modalOpen) {
       input.clear()
       touchControls.clear()
@@ -2133,6 +2200,59 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     },
   })
 
+  const reliquaryOverlay = createReliquaryOverlay(shell, {
+    onOpenPull(count, currency) {
+      const res = openReliquaryPulls(
+        profile,
+        count,
+        currency,
+        randomSource,
+        () => allocateItemId(profile),
+      )
+      if (!res.ok) {
+        notifications.notify(
+          res.reason === 'insufficientKeys' ? '暗蚀秘钥不足' : '金币不足',
+          'warning',
+          res.reason === 'insufficientKeys' ? '击败首领、裂隙守望者或领取悬赏可免费获取秘钥' : '可通过刷怪、分解装备积累金币',
+        )
+        return null
+      }
+      const hasLegendary = res.rewards.some((r) => r.rarity === 'legendary')
+      audioEngine.play(hasLegendary ? 'reliquary-legendary' : 'reliquary-open')
+      const newTransmog = res.rewards.find((r) => r.kind === 'transmog')
+      if (newTransmog && newTransmog.kind === 'transmog') {
+        selectHeroTransmog(profile, newTransmog.transmogId)
+        notifications.notify('解锁限定幻化！', 'legendary', `已自动穿戴「${HERO_TRANSMOGS[newTransmog.transmogId].zhName}」`)
+      }
+      syncDerivedStats(false)
+      reliquaryOverlay.render({
+        reliquary: ensureReliquaryState(profile),
+        gold: profile.gold,
+      })
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+      return res.rewards
+    },
+    onOpenChange(open) {
+      if (open) {
+        audioEngine.play('ui-click')
+        if (inventoryPanel.isOpen) inventoryPanel.close()
+        if (classSelectPanel.isOpen) classSelectPanel.close()
+        if (pauseMenu.isOpen) pauseMenu.close()
+      }
+      syncModalPause()
+    },
+  })
+
+  const openReliquaryModal = (): void => {
+    if (runResultOverlay.isVisible) return
+    reliquaryOverlay.open({
+      reliquary: ensureReliquaryState(profile),
+      gold: profile.gold,
+    })
+  }
+
   const pauseMenu = createPauseMenu(shell, {
     onResume: () => audioEngine.play('ui-click'),
     onRestartRun: () => {
@@ -2140,6 +2260,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       restartRun()
     },
     onOpenInventory: () => inventoryPanel.open(),
+    onOpenReliquary: openReliquaryModal,
     onOpenClassSelect: () => {
       if (characterName && options.onReturnToLobby) {
         void flushSave().finally(() => options.onReturnToLobby?.())
@@ -2290,6 +2411,26 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
+    onAutoEquipBest() {
+      const res = autoEquipBestGear(profile)
+      if (res.equippedCount === 0) return
+      audioEngine.play('equip')
+      syncDerivedStats(false)
+      notifications.notify('一键换装完成', 'legendary', `已自动替换 ${res.equippedCount} 件更高战力装备`)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onSelectTransmog(tmId) {
+      if (!selectHeroTransmog(profile, tmId)) return
+      audioEngine.play('rare-drop')
+      syncDerivedStats(false)
+      notifications.notify('幻化光环已切换', 'legendary', `${HERO_TRANSMOGS[tmId].zhName} · ${HERO_TRANSMOGS[tmId].subtitle}`)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onOpenReliquary: openReliquaryModal,
     onAllocateTalent(id) {
       const result = allocateTalentPoint(profile.progression.level, profile.talents, id)
       if (!result.ok) return
@@ -2389,9 +2530,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         syncDerivedStats(true)
       }
       audioEngine.play('level-up')
+      if (result.cycleRefreshed) {
+        grantReliquaryKeys(profile, 1)
+      }
       notifications.notify(
-        result.cycleRefreshed ? '本轮悬赏全清！' : '悬赏奖励已领取',
-        entry.grantsGem ? 'legendary' : 'level',
+        result.cycleRefreshed ? '本轮悬赏全清！+1 暗蚀秘钥' : '悬赏奖励已领取',
+        entry.grantsGem || result.cycleRefreshed ? 'legendary' : 'level',
         `+${entry.rewardXp} 经验 · +${entry.rewardGold} 金币 · +60 战令积分${gemDetail}`,
       )
       if (unlockedCodex.length > 0) {
@@ -2432,6 +2576,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         details.push(`传奇宝石 ${LEGENDARY_GEMS[gem.gemId].zhName}`)
         gemRevealOverlay.show(gem, `不朽战令 · 第 ${def.tier} 阶`)
       }
+      grantReliquaryKeys(profile, 1)
+      details.push('+1 暗蚀秘钥')
       audioEngine.play(def.grantsGem || def.grantsLegendaryItem ? 'rare-drop' : 'level-up')
       notifications.notify(`战令第 ${def.tier} 阶已领取`, 'legendary', details.join(' · '))
       requestSave('checkpoint')
@@ -2546,7 +2692,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const handleCanvasPointerLeave = (): void => {
     cinemaReticle.hidden = true
   }
+  const handleCampPromptClick = (): void => {
+    if (gameState.mode !== 'playing' || !nearbyCampTarget) return
+    if (nearbyCampTarget === 'reliquary') {
+      openReliquaryModal()
+    } else if (nearbyCampTarget === 'waystone') {
+      pauseMenu.open()
+    }
+  }
+  const handleReliquaryToggle = (): void => {
+    if (reliquaryOverlay.isOpen) reliquaryOverlay.close()
+    else openReliquaryModal()
+  }
   bagToggle.addEventListener('click', handleBagToggle)
+  reliquaryToggle.addEventListener('click', handleReliquaryToggle)
   classToggle.addEventListener('click', handleClassToggle)
   menuToggle.addEventListener('click', handleMenuToggle)
   flaskButton.addEventListener('click', handleFlaskClick)
@@ -2558,6 +2717,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   gemsQuickButton?.addEventListener('click', handleGemsQuickClick)
   bountiesQuickButton?.addEventListener('click', handleBountiesQuickClick)
   merchantPromptBtn.addEventListener('click', handleMerchantPromptClick)
+  campPromptBtn.addEventListener('click', handleCampPromptClick)
   ultimateButton.addEventListener('click', handleUltimateClick)
   desktopSkillBar.addEventListener('click', handleDesktopSkillClick)
   canvas.addEventListener('pointermove', handleCanvasPointerMove)
@@ -2589,11 +2749,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (runResultOverlay.isVisible) return
       event.preventDefault()
       inventoryPanel.toggle('bounties')
+    } else if (event.code === 'KeyU') {
+      if (runResultOverlay.isVisible) return
+      event.preventDefault()
+      handleReliquaryToggle()
     } else if (event.code === 'KeyE') {
       if (runResultOverlay.isVisible || blessingOverlay.isOpen) return
       if (dungeonState.phase === 'eliteCleared' && gameState.mode === 'playing') {
         event.preventDefault()
         handleMerchantPromptClick()
+      } else if (nearbyCampTarget && gameState.mode === 'playing') {
+        event.preventDefault()
+        handleCampPromptClick()
       }
     } else if (event.code === 'KeyC') {
       if (runResultOverlay.isVisible) return
@@ -2607,7 +2774,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
       if (runResultOverlay.isVisible) return
       event.preventDefault()
-      if (merchantOverlay.isOpen) merchantOverlay.close()
+      if (reliquaryOverlay.isOpen) reliquaryOverlay.close()
+      else if (merchantOverlay.isOpen) merchantOverlay.close()
       else if (inventoryPanel.isOpen) inventoryPanel.close()
       else if (classSelectPanel.isOpen) classSelectPanel.close()
       else pauseMenu.toggle()
@@ -2830,6 +2998,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     elapsedTime += delta
     environment.update(elapsedTime)
+    sanctumCamp.update(elapsedTime, !endlessRift.active, ensureReliquaryState(profile).keys > 0)
     combatVfx.update(delta)
     combatTrails.update(delta)
     if (playerEntity.combat.dodge.active) {
@@ -2837,11 +3006,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (dodgeTrailTimer <= 0) {
         dodgeTrailTimer = 0.1
         const dp = playerEntity.components.transform.position
-        const trailHex = playerEntity.classId === 'wizard'
-          ? 0x70c8ff
-          : playerEntity.classId === 'demonHunter'
-            ? 0xff7852
-            : 0xffc85a
+        const activeTm = ensureReliquaryState(profile).activeTransmog
+        const trailHex = activeTm !== 'default'
+          ? HERO_TRANSMOGS[activeTm].accentHex
+          : playerEntity.classId === 'wizard'
+            ? 0x70c8ff
+            : playerEntity.classId === 'demonHunter'
+              ? 0xff7852
+              : 0xffc85a
         combatTrails.spawnDodgeAfterimage(dp.x, dp.y, dp.z, playerEntity.components.transform.rotationY, trailHex, false)
       }
     }
@@ -3050,16 +3222,29 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (endlessRift.active) {
         const riftTick = updateEndlessRift(gameState, endlessRift, delta, Boolean(roster.bloodMoon))
         if (riftTick.floorCleared !== null) {
+          const clearedFloor = riftTick.floorCleared
+          if (clearedFloor > (profile.dungeon.bestRiftFloor ?? 0)) {
+            profile.dungeon.bestRiftFloor = clearedFloor
+          }
           const healAmt = Math.round(playerEntity.components.health.maximum * 0.25)
           playerEntity.components.health.current = Math.min(
             playerEntity.components.health.maximum,
             playerEntity.components.health.current + healAmt,
           )
           audioEngine.play('level-up')
-          floatingText.spawn(playerEntity.components.transform.position, `裂隙第 ${riftTick.floorCleared} 层肃清!`, 'banner')
-          if (riftTick.floorCleared % 2 === 0 && !blessingOverlay.isOpen) {
+          floatingText.spawn(playerEntity.components.transform.position, `裂隙第 ${clearedFloor} 层肃清!`, 'banner')
+          if (clearedFloor % 3 === 0) {
+            grantReliquaryKeys(profile, 1)
+            const pPos = playerEntity.components.transform.position
+            const leg = rollItem('legendary', Math.min(10, profile.progression.level + 2), randomSource, () => allocateItemId(profile))
+            const drop = spawnDrop(rewardState, leg, pPos.x + 0.8, pPos.z - 0.8)
+            handleRewardEvent({ type: 'lootDropped', drop })
+            notifications.notify(`裂隙第 ${clearedFloor} 层首领凯旋！`, 'legendary', '+1 暗蚀秘钥 · 必掉高阶传奇装备!')
+          }
+          requestSave('checkpoint')
+          if (clearedFloor % 2 === 0 && !blessingOverlay.isOpen) {
             blessingOverlay.open(
-              `无尽裂隙 · 第 ${riftTick.floorCleared} 层赐福`,
+              `无尽裂隙 · 第 ${clearedFloor} 层赐福`,
               '裂隙肃清 · 选择一项强化迎接更深层挑战',
               rollBlessingChoices(runBlessings, randomSource, 3),
               1,
@@ -3078,6 +3263,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         }
       } else {
         updateDungeonFlow(gameState, dungeonState, dungeonWorld)
+        const routeDmgMult = getDungeonRoute(dungeonState.id).damageMultiplier
+          * (dungeonState.bloodMoon ? BLOOD_MOON_MODIFIER.damageMultiplier : 1)
+        updateRoomHazard(roomHazard, dungeonState, gameState, delta, routeDmgMult, handleCombatEvent)
+        roomHazardVisual.sync(roomHazard)
       }
       if (dungeonState.phase === 'elite' && activeChamberOath === 'bloodTrial' && dungeonState.escortId === null) {
         const escortId = allocateEntityId(gameState)
@@ -3514,10 +3703,36 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     audioEngine.setMusicIntensity(hasAliveBoss ? 'boss' : hasAliveHostile ? 'combat' : 'explore')
 
+    const relKeyCount = ensureReliquaryState(profile).keys
+    reliquaryKeysBadge.hidden = relKeyCount <= 0
+    reliquaryKeysBadge.textContent = String(relKeyCount)
+    reliquaryToggle.classList.toggle('has-keys', relKeyCount > 0)
+
+    const pPosCamp = playerEntity.components.transform.position
+    nearbyCampTarget = getNearbyCampTarget(
+      pPosCamp.x,
+      pPosCamp.z,
+      !endlessRift.active
+        && gameState.mode === 'playing'
+        && merchantPromptBtn.hidden
+        && !reliquaryOverlay.isOpen
+        && !blessingOverlay.isOpen,
+    )
+    campPromptBtn.hidden = !nearbyCampTarget
+    if (nearbyCampTarget === 'reliquary') {
+      campPromptLabel.textContent = relKeyCount > 0
+        ? `开启暗蚀秘匣 (${relKeyCount} 秘钥)`
+        : '查看暗蚀秘匣 · 圣物宝库'
+    } else if (nearbyCampTarget === 'waystone') {
+      campPromptLabel.textContent = '秘境方尖碑 · 切换副本 / 无尽裂隙'
+    }
+
     minimap.update(gameState, dungeonState, rewardState.drops, {
       shrines: dungeonShrines,
       ritualBeacon: ritualBeaconState,
+      roomHazard,
       showMerchant: !endlessRift.active && dungeonState.phase === 'eliteCleared',
+      showCamp: !endlessRift.active,
       endlessRiftActive: endlessRift.active,
     })
     dungeonHud.update(gameState, dungeonState, runElapsedSeconds)
@@ -3910,6 +4125,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       window.removeEventListener('keydown', handleInputModeKey)
       document.removeEventListener('visibilitychange', resetTimingOnVisibilityChange)
       bagToggle.removeEventListener('click', handleBagToggle)
+      reliquaryToggle.removeEventListener('click', handleReliquaryToggle)
       classToggle.removeEventListener('click', handleClassToggle)
       menuToggle.removeEventListener('click', handleMenuToggle)
       flaskButton.removeEventListener('click', handleFlaskClick)
@@ -3921,6 +4137,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       gemsQuickButton?.removeEventListener('click', handleGemsQuickClick)
       bountiesQuickButton?.removeEventListener('click', handleBountiesQuickClick)
       merchantPromptBtn.removeEventListener('click', handleMerchantPromptClick)
+      campPromptBtn.removeEventListener('click', handleCampPromptClick)
       ultimateButton.removeEventListener('click', handleUltimateClick)
       fullscreenBtn.removeEventListener('click', handleFullscreenToggle)
       canvas.removeEventListener('pointermove', handleCanvasPointerMove)
@@ -3934,10 +4151,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       blessingOverlay.dispose()
       chamberChoiceOverlay.dispose()
       merchantOverlay.dispose()
+      reliquaryOverlay.dispose()
       inventoryPanel.dispose()
       classSelectPanel.dispose()
       runResultOverlay.dispose()
       gemRevealOverlay.destroy()
+      sanctumCamp.dispose()
       shrinePresentation.dispose()
       ambientWeather.dispose()
       combatTrails.dispose()

@@ -9,6 +9,9 @@ export type GameAudioCue =
   | 'victory'
   | 'defeat'
   | 'ui-click'
+  | 'crit-hit'
+  | 'reliquary-open'
+  | 'reliquary-legendary'
 
 export interface AudioSettings {
   muted: boolean
@@ -241,6 +244,28 @@ export class AudioEngine implements CombatAudioSink {
         return
       case 'ui-click':
         this.playTone(t, 'sine', 420, 360, 0.045, 0.07)
+        return
+      case 'crit-hit':
+        // Crisp metallic critical strike ring + deep impact punch
+        this.playNoise(t, 0.09, 2400, 0.16)
+        this.playTone(t, 'sine', 165, 52, 0.11, 0.22)
+        this.playTone(t + 0.01, 'triangle', 1240, 1680, 0.14, 0.11)
+        return
+      case 'reliquary-open':
+        // Heavy arcane chest unlatch + rising shimmer
+        this.playTone(t, 'triangle', 220, 330, 0.16, 0.14)
+        this.playTone(t + 0.08, 'sine', 440, 660, 0.22, 0.14)
+        this.playTone(t + 0.16, 'triangle', 660, 880, 0.28, 0.13)
+        return
+      case 'reliquary-legendary':
+        // Grand cathedral golden arpeggio fanfare (D5 - F#5 - A5 - D6 - F#6)
+        this.playNoise(t, 0.25, 1800, 0.14)
+        this.playTone(t, 'sawtooth', 146.8, 146.8, 0.7, 0.14)
+        this.playTone(t + 0.04, 'triangle', 587.3, 587.3, 0.55, 0.17)
+        this.playTone(t + 0.11, 'sine', 740.0, 740.0, 0.52, 0.16)
+        this.playTone(t + 0.18, 'triangle', 880.0, 880.0, 0.58, 0.17)
+        this.playTone(t + 0.26, 'sine', 1174.7, 1174.7, 0.68, 0.18)
+        this.playTone(t + 0.34, 'triangle', 1480.0, 1480.0, 0.72, 0.13)
         return
     }
   }

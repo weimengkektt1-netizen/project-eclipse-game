@@ -15,16 +15,23 @@ import {
 } from 'three'
 import {
   applyGemResonanceVisual,
+  applyHeroTransmogVisual,
   syncEquipment,
   createPlayer,
 } from '../createPlayer'
 import type { PlayerProxy } from '../createPlayer'
 import type { InventoryState } from '../loot/inventory'
+import type { HeroTransmogId } from '../progression/reliquary'
 import type { PlayerClassId } from '../simulation/types'
 
 export interface HeroShowcase {
   readonly element: HTMLElement
-  sync(classId: PlayerClassId, equipment: Readonly<InventoryState['equipment']>, totalGemRank: number): void
+  sync(
+    classId: PlayerClassId,
+    equipment: Readonly<InventoryState['equipment']>,
+    totalGemRank: number,
+    transmogId?: HeroTransmogId,
+  ): void
   setVisible(visible: boolean): void
   destroy(): void
 }
@@ -149,6 +156,7 @@ export function createHeroShowcase(): HeroShowcase {
       }
       if (proxy.rig.orbiters) proxy.rig.orbiters.rotation.y = elapsed * 1.4
       if (proxy.rig.weaponHalo) proxy.rig.weaponHalo.rotation.y = elapsed * 2.2
+      if (proxy.rig.transmogHalo?.visible) proxy.rig.transmogHalo.rotation.z = elapsed * 0.9
     }
     if (runeRing) runeRing.rotation.z = elapsed * 0.45
     renderer.render(scene, camera)
@@ -157,7 +165,7 @@ export function createHeroShowcase(): HeroShowcase {
 
   return {
     element: wrap,
-    sync(classId, equipment, totalGemRank) {
+    sync(classId, equipment, totalGemRank, transmogId = 'default') {
       if (!ensureRenderer() || !scene) return
       if (currentClass !== classId || !proxy) {
         if (proxy) {
@@ -170,6 +178,7 @@ export function createHeroShowcase(): HeroShowcase {
       }
       syncEquipment(proxy, equipment)
       applyGemResonanceVisual(proxy, totalGemRank)
+      applyHeroTransmogVisual(proxy, transmogId)
       camera?.position.set(0, 1.48, totalGemRank >= 9 ? 7.0 : totalGemRank > 0 ? 5.8 : 4.72)
       camera?.lookAt(0, 1.12, 0)
       if (visible && renderer && camera) renderer.render(scene, camera)

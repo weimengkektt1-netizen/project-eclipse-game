@@ -12,6 +12,8 @@ import { createBountyBoard } from '../progression/bounties'
 import type { BountyBoardState } from '../progression/bounties'
 import { createCodexPassState } from '../progression/codex'
 import type { CodexPassState } from '../progression/codex'
+import { createReliquaryState } from '../progression/reliquary'
+import type { ReliquaryState } from '../progression/reliquary'
 import type { DungeonId, DungeonPhase } from '../dungeon/types'
 import type { PlayerClassId } from '../simulation/types'
 
@@ -56,11 +58,14 @@ export interface CharacterProfile {
   bounties: BountyBoardState
   /** Season Battle Pass (Codex) milestone progression. */
   codex: CodexPassState
+  /** Eclipse Reliquary chest keys, pity counter & unlocked Hero Transmogs. */
+  reliquary?: ReliquaryState
   dungeon: {
     clears: number
     defeats: number
     furthestCheckpoint: DungeonCheckpoint
     fastestClearSeconds: number | null
+    bestRiftFloor?: number
   }
   settings: ProfileSettings
 }
@@ -84,7 +89,8 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     gems: createEmptyGemLoadout(),
     bounties: createBountyBoard(1),
     codex: createCodexPassState(),
-    dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null },
+    reliquary: createReliquaryState(),
+    dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null, bestRiftFloor: 0 },
     settings: { showTelemetry: false, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }
 }

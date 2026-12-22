@@ -17,12 +17,15 @@ export interface PauseMenuView {
   className: string
   level: number
   clears: number
+  reliquaryKeys?: number
+  bestRiftFloor?: number
 }
 
 export interface PauseMenuCallbacks {
   onResume(): void
   onRestartRun(): void
   onOpenInventory(): void
+  onOpenReliquary?(): void
   onOpenClassSelect(): void
   onReturnToLobby?: () => void
   onSelectDungeon(id: DungeonId): void
@@ -68,6 +71,7 @@ export function createPauseMenu(
       <div class="pause-actions">
         <button class="diablo-gold-btn" type="button" data-resume-primary>继续冒险</button>
         <button class="inventory-button inventory-button-quiet" type="button" data-open-inventory>英雄圣典 <kbd>I</kbd></button>
+        <button class="inventory-button inventory-button-quiet" type="button" data-open-reliquary>✦ 暗蚀秘匣</button>
         <button class="inventory-button inventory-button-quiet" type="button" data-open-class>切换英雄 <kbd>C</kbd></button>
         <button class="inventory-button inventory-button-quiet" type="button" data-restart>重置副本</button>
         <button class="inventory-button inventory-button-quiet pause-lobby-btn" type="button" data-return-lobby hidden>返回英雄殿堂</button>
@@ -149,7 +153,9 @@ export function createPauseMenu(
   const resumeHeader = query<HTMLButtonElement>('[data-resume]')
   const resumePrimary = query<HTMLButtonElement>('[data-resume-primary]')
   const openInventory = query<HTMLButtonElement>('[data-open-inventory]')
+  const openReliquary = query<HTMLButtonElement>('[data-open-reliquary]')
   const openClass = query<HTMLButtonElement>('[data-open-class]')
+  const startRiftBtn = query<HTMLButtonElement>('[data-start-rift]')
   const restartBtn = query<HTMLButtonElement>('[data-restart]')
   const lobbyBtn = query<HTMLButtonElement>('[data-return-lobby]')
   lobbyBtn.hidden = !callbacks.onReturnToLobby
@@ -213,6 +219,10 @@ export function createPauseMenu(
     setOpen(false)
     callbacks.onOpenInventory()
   }
+  const handleReliquary = (): void => {
+    setOpen(false)
+    callbacks.onOpenReliquary?.()
+  }
   const handleClass = (): void => {
     setOpen(false)
     callbacks.onOpenClassSelect()
@@ -247,6 +257,7 @@ export function createPauseMenu(
   resumeHeader.addEventListener('click', handleResume)
   resumePrimary.addEventListener('click', handleResume)
   openInventory.addEventListener('click', handleInventory)
+  openReliquary.addEventListener('click', handleReliquary)
   openClass.addEventListener('click', handleClass)
   restartBtn.addEventListener('click', handleRestart)
   lobbyBtn.addEventListener('click', handleLobby)
@@ -260,7 +271,12 @@ export function createPauseMenu(
   function render(view: PauseMenuView): void {
     lastView = view
     if (!isOpen) return
-    heroMeta.textContent = `Lv.${view.level} ${view.className} · 已通关 ${view.clears} 次`
+    heroMeta.textContent = `Lv.${view.level} ${view.className} · 通关 ${view.clears} 次${(view.bestRiftFloor ?? 0) > 0 ? ` · 裂隙最高第 ${view.bestRiftFloor} 层` : ''}`
+    const keys = view.reliquaryKeys ?? 0
+    openReliquary.textContent = keys > 0 ? `✦ 暗蚀秘匣 (${keys} 秘钥)` : '✦ 暗蚀秘匣'
+    startRiftBtn.textContent = (view.bestRiftFloor ?? 0) > 0
+      ? `✦ 开启无尽暗蚀裂隙 · 历史最高第 ${view.bestRiftFloor} 层`
+      : '✦ 开启无尽暗蚀裂隙 · 无限爬塔模式'
     audioState.textContent = view.audio.muted ? '已静音' : view.audioState === 'running' ? '播放中' : '就绪'
     mutedToggle.checked = view.audio.muted
     const masterPct = Math.round(view.audio.masterVolume * 100)
@@ -308,6 +324,7 @@ export function createPauseMenu(
       resumeHeader.removeEventListener('click', handleResume)
       resumePrimary.removeEventListener('click', handleResume)
       openInventory.removeEventListener('click', handleInventory)
+      openReliquary.removeEventListener('click', handleReliquary)
       openClass.removeEventListener('click', handleClass)
       restartBtn.removeEventListener('click', handleRestart)
       lobbyBtn.removeEventListener('click', handleLobby)

@@ -1,4 +1,7 @@
 import { DECKS } from '../dungeon/terrain'
+import { beamReach, VENT_RADIUS } from '../dungeon/roomHazard'
+import type { RoomHazard } from '../dungeon/roomHazard'
+import { SANCTUM_CAMP_SPOTS } from '../visuals/sanctumCamp'
 import { getEliteAffixDef } from '../combat/eliteAffixes'
 import { DUNGEON_GATES } from '../dungeon/dungeonRoom'
 import type { RitualBeaconState } from '../dungeon/ritualBeacon'
@@ -12,7 +15,9 @@ import type { ArenaWorld } from '../world'
 export interface MinimapExtras {
   shrines?: readonly DungeonShrineState[]
   ritualBeacon?: Readonly<RitualBeaconState>
+  roomHazard?: Readonly<RoomHazard>
   showMerchant?: boolean
+  showCamp?: boolean
   endlessRiftActive?: boolean
 }
 
@@ -132,6 +137,49 @@ export function createTacticalMinimap(container: HTMLElement, world: ArenaWorld)
         ctx.stroke()
       }
 
+      // Active Room Hazard (Magma Vent circle or Sweeping Astral Beam)
+      if (extras?.roomHazard && extras.roomHazard.kind !== 'none' && extras.roomHazard.stage !== 'rest') {
+        const hz = extras.roomHazard
+        const hx = mapX(hz.x)
+        const hy = mapZ(hz.z)
+        const isLive = hz.stage === 'live'
+        if (hz.kind === 'vent') {
+          const radPx = (VENT_RADIUS / (maxX - minX)) * (CANVAS_W - pad * 2)
+          ctx.fillStyle = isLive ? 'rgba(255, 96, 36, 0.55)' : 'rgba(255, 168, 56, 0.28)'
+          ctx.strokeStyle = isLive ? '#ff6228' : '#ffc85a'
+          ctx.lineWidth = isLive ? 1.6 : 1
+          ctx.beginPath()
+          ctx.arc(hx, hy, Math.max(3, radPx), 0, Math.PI * 2)
+          ctx.fill()
+          ctx.stroke()
+        } else if (hz.kind === 'beam') {
+          const reach = beamReach(hz)
+          const dx = Math.cos(hz.angle) * reach
+          const dz = -Math.sin(hz.angle) * reach
+          ctx.strokeStyle = isLive ? '#c280ff' : 'rgba(194, 128, 255, 0.55)'
+          ctx.lineWidth = isLive ? 2.4 : 1.2
+          ctx.beginPath()
+          ctx.moveTo(mapX(hz.x - dx), mapZ(hz.z - dz))
+          ctx.lineTo(mapX(hz.x + dx), mapZ(hz.z + dz))
+          ctx.stroke()
+        }
+      }
+
+      // Entrance Sanctuary Camp (Reliquary Chest gold dot + Waystone cyan dot)
+      if (extras?.showCamp) {
+        const rx = mapX(SANCTUM_CAMP_SPOTS.reliquary.x)
+        const ry = mapZ(SANCTUM_CAMP_SPOTS.reliquary.z)
+        ctx.fillStyle = '#ffd25a'
+        ctx.fillRect(rx - 2.5, ry - 2.5, 5, 5)
+
+        const wx = mapX(SANCTUM_CAMP_SPOTS.waystone.x)
+        const wy = mapZ(SANCTUM_CAMP_SPOTS.waystone.z)
+        ctx.fillStyle = '#70e2ff'
+        ctx.beginPath()
+        ctx.arc(wx, wy, 2.8, 0, Math.PI * 2)
+        ctx.fill()
+      }
+
       // Pre-Boss Sanctum Merchant Camp marker
       if (extras?.showMerchant) {
         const mx = mapX(0)
@@ -170,7 +218,11 @@ export function createTacticalMinimap(container: HTMLElement, world: ArenaWorld)
         const x = mapX(entity.components.transform.position.x)
         const y = mapZ(entity.components.transform.position.z)
         if (entity.kind === 'boss') {
-          ctx.fillStyle = '#ff4b3a'
+          ctx.fillStyle = entity.bossType === 'astralHierophant'
+            ? '#b670ff'
+            : entity.bossType === 'moltenColossus'
+              ? '#ff7a28'
+              : '#ff4b3a'
           ctx.beginPath()
           ctx.moveTo(x, y - 5.5)
           ctx.lineTo(x + 5.5, y)

@@ -25,6 +25,8 @@ import { createBountyBoard } from '../progression/bounties'
 import type { BountyBoardState } from '../progression/bounties'
 import { CODEX_POINTS_PER_TIER, MAX_CODEX_TIER, createCodexPassState } from '../progression/codex'
 import type { CodexPassState } from '../progression/codex'
+import { HERO_TRANSMOG_IDS, RELIQUARY_PITY_CAP, createReliquaryState } from '../progression/reliquary'
+import type { HeroTransmogId, ReliquaryState } from '../progression/reliquary'
 import {
   DUNGEON_CHECKPOINT_ORDER,
   createCharacterProfile,
@@ -253,11 +255,13 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
     gems: parseGemLoadout(raw.gems),
     bounties: parseBountyBoard(raw.bounties),
     codex: parseCodexPass(raw.codex),
+    reliquary: parseReliquary(raw.reliquary),
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,
       furthestCheckpoint: checkpoint,
       fastestClearSeconds,
+      bestRiftFloor: isNonNegativeInteger(dungeonRaw.bestRiftFloor) ? dungeonRaw.bestRiftFloor : 0,
     },
     settings: {
       showTelemetry: typeof settingsRaw.showTelemetry === 'boolean'
@@ -416,6 +420,33 @@ function parseCodexPass(raw: unknown): CodexPassState {
     }
   }
   return { points, claimedTiers: [...claimedSet].sort((a, b) => a - b) }
+}
+
+function parseReliquary(raw: unknown): ReliquaryState {
+  const defaults = createReliquaryState()
+  if (!isRecord(raw)) return defaults
+  const keys = isNonNegativeInteger(raw.keys) ? Math.min(999, raw.keys) : defaults.keys
+  const pityCounter = isNonNegativeInteger(raw.pityCounter)
+    ? Math.min(RELIQUARY_PITY_CAP - 1, raw.pityCounter)
+    : 0
+  const totalOpened = isNonNegativeInteger(raw.totalOpened) ? raw.totalOpened : 0
+  const unlockedSet = new Set<HeroTransmogId>(['default'])
+  if (Array.isArray(raw.unlockedTransmogs)) {
+    for (const id of raw.unlockedTransmogs) {
+      if (typeof id === 'string' && HERO_TRANSMOG_IDS.includes(id as HeroTransmogId)) {
+        unlockedSet.add(id as HeroTransmogId)
+      }
+    }
+  }
+  const activeRaw = typeof raw.activeTransmog === 'string' ? raw.activeTransmog as HeroTransmogId : 'default'
+  const activeTransmog: HeroTransmogId = unlockedSet.has(activeRaw) ? activeRaw : 'default'
+  return {
+    keys,
+    pityCounter,
+    totalOpened,
+    unlockedTransmogs: [...unlockedSet],
+    activeTransmog,
+  }
 }
 
 function parseRenderQuality(raw: unknown): RenderQualityPreset {

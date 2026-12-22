@@ -1,14 +1,16 @@
 import {
   AFFIXES,
+  EQUIPMENT_SLOTS,
   MAX_ITEM_UPGRADE_LEVEL,
   RARITY_AFFIX_COUNT,
+  getItemStatTotals,
   getItemUpgradeLevel,
   getSalvageGoldValue,
   getScaledRange,
   getUpgradeCost,
 } from '../loot/items'
-import type { AffixDefinition, ItemStatRoll } from '../loot/items'
-import { findItem, removeItem } from '../loot/inventory'
+import type { AffixDefinition, EquipmentSlot, ItemInstance, ItemStatRoll } from '../loot/items'
+import { equipItem, findItem, removeItem } from '../loot/inventory'
 import { randomInt } from '../loot/random'
 import type { RandomSource } from '../loot/random'
 import type { CharacterProfile } from '../profile/profile'
@@ -124,4 +126,42 @@ export function computeHeroPowerScore(profile: Readonly<CharacterProfile>): numb
     + stats.moveSpeedPercent * 2
     + stats.lightningCoreRank * 20
     + stats.seepingFangRank * 16
+}
+
+/** Evaluates a single gear item's combat contribution (matches computeHeroPowerScore weights + Legendary bonus). */
+export function scoreItemPower(item: Readonly<ItemInstance>): number {
+  const totals = getItemStatTotals(item)
+  const legendaryBonus = item.rarity === 'legendary' ? 42 : item.rarity === 'rare' ? 10 : 0
+  return totals.maxHealth
+    + totals.attackPower * 6
+    + totals.damagePercent * 4
+    + totals.critChance * 3
+    + totals.lifeOnKill * 4
+    + legendaryBonus
+}
+
+/** Diablo Immortal QoL: inspects all bag items and equips the highest-power upgrade per slot in one click. */
+export function autoEquipBestGear(profile: CharacterProfile): {
+  equippedCount: number
+  slotsChanged: EquipmentSlot[]
+} {
+  const slotsChanged: EquipmentSlot[] = []
+  for (const slot of EQUIPMENT_SLOTS) {
+    const equipped = profile.inventory.equipment[slot]
+    let bestScore = equipped ? scoreItemPower(equipped) : -1
+    let bestCandidate: ItemInstance | null = null
+    for (const item of profile.inventory.items) {
+      if (item.slot !== slot) continue
+      const score = scoreItemPower(item)
+      if (score > bestScore) {
+        bestScore = score
+        bestCandidate = item
+      }
+    }
+    if (bestCandidate) {
+      const res = equipItem(profile.inventory, bestCandidate.id)
+      if (res.ok) slotsChanged.push(slot)
+    }
+  }
+  return { equippedCount: slotsChanged.length, slotsChanged }
 }

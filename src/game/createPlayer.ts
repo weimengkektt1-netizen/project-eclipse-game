@@ -24,6 +24,8 @@ import {
 } from 'three'
 import type { ItemInstance, ItemRarity } from './loot/items'
 import { getItemUpgradeLevel } from './loot/items'
+import { HERO_TRANSMOGS } from './progression/reliquary'
+import type { HeroTransmogId } from './progression/reliquary'
 import type { PlayerClassId, PlayerEntityState } from './simulation/types'
 import { getArmorMetalTextures } from './visuals/proceduralTextures'
 
@@ -46,6 +48,10 @@ export interface PlayerRig {
   rightWing?: Group
   wingMaterial?: MeshBasicMaterial
   resonanceRank?: number
+  transmogHalo?: Group
+  transmogRingMat?: MeshBasicMaterial
+  transmogGemMat?: MeshStandardMaterial
+  activeTransmog?: HeroTransmogId
   weaponGlowMaterial: MeshStandardMaterial
   defaultWeaponColor: number
   defaultWeaponEmissive: number
@@ -116,6 +122,75 @@ export function applyGemResonanceVisual(proxy: PlayerProxy, totalGemRank: number
     wingMat.color.setHex(0xffbd59)
     wingMat.opacity = 0.76
   }
+}
+
+export function applyHeroTransmogVisual(
+  proxy: PlayerProxy,
+  transmogId: HeroTransmogId = 'default',
+): void {
+  const { rig } = proxy
+  rig.activeTransmog = transmogId
+  const def = HERO_TRANSMOGS[transmogId]
+
+  if (transmogId === 'default') {
+    if (rig.transmogHalo) rig.transmogHalo.visible = false
+    return
+  }
+
+  if (!rig.transmogHalo) {
+    const halo = new Group()
+    halo.name = 'hero-transmog-halo'
+    halo.position.set(0, 0.56, -0.22)
+
+    const ringMat = new MeshBasicMaterial({
+      color: def.accentHex,
+      transparent: true,
+      opacity: 0.72,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    })
+    const ring = new Mesh(new TorusGeometry(0.46, 0.022, 6, 32), ringMat)
+    halo.add(ring)
+
+    const innerRing = new Mesh(new TorusGeometry(0.32, 0.014, 6, 24), ringMat)
+    innerRing.rotation.z = Math.PI / 6
+    halo.add(innerRing)
+
+    const gemMat = new MeshStandardMaterial({
+      color: def.secondaryHex,
+      emissive: def.accentHex,
+      emissiveIntensity: 1.6,
+      roughness: 0.2,
+      metalness: 0.4,
+    })
+    for (let i = 0; i < 3; i += 1) {
+      const a = (i / 3) * Math.PI * 2
+      const shard = new Mesh(new OctahedronGeometry(0.068), gemMat)
+      shard.position.set(Math.cos(a) * 0.54, Math.sin(a) * 0.54, 0)
+      shard.scale.set(0.75, 1.35, 0.75)
+      halo.add(shard)
+    }
+
+    rig.torso.add(halo)
+    rig.transmogHalo = halo
+    rig.transmogRingMat = ringMat
+    rig.transmogGemMat = gemMat
+  }
+
+  rig.transmogHalo.visible = true
+  rig.transmogRingMat?.color.setHex(def.accentHex)
+  if (rig.transmogGemMat) {
+    rig.transmogGemMat.color.setHex(def.secondaryHex)
+    rig.transmogGemMat.emissive.setHex(def.accentHex)
+  }
+  if (rig.heroLight) {
+    rig.heroLight.color.setHex(def.accentHex)
+  }
+  if (rig.wingMaterial) {
+    rig.wingMaterial.color.setHex(def.accentHex)
+  }
+  rig.cape.cloth.material.color.setHex(def.capeTintHex)
 }
 
 export interface PlayerProxy {
@@ -237,6 +312,11 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
         rig.resonanceWings.scale.setScalar(1.22)
       }
     }
+  }
+  if (rig.transmogHalo?.visible) {
+    rig.transmogHalo.rotation.z = elapsedTime * 0.85
+    const pulse = 1 + Math.sin(elapsedTime * 3.4) * 0.05
+    rig.transmogHalo.scale.setScalar(pulse)
   }
   const recoil = Math.min(1, combat.hitFlashRemaining * 8)
   rig.head.rotation.x = -recoil * 0.19

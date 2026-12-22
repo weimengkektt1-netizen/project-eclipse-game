@@ -7472,3 +7472,416 @@ body {
 .game-shell[data-ui-mode="touch"] .boss-intro-banner { padding: 6px; gap: 3px; }
 .game-shell[data-ui-mode="touch"] .boss-intro-title { font-size: 25px; }
 .game-shell[data-ui-mode="touch"] .boss-intro-sub { font-size: 10px; letter-spacing: .09em; }
+
+
+/* ============================================================================
+   WAVE 17-20 — ECLIPSE RELIQUARY GACHA, HERO TRANSMOGS, AUTO-EQUIP & CAMP HUB
+   ============================================================================ */
+
+.hud-reliquary-btn {
+  border-color: rgba(255, 206, 98, 0.78) !important;
+  background: radial-gradient(circle at 38% 28%, rgba(72, 42, 18, 0.92), rgba(14, 10, 16, 0.95)) !important;
+}
+
+.reliquary-btn-sigil {
+  color: #ffe285;
+  font-size: 20px;
+  line-height: 1;
+  text-shadow: 0 0 12px rgba(255, 198, 66, 0.85);
+}
+
+.hud-reliquary-btn.has-keys {
+  border-color: #fff0a8 !important;
+  box-shadow: 0 0 18px rgba(255, 198, 62, 0.7), 0 6px 18px rgba(0, 0, 0, 0.72) !important;
+  animation: reliquary-key-pulse 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes reliquary-key-pulse {
+  from { box-shadow: 0 0 10px rgba(255, 198, 62, 0.45), 0 6px 18px rgba(0, 0, 0, 0.72); }
+  to { box-shadow: 0 0 24px rgba(255, 212, 82, 0.95), 0 6px 18px rgba(0, 0, 0, 0.72); }
+}
+
+.camp-prompt-btn {
+  border-color: rgba(128, 224, 255, 0.85);
+  background: linear-gradient(180deg, rgba(22, 34, 48, 0.94), rgba(10, 14, 22, 0.96));
+}
+
+/* Transmog Selector Pills under 3D Hero Showcase */
+.hero-transmog-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 6px 4px;
+  border-top: 1px solid rgba(226, 186, 112, 0.22);
+}
+
+.transmog-pill {
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 186, 112, 0.32);
+  background: rgba(14, 16, 24, 0.86);
+  color: var(--tm-color, #e8d8b6);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 110ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.transmog-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--tm-color, #ffe08a);
+}
+
+.transmog-pill.is-active {
+  border-color: var(--tm-color, #ffe08a);
+  background: rgba(58, 38, 18, 0.92);
+  box-shadow: 0 0 10px rgba(255, 206, 92, 0.45);
+}
+
+.transmog-pill.is-locked {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+/* Bag Quick Tools: Auto-Equip Best + Reliquary Link */
+.inventory-bag-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.inventory-auto-equip,
+.inventory-reliquary-link {
+  padding: 4px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 100ms ease, filter 120ms ease;
+}
+
+.inventory-auto-equip {
+  border: 1px solid rgba(94, 227, 154, 0.78);
+  background: linear-gradient(180deg, rgba(22, 74, 48, 0.92), rgba(12, 34, 24, 0.95));
+  color: #b4ffd6;
+}
+
+.inventory-reliquary-link {
+  border: 1px solid rgba(255, 204, 92, 0.75);
+  background: linear-gradient(180deg, rgba(72, 42, 16, 0.92), rgba(24, 14, 10, 0.95));
+  color: #ffe49c;
+}
+
+.inventory-reliquary-link.has-keys {
+  box-shadow: 0 0 12px rgba(255, 198, 62, 0.55);
+}
+
+.inventory-auto-equip:hover,
+.inventory-reliquary-link:hover {
+  filter: brightness(1.14);
+}
+
+/* Full-Screen Eclipse Reliquary Summon Ceremony Overlay */
+.reliquary-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  display: grid;
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+           max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 35%, rgba(44, 24, 14, 0.78), rgba(6, 7, 12, 0.94));
+  backdrop-filter: blur(6px);
+}
+
+.reliquary-overlay[hidden] {
+  display: none !important;
+}
+
+.reliquary-panel {
+  width: min(920px, 96vw);
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reliquary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.reliquary-kicker {
+  display: block;
+  color: #d4a65a;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+
+.reliquary-header h2 {
+  margin: 2px 0 0;
+  color: #fff0cc;
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.14em;
+}
+
+.reliquary-currencies {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reliquary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(238, 198, 114, 0.55);
+  background: rgba(14, 12, 18, 0.9);
+  color: #ffe399;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.reliquary-pill.is-key {
+  border-color: rgba(255, 206, 92, 0.85);
+  background: linear-gradient(180deg, rgba(66, 38, 16, 0.92), rgba(20, 12, 10, 0.94));
+}
+
+.reliquary-pity-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.reliquary-pity-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #ebd9b4;
+}
+
+.reliquary-pity-meta em {
+  font-style: normal;
+  color: rgba(226, 204, 162, 0.74);
+}
+
+.reliquary-pity-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.reliquary-pity-track span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #d97a22, #ffd65a, #fff6cc);
+  box-shadow: 0 0 10px rgba(255, 204, 72, 0.8);
+  transition: transform 240ms ease;
+}
+
+.reliquary-stage {
+  position: relative;
+  min-height: 224px;
+  padding: 16px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(226, 186, 112, 0.3);
+  background: radial-gradient(ellipse at 50% 42%, rgba(86, 46, 20, 0.36), rgba(10, 10, 16, 0.88) 72%);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.reliquary-altar {
+  position: relative;
+  text-align: center;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.reliquary-sunburst {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -58%);
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 18deg, rgba(255, 206, 92, 0.14) 22deg 34deg, transparent 38deg 60deg);
+  animation: ult-ticks-spin 18s linear infinite;
+  pointer-events: none;
+}
+
+.reliquary-chest-sigil {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 212, 108, 0.88);
+  background: radial-gradient(circle at 38% 32%, rgba(128, 72, 24, 0.92), rgba(20, 12, 16, 0.96));
+  color: #fff2b8;
+  font-size: 36px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 32px rgba(255, 194, 58, 0.55), inset 0 0 18px rgba(255, 214, 102, 0.3);
+}
+
+.reliquary-altar-copy {
+  margin: 0;
+  color: #f6e7c8;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.reliquary-altar-copy strong,
+.reliquary-altar-sub strong {
+  color: #ffe07d;
+}
+
+.reliquary-altar-sub {
+  margin: 0;
+  color: rgba(226, 210, 180, 0.78);
+  font-size: 11.5px;
+}
+
+.reliquary-results {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reliquary-results.is-single {
+  grid-template-columns: minmax(0, 220px);
+  justify-content: center;
+}
+
+.reliquary-card {
+  position: relative;
+  padding: 10px 8px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(246, 198, 92, 0.6);
+  background: linear-gradient(180deg, rgba(36, 28, 22, 0.94), rgba(14, 12, 18, 0.96));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  opacity: 0;
+  transform: translateY(10px) scale(0.92);
+  animation: reliquary-card-pop 320ms cubic-bezier(0.2, 0.85, 0.3, 1) var(--reveal-delay, 0ms) forwards;
+}
+
+.reliquary-card.is-legendary {
+  border-color: #ffb84a;
+  background: linear-gradient(180deg, rgba(84, 40, 14, 0.96), rgba(22, 12, 12, 0.98));
+  box-shadow: 0 0 22px rgba(255, 164, 42, 0.45), inset 0 0 16px rgba(255, 196, 66, 0.2);
+}
+
+@keyframes reliquary-card-pop {
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.reliquary-card-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f6d486;
+}
+
+.reliquary-card.is-legendary .reliquary-card-tag {
+  color: #ffae42;
+}
+
+.reliquary-card-art {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 214, 128, 0.38);
+  background: rgba(10, 12, 18, 0.86);
+  display: grid;
+  place-items: center;
+}
+
+.reliquary-card-art.is-transmog {
+  border-radius: 50%;
+  font-size: 24px;
+  box-shadow: 0 0 16px currentColor;
+}
+
+.reliquary-card-name {
+  color: #fff4d6;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.reliquary-card.is-legendary .reliquary-card-name {
+  color: #ffd875;
+}
+
+.reliquary-card-sub {
+  color: rgba(224, 210, 182, 0.78);
+  font-size: 9.5px;
+  line-height: 1.25;
+}
+
+.reliquary-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reliquary-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 8px;
+  min-height: 50px;
+}
+
+.reliquary-btn strong {
+  font-size: 12.5px;
+}
+
+.reliquary-btn span {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+@media (max-width: 780px) {
+  .reliquary-panel {
+    padding: 12px 12px 10px;
+    gap: 8px;
+  }
+
+  .reliquary-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .reliquary-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

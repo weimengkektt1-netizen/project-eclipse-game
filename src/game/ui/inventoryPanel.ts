@@ -13,7 +13,9 @@ import {
 import type { EquipmentSlot, ItemInstance } from '../loot/items'
 import { getLegendaryPowerForItem } from '../loot/legendaryPowers'
 import { getXpProgress } from '../progression/progression'
-import { REFORGE_GOLD_COST, computeHeroPowerScore } from '../progression/forge'
+import { REFORGE_GOLD_COST, computeHeroPowerScore, scoreItemPower } from '../progression/forge'
+import { HERO_TRANSMOGS, HERO_TRANSMOG_IDS } from '../progression/reliquary'
+import type { HeroTransmogId } from '../progression/reliquary'
 import {
   TALENT_DEFINITIONS,
   getAvailableTalentPoints,
@@ -56,6 +58,9 @@ export interface InventoryPanelCallbacks {
   onReforge(id: string): void
   onSalvage(id: string): void
   onBatchSalvageLow(): void
+  onAutoEquipBest?(): void
+  onSelectTransmog?(id: HeroTransmogId): void
+  onOpenReliquary?(): void
   onAllocateTalent(id: TalentId): void
   onResetTalents(): void
   onCraftGem(): void
@@ -140,6 +145,7 @@ export function createInventoryPanel(
         <div class="inventory-column inventory-equipment">
           <div class="hero-showcase-card" data-hero-showcase-host>
             <div class="hero-resonance-badge" data-resonance-badge>共鸣光翼 · 未觉醒</div>
+            <div class="hero-transmog-bar" data-transmog-bar></div>
           </div>
           <span class="inventory-section-label">已穿戴装备</span>
           <div class="equipment-slots" data-slots></div>
@@ -151,7 +157,11 @@ export function createInventoryPanel(
         <div class="inventory-column inventory-bag">
           <div class="inventory-bag-head">
             <span class="inventory-section-label">行囊空间 <em data-capacity>0 / ${INVENTORY_CAPACITY}</em></span>
-            <button class="inventory-batch-salvage" type="button" data-action="batchSalvage" data-batch-salvage hidden>一键分解低阶 (0)</button>
+            <div class="inventory-bag-tools">
+              <button class="inventory-auto-equip" type="button" data-action="autoEquipBest" data-auto-equip hidden>✦ 一键最强</button>
+              <button class="inventory-batch-salvage" type="button" data-action="batchSalvage" data-batch-salvage hidden>一键分解低阶 (0)</button>
+              <button class="inventory-reliquary-link" type="button" data-action="openReliquary" data-bag-reliquary>✦ 暗蚀秘匣</button>
+            </div>
           </div>
           <div class="inventory-grid" data-grid></div>
         </div>
@@ -253,13 +263,16 @@ export function createInventoryPanel(
   const tabButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-tab]')]
   const showcaseHost = query('[data-hero-showcase-host]')
   const resonanceBadge = query('[data-resonance-badge]')
+  const transmogBar = query('[data-transmog-bar]')
   const heroShowcase = createHeroShowcase()
   showcaseHost.prepend(heroShowcase.element)
   const slotsRoot = query('[data-slots]')
   const statsRoot = query('[data-stats]')
   const setBonusesRoot = query('[data-set-bonuses]')
   const capacity = query('[data-capacity]')
+  const autoEquipBtn = query<HTMLButtonElement>('[data-auto-equip]')
   const batchSalvageBtn = query<HTMLButtonElement>('[data-batch-salvage]')
+  const bagReliquaryBtn = query<HTMLButtonElement>('[data-bag-reliquary]')
   const grid = query('[data-grid]')
   const detail = query('[data-detail]')
   const saveLabel = query('[data-save]')
@@ -376,6 +389,24 @@ export function createInventoryPanel(
       case 'batchSalvage':
         callbacks.onBatchSalvageLow()
         break
+      case 'autoEquipBest':
+        callbacks.onAutoEquipBest?.()
+        break
+      case 'openReliquary':
+        setOpen(false)
+        callbacks.onOpenReliquary?.()
+        break
+      case 'selectTransmog': {
+        const tmId = target.dataset.transmogId as HeroTransmogId | undefined
+        if (!tmId) break
+        if (target.dataset.locked === 'true') {
+          setOpen(false)
+          callbacks.onOpenReliquary?.()
+        } else {
+          callbacks.onSelectTransmog?.(tmId)
+        }
+        break
+      }
       case 'salvage':
         if (!id) break
         if (pendingDiscardId === id) {
@@ -426,10 +457,26 @@ export function createInventoryPanel(
     xpFill.style.transform = `scaleX(${progress.fraction})`
     goldDisplay.innerHTML = `${getUiIcon('gold', 15)} ${profile.gold.toLocaleString()} 金币`
 
+    const activeTransmog = profile.reliquary?.activeTransmog ?? 'default'
+    const unlockedTransmogs = profile.reliquary?.unlockedTransmogs ?? ['default']
     heroShowcase.setVisible(isOpen && activeTab === 'bag')
     if (activeTab === 'bag') {
-      heroShowcase.sync(profile.classId, inventory.equipment, totalGemRank)
+      heroShowcase.sync(profile.classId, inventory.equipment, totalGemRank, activeTransmog)
     }
+    transmogBar.replaceChildren(...HERO_TRANSMOG_IDS.map((tmId) => {
+      const def = HERO_TRANSMOGS[tmId]
+      const unlocked = unlockedTransmogs.includes(tmId)
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = `transmog-pill${activeTransmog === tmId ? ' is-active' : ''}${unlocked ? '' : ' is-locked'}`
+      btn.dataset.action = 'selectTransmog'
+      btn.dataset.transmogId = tmId
+      btn.dataset.locked = String(!unlocked)
+      btn.style.setProperty('--tm-color', def.cssColor)
+      btn.textContent = unlocked ? def.zhName : `🔒 ${def.zhName}`
+      btn.title = unlocked ? `${def.zhName} · ${def.subtitle}` : `在暗蚀秘匣中解锁「${def.zhName}」`
+      return btn
+    }))
     resonanceBadge.textContent = totalGemRank >= 9
       ? `炽炎圣翼 · 共鸣 ${totalGemRank} 阶`
       : totalGemRank >= 4
@@ -701,6 +748,16 @@ export function createInventoryPanel(
     }))
 
     capacity.textContent = `${inventory.items.length} / ${INVENTORY_CAPACITY}`
+    const upgradeableSlots = EQUIPMENT_SLOTS.filter((slot) => {
+      const cur = inventory.equipment[slot]
+      const curScore = cur ? scoreItemPower(cur) : -1
+      return inventory.items.some((it) => it.slot === slot && scoreItemPower(it) > curScore)
+    }).length
+    autoEquipBtn.hidden = upgradeableSlots === 0
+    autoEquipBtn.textContent = `✦ 一键最强 (${upgradeableSlots})`
+    const relKeys = profile.reliquary?.keys ?? 0
+    bagReliquaryBtn.textContent = relKeys > 0 ? `✦ 秘匣 (${relKeys}钥)` : '✦ 暗蚀秘匣'
+    bagReliquaryBtn.classList.toggle('has-keys', relKeys > 0)
     const lowCount = inventory.items.filter((it) => it.rarity === 'common' || it.rarity === 'magic').length
     batchSalvageBtn.hidden = lowCount === 0
     batchSalvageBtn.textContent = `一键分解低阶 (${lowCount})`
