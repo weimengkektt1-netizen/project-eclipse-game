@@ -581,6 +581,25 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **69/69** automated unit tests across all 16 test files (`tests/eliteAffixesAndTrails.test.ts` verifies all Elite Affixes, Arcane Shield shatter stagger, Molten death-nova detonation, 3D `CombatTrailSystem` lifecycle, and adaptive BGM intensity transitions).
 - Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
 
+## Wave 16 — Zero-Overlap Mobile Touch HUD Overhaul & Strict Desktop/Touch Mode Isolation — implemented and build/unit-tested
+
+**Deliverables**
+
+- **Strict Desktop vs Touch UI Isolation (`createGame.ts`, `pauseMenu.ts`, `game.css`):**
+  - Fixed the root cause where modern mobile landscape phones (`821px–960px` wide with `pointer: coarse`) rendered desktop bottom-left/bottom-right medallions on top of mobile touch controls, and where `.minimap-panel` (`bottom: 108px; right: 24px`) covered the right-hand touch skill wheel.
+  - Added reactive `data-ui-mode="touch" | "desktop"` detection on `.game-shell` (coarse pointer, `<= 960px` width, `<= 520px` height, or real touch pointer events) plus a persistent Pause Menu override (`自动识别 / 仅手机触控 / 仅电脑键鼠`) guaranteeing desktop and touch control layers can never render simultaneously.
+- **Diablo Immortal Fan-Arc Touch Skill Wheel + Dedicated Mobile Health Flask (`touchControls.ts`, `game.css`):**
+  - Replaced the rigid 3×2 grid + conflicting absolute buttons with a mathematically spaced thumb fan-arc anchored bottom-right (`普攻 74px`, `闪避 50px`, `S1–S4`, `弹反`, `绝技 54px`, all cleanly separated with proportional scaling on compact phones).
+  - Added a dedicated mobile **Health Flask (`血瓶`)** button cleanly above the left-hand virtual joystick with live charges badge and cooldown sweep.
+- **Mobile 4-Corner Clean Zone Layout (`game.css`):**
+  - Relocated Vitality/Resource bar to top-left below the stage objective, moved `.minimap-panel` out of bottom-right (auto-hidden on short `< 460px` landscape), moved toast notifications to top-center (`pointer-events: none`), lifted Style Rank above the skill wheel, and enabled smooth touch scrolling on all mobile modals.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **69/69** automated unit tests across all 16 test files.
+- Live mobile/desktop browser verification delegated to user on `http://localhost:5173/`; physical Android device testing remains open for user confirmation.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

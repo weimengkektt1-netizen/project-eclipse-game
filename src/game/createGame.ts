@@ -198,6 +198,7 @@ import type { NotificationTone } from './ui/notifications'
 import { createInventoryPanel } from './ui/inventoryPanel'
 import { createClassSelectPanel } from './ui/classSelectPanel'
 import { createPauseMenu } from './ui/pauseMenu'
+import type { UiLayoutMode } from './ui/pauseMenu'
 import { createRunResultOverlay } from './ui/runResultOverlay'
 import type {
   EntityId,
@@ -456,6 +457,50 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const shell = document.createElement('main')
   shell.className = 'game-shell'
 
+  const UI_MODE_KEY = 'eclipse.uiMode'
+  const readUiModePref = (): UiLayoutMode => {
+    try {
+      const saved = window.localStorage.getItem(UI_MODE_KEY)
+      if (saved === 'touch' || saved === 'desktop' || saved === 'auto') return saved
+    } catch { /* ignore storage restrictions */ }
+    return 'auto'
+  }
+  let uiModePref: UiLayoutMode = readUiModePref()
+  let lastPointerWasTouch = false
+  const resolveEffectiveUiMode = (): 'touch' | 'desktop' => {
+    if (uiModePref === 'touch' || uiModePref === 'desktop') return uiModePref
+    const isCoarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+    if (lastPointerWasTouch || isCoarse || window.innerWidth <= 960 || window.innerHeight <= 520) {
+      return 'touch'
+    }
+    return 'desktop'
+  }
+  const syncUiMode = (): void => {
+    const mode = resolveEffectiveUiMode()
+    shell.dataset.uiMode = mode
+    if (mode === 'touch') cinemaReticle.hidden = true
+  }
+  const handleInputModePointer = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') {
+      if (!lastPointerWasTouch) {
+        lastPointerWasTouch = true
+        syncUiMode()
+      }
+    } else if (e.pointerType === 'mouse' && lastPointerWasTouch && window.innerWidth > 960 && window.innerHeight > 520) {
+      lastPointerWasTouch = false
+      syncUiMode()
+    }
+  }
+  const handleInputModeKey = (): void => {
+    const isCoarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+    if (!isCoarse && window.innerWidth > 960 && window.innerHeight > 520 && lastPointerWasTouch) {
+      lastPointerWasTouch = false
+      syncUiMode()
+    }
+  }
+  window.addEventListener('pointerdown', handleInputModePointer, { passive: true })
+  window.addEventListener('keydown', handleInputModeKey, { passive: true })
+
   const canvas = document.createElement('canvas')
   canvas.className = 'game-canvas'
   canvas.tabIndex = 0
@@ -473,6 +518,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   cinemaReticle.setAttribute('aria-hidden', 'true')
   cinemaReticle.hidden = true
   shell.append(cinemaReticle)
+  syncUiMode()
 
   const brand = document.createElement('header')
   brand.className = 'brand is-cinema-hidden'
@@ -1105,6 +1151,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       selectedDungeon: roster.selectedDungeon,
       bloodMoon: Boolean(roster.bloodMoon),
       isFullscreen: isFullscreenActive(),
+      uiMode: uiModePref,
       audio: audioEngine.getSettings(),
       audioState: audioEngine.getState(),
       saveStatus: formatSaveStatus(),
@@ -2126,6 +2173,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       toggleBloodMoon(enabled)
     },
     onToggleFullscreen: handleFullscreenToggle,
+    onUiModeChange: (mode) => {
+      audioEngine.play('ui-click')
+      uiModePref = mode
+      try { window.localStorage.setItem(UI_MODE_KEY, mode) } catch { /* ignore */ }
+      syncUiMode()
+      refreshInventoryPanel()
+      notifications.notify(
+        mode === 'touch' ? '已切换：仅手机触控界面' : mode === 'desktop' ? '已切换：仅电脑键鼠界面' : '已切换：自动识别界面',
+        'info',
+        '桌面与触控按钮已完全隔离，不会重叠',
+      )
+    },
     onRenderQualityChange: (preset) => {
       audioEngine.play('ui-click')
       applyRenderQuality(preset)
@@ -2611,6 +2670,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let debugPaused = false
 
   const resize = (): void => {
+    syncUiMode()
     const width = Math.max(1, window.innerWidth)
     const height = Math.max(1, window.innerHeight)
     updateCameraProjection(width, height)
@@ -2804,7 +2864,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     movementBasis.rightZ = cameraRight.z
     movementBasis.forwardX = cameraForward.x
     movementBasis.forwardZ = cameraForward.z
-    const flaskPressed = input.consumePendingFlaskPress() || pendingFlaskClick
+    const flaskPressed = input.consumePendingFlaskPress()
+      || touchControls.consumePendingFlaskPress()
+      || pendingFlaskClick
     pendingFlaskClick = false
     const ultimatePressed = (!runResultOverlay.isVisible && input.consumePendingUltimatePress())
       || touchControls.consumePendingUltimatePress()
@@ -3258,6 +3320,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       touchControls.setActionIcon('dodge', getSkillIcon('dodge', 20))
       touchControls.setActionIcon('ultimate', getSkillIcon('ultimate', 20))
       touchControls.setActionIcon('guard', getSkillIcon('ironRoar', 18))
+      touchControls.setActionIcon('flask', getUiIcon('flask', 22))
     }
     for (const slot of SKILL_SLOTS) {
       const spec = classDef.skills[slot]
@@ -3291,6 +3354,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     flaskFill.style.setProperty('--cd-deg', `${Math.round(flaskCdFraction * 360)}deg`)
     flaskFill.style.opacity = flaskCdFraction > 0.01 ? '1' : '0'
     flaskButton.dataset.ready = String(flaskUsable)
+    touchControls.setFlaskState(flask.charges, flaskCdFraction)
 
     const dodgeCdFrac = playerEntity.combat.dodge.cooldownRemaining / getDodgeCooldownSeconds(playerEntity.classId)
     if (dodgeQuickFill) {
@@ -3820,6 +3884,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       window.cancelAnimationFrame(animationFrame)
       window.removeEventListener('resize', resize)
       window.removeEventListener('keydown', handleShortcutKeyDown)
+      window.removeEventListener('pointerdown', handleInputModePointer)
+      window.removeEventListener('keydown', handleInputModeKey)
       document.removeEventListener('visibilitychange', resetTimingOnVisibilityChange)
       bagToggle.removeEventListener('click', handleBagToggle)
       classToggle.removeEventListener('click', handleClassToggle)

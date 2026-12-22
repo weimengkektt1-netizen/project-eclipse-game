@@ -2,12 +2,15 @@ import type { AudioSettings } from '../audio/audioEngine'
 import type { DungeonId } from '../dungeon/types'
 import type { RenderQualityPreset } from '../profile/profile'
 
+export type UiLayoutMode = 'auto' | 'touch' | 'desktop'
+
 export interface PauseMenuView {
   showTelemetry: boolean
   renderQuality: RenderQualityPreset
   selectedDungeon: DungeonId
   bloodMoon: boolean
   isFullscreen: boolean
+  uiMode?: UiLayoutMode
   audio: Readonly<AudioSettings>
   audioState: string
   saveStatus: string
@@ -26,6 +29,7 @@ export interface PauseMenuCallbacks {
   onStartEndlessRift?(): void
   onToggleBloodMoon(enabled: boolean): void
   onToggleFullscreen(): void
+  onUiModeChange?(mode: UiLayoutMode): void
   onRenderQualityChange(preset: RenderQualityPreset): void
   onToggleTelemetry(show: boolean): void
   onAudioChange(next: Partial<AudioSettings>): void
@@ -115,6 +119,11 @@ export function createPauseMenu(
           <button class="pause-pill" type="button" data-quality-choice="balanced">均衡 + 辉光 (0.85×)</button>
           <button class="pause-pill" type="button" data-quality-choice="high">极致 + 辉光 (1.0×)</button>
         </div>
+        <div class="pause-pill-row pause-ui-mode-row" role="group" aria-label="操作界面模式">
+          <button class="pause-pill" type="button" data-ui-mode-choice="auto">界面：自动识别</button>
+          <button class="pause-pill" type="button" data-ui-mode-choice="touch">仅手机触控</button>
+          <button class="pause-pill" type="button" data-ui-mode-choice="desktop">仅电脑键鼠</button>
+        </div>
         <button class="inventory-button inventory-button-quiet pause-fullscreen-btn" type="button" data-pause-fullscreen>开启全屏沉浸模式</button>
         <label class="pause-toggle">
           <input type="checkbox" data-telemetry />
@@ -157,6 +166,7 @@ export function createPauseMenu(
   const telemetryToggle = query<HTMLInputElement>('[data-telemetry]')
   const dungeonButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-dungeon-choice]')]
   const qualityButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-quality-choice]')]
+  const uiModeButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-ui-mode-choice]')]
 
   let isOpen = false
   let lastView: PauseMenuView | null = null
@@ -189,6 +199,10 @@ export function createPauseMenu(
     }
     if (target.dataset.qualityChoice) {
       callbacks.onRenderQualityChange(target.dataset.qualityChoice as RenderQualityPreset)
+      return
+    }
+    if (target.dataset.uiModeChoice) {
+      callbacks.onUiModeChange?.(target.dataset.uiModeChoice as UiLayoutMode)
     }
   }
   const handleResume = (): void => {
@@ -270,6 +284,10 @@ export function createPauseMenu(
     }
     for (const btn of qualityButtons) {
       btn.classList.toggle('is-active', btn.dataset.qualityChoice === view.renderQuality)
+    }
+    const activeUiMode = view.uiMode ?? 'auto'
+    for (const btn of uiModeButtons) {
+      btn.classList.toggle('is-active', btn.dataset.uiModeChoice === activeUiMode)
     }
     fullscreenBtn.textContent = view.isFullscreen
       ? 'EXIT FULLSCREEN · 退出全屏'
