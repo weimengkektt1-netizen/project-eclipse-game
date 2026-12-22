@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGameState, getPlayerEntity } from '../src/game/simulation/gameState'
 import { createEnemyEntity } from '../src/game/simulation/enemies'
+import { createAshenWardenEntity } from '../src/game/simulation/ashenWarden'
+import { getSentinelHitZone } from '../src/game/combat/damageSystem'
+import { updateBasicAttack } from '../src/game/combat/attackSystem'
 import { CombatSystem } from '../src/game/combat/combatSystem'
 import { createEnemyPresentation, updateEnemyPresentation } from '../src/game/combat/createEnemyPresentation'
 import { createDungeonState } from '../src/game/dungeon/dungeonState'
@@ -14,6 +17,7 @@ import {
   createMerchantState,
   purchaseMerchantOffer,
 } from '../src/game/progression/merchant'
+import { CHAMBER_OATHS, getChamberOath } from '../src/game/progression/chamberChoice'
 
 const IDLE_INPUT = {
   attackPressed: false,
@@ -127,4 +131,71 @@ test('Sanctum Merchant offers enforce gold & stock limits and grant permanent in
   assert.equal(elixir.ok, true)
   assert.equal(purse.value, 15)
   assert.deepEqual(computeMerchantRunBonuses(state), { damagePercent: 18, critChance: 10 })
+})
+
+test('Obsidian Shield Sentinel blocks 50% frontal light hits, takes 1.25x backstab break, and builds valid 3D rig', () => {
+  const state = createGameState('barbarian')
+  const player = getPlayerEntity(state)
+  const sentinel = createEnemyEntity(40, 'ashenSentinel', { x: 0, z: 2.0 })
+  sentinel.components.transform.rotationY = Math.PI // facing -Z toward player at (0, 0)
+  state.entities.set(sentinel.id, sentinel)
+
+  // Verify 3D presentation rig builds & updates cleanly
+  const pres = createEnemyPresentation('ashenSentinel')
+  updateEnemyPresentation(pres, sentinel, 0.5)
+
+  // Frontal hit zone -> 50% shield block (18 * 0.5 = 9)
+  player.components.transform.position.x = 0
+  player.components.transform.position.z = 0.5
+  assert.equal(getSentinelHitZone(player, sentinel), 'frontalShield')
+  const frontalEvents: CombatEvent[] = []
+  updateBasicAttack(state, player, true, 0.05, (e) => frontalEvents.push(e), () => 0.99)
+  updateBasicAttack(state, player, false, 0.12, (e) => frontalEvents.push(e), () => 0.99)
+  const frontalHit = frontalEvents.find((e) => e.type === 'attackHit')
+  assert.ok(frontalHit && frontalHit.type === 'attackHit')
+  assert.equal(frontalHit.isShieldBlocked, true)
+  assert.equal(frontalHit.amount, 9)
+
+  // Move behind Sentinel (z = 3.5) -> backstab break (1.25x damage!)
+  player.combat.basicAttack.phase = 'ready'
+  player.combat.basicAttack.cooldownRemaining = 0
+  player.combat.basicAttack.comboStage = 0
+  player.combat.basicAttack.comboWindowRemaining = 0
+  player.components.transform.position.z = 3.5
+  assert.equal(getSentinelHitZone(player, sentinel), 'backstab')
+  const backEvents: CombatEvent[] = []
+  updateBasicAttack(state, player, true, 0.05, (e) => backEvents.push(e), () => 0.99)
+  updateBasicAttack(state, player, false, 0.12, (e) => backEvents.push(e), () => 0.99)
+  const backHit = backEvents.find((e) => e.type === 'attackHit')
+  assert.ok(backHit && backHit.type === 'attackHit')
+  assert.equal(backHit.isBackstab, true)
+  assert.equal(backHit.amount, 23)
+})
+
+test('Boss Phase II crossing 50% HP emits bossPhaseTwo once and summons 2 Shadow Guard reinforcements', () => {
+  const state = createGameState('barbarian')
+  const player = getPlayerEntity(state)
+  player.components.transform.position.x = 0
+  player.components.transform.position.z = 0
+  const boss = createAshenWardenEntity(50, { x: 0, z: -4 })
+  boss.combat.state = 'chase'
+  boss.components.health.current = Math.floor(boss.components.health.maximum * 0.48)
+  state.entities.set(boss.id, boss)
+
+  const combat = new CombatSystem(OPEN_WORLD)
+  const events: CombatEvent[] = []
+  combat.update(state, IDLE_INPUT, 0.05, (e) => events.push(e))
+  combat.update(state, IDLE_INPUT, 0.05, (e) => events.push(e))
+
+  const phase2Events = events.filter((e) => e.type === 'bossPhaseTwo')
+  assert.equal(phase2Events.length, 1, 'bossPhaseTwo should fire exactly once')
+  const spawnedGuards = [...state.entities.values()].filter((e) => e.kind === 'enemy')
+  assert.equal(spawnedGuards.length, 2, 'Boss Phase II should summon 2 Shadow Guards')
+  assert.ok(spawnedGuards.some((e) => e.enemyType === 'ashenStalker'))
+  assert.ok(spawnedGuards.some((e) => e.enemyType === 'ashenArcher'))
+
+  // Chamber Oath definitions sanity check
+  assert.equal(CHAMBER_OATHS.length, 3)
+  assert.equal(getChamberOath('bloodTrial').spawnsSentinelEscort, true)
+  assert.equal(getChamberOath('greedVault').immediateGold, 150)
 })

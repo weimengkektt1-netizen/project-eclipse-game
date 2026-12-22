@@ -30,7 +30,8 @@ import { createGemRevealOverlay } from './ui/gemRevealOverlay'
 import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
 import { TouchControls } from './touchControls'
-import { createGameState, getPlayerEntity, resetGameState } from './simulation/gameState'
+import { allocateEntityId, createGameState, getPlayerEntity, resetGameState } from './simulation/gameState'
+import { createEnemyEntity } from './simulation/enemies'
 import { SKILL_SLOTS, getClassDefinition } from './simulation/classes'
 import { AudioEngine } from './audio/audioEngine'
 import type { AudioSettings } from './audio/audioEngine'
@@ -142,7 +143,10 @@ import {
   createMerchantState,
   purchaseMerchantOffer,
 } from './progression/merchant'
+import { getChamberOath } from './progression/chamberChoice'
+import type { ChamberOathId } from './progression/chamberChoice'
 import { createBlessingOverlay } from './ui/blessingOverlay'
+import { createChamberChoiceOverlay } from './ui/chamberChoiceOverlay'
 import { createMerchantOverlay } from './ui/merchantOverlay'
 import {
   RENDER_QUALITY_PIXEL_RATIO,
@@ -608,6 +612,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   merchantPromptBtn.innerHTML = '<kbd>E</kbd><span>秘境行商 · 战前补给</span>'
   shell.append(merchantPromptBtn)
 
+  const bossIntroBanner = document.createElement('div')
+  bossIntroBanner.className = 'boss-intro-banner'
+  bossIntroBanner.hidden = true
+  bossIntroBanner.setAttribute('aria-live', 'polite')
+  bossIntroBanner.innerHTML = `
+    <span class="boss-intro-rule" aria-hidden="true"></span>
+    <span class="boss-intro-sub" data-boss-intro-sub>一阶秘境 · 灰烬守望者试炼</span>
+    <strong class="boss-intro-title" data-boss-intro-title>灰烬守望者</strong>
+    <span class="boss-intro-rule" aria-hidden="true"></span>
+  `
+  shell.append(bossIntroBanner)
+  const bossIntroTitle = bossIntroBanner.querySelector<HTMLElement>('[data-boss-intro-title]')!
+  const bossIntroSub = bossIntroBanner.querySelector<HTMLElement>('[data-boss-intro-sub]')!
+
   const debugPanel = document.createElement('section')
   debugPanel.className = 'debug-panel'
   debugPanel.setAttribute('aria-label', 'Performance and player debug information')
@@ -895,6 +913,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let guardButtonHeld = false
   let runBlessings: BlessingId[] = []
   let merchantState = createMerchantState()
+  let activeChamberOath: ChamberOathId | null = null
+  let chamberChoicePrompted = false
+  let bloodTrialEscortSpawned = false
+  let bossIntroShown = false
+  let bossIntroRemaining = 0
   let grantedCombatBlessing = false
   let grantedEliteBlessing = false
   let runEnded = false
@@ -1030,6 +1053,16 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       cameraShake = Math.max(cameraShake, 0.25)
       return
     }
+    if (event.type === 'bossPhaseTwo') {
+      hitStopRemaining = Math.max(hitStopRemaining, 0.065)
+      cameraShake = Math.max(cameraShake, 0.36)
+      fovKick = Math.max(fovKick, 2.6)
+      combatVfx.spawnRuneArray(event.x, event.z, 0xff3b47, 4.4, 1.1)
+      combatVfx.spawnShockwave(event.x, event.z, 0xff5a38, 4.8, 0.5)
+      floatingText.spawn({ x: event.x, y: 1.2, z: event.z }, '狂暴觉醒 · 暗蚀禁卫降临!', 'banner')
+      notifications.notify('首领二阶段狂暴', 'warning', '暗蚀禁卫已降临战场 · 注意追踪红圈!')
+      return
+    }
     if (event.type === 'bossTrackingCast') {
       combatVfx.spawnShockwave(event.x, event.z, 0xff3b47, 2.4, 0.45)
       return
@@ -1139,6 +1172,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         hitStopRemaining = Math.max(hitStopRemaining, 0.06)
         fovKick = Math.max(fovKick, 2.2)
         floatingText.spawn(tp, `破煞处决 ${event.amount}!`, 'banner')
+      } else if (event.isBackstab) {
+        combatVfx.spawnShockwave(tp.x, tp.z, 0xffd24d, 1.9, 0.24)
+        floatingText.spawn(tp, `背刺破盾 ${event.amount}!`, 'crit')
+      } else if (event.isShieldBlocked) {
+        floatingText.spawn(tp, `盾防 ${event.amount}`, 'normal')
       } else if (event.isInterrupt) {
         combatVfx.spawnShockwave(tp.x, tp.z, 0xffaa3b, 2.0, 0.26)
         floatingText.spawn(tp, `破招 ${event.amount}!`, 'crit')
@@ -1171,7 +1209,26 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
             notifications.notify('不朽战令升级', 'legendary', `解锁第 ${unlocked[unlocked.length - 1]} 阶战令奖励 · 按 [B] 领取`)
           }
         }
-        const gemDropChance = event.source === 'ashenWarden' ? 0.55 : event.source === 'ashenReaverElite' ? 0.22 : 0
+        const eliteGemBonus = activeChamberOath === 'greedVault' ? 0.53 : 0
+        const gemDropChance = event.source === 'ashenWarden'
+          ? 0.55
+          : event.source === 'ashenReaverElite'
+            ? 0.22 + eliteGemBonus
+            : 0
+        if (event.source === 'ashenReaverElite' && activeChamberOath === 'bloodTrial') {
+          profile.gold += 120
+          runGoldGained += 120
+          const bonusRarity: ItemRarity = randomSource.next() < 0.35 ? 'legendary' : 'rare'
+          const bonusItem = rollItem(
+            bonusRarity,
+            Math.max(1, profile.progression.level + 1),
+            randomSource,
+            () => allocateItemId(profile),
+          )
+          const drop = spawnDrop(rewardState, bonusItem, event.x + 0.7, event.z + 0.7)
+          handleRewardEvent({ type: 'lootDropped', drop })
+          notifications.notify('血斗试炼凯旋', 'legendary', `+120 金币 · 额外掉落 ${bonusItem.name}`)
+        }
         if (gemDropChance > 0 && randomSource.next() < gemDropChance) {
           const gem = rollRandomLegendaryGem(profile.gems, randomSource)
           profile.gems.stash.push(gem)
@@ -1296,11 +1353,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     classSelectPanel.close()
     pauseMenu.close()
     blessingOverlay.close()
+    chamberChoiceOverlay.close()
     merchantOverlay.close()
     runResultOverlay.hide()
     clearHostilePresentations()
     runBlessings = []
     merchantState = createMerchantState()
+    activeChamberOath = null
+    chamberChoicePrompted = false
+    bloodTrialEscortSpawned = false
+    bossIntroShown = false
+    bossIntroRemaining = 0
+    bossIntroBanner.hidden = true
     merchantPromptBtn.hidden = true
     grantedCombatBlessing = false
     grantedEliteBlessing = false
@@ -1435,6 +1499,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       || classSelectPanel.isOpen
       || pauseMenu.isOpen
       || blessingOverlay.isOpen
+      || chamberChoiceOverlay.isOpen
       || merchantOverlay.isOpen
     if (modalOpen) {
       input.clear()
@@ -1512,6 +1577,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const blessingOverlay = createBlessingOverlay(shell, {
     onPick(id) {
       applyPickedBlessing(id)
+      if (dungeonState.phase === 'combatCleared' && !chamberChoicePrompted) {
+        chamberChoicePrompted = true
+        chamberChoiceOverlay.open()
+      }
       syncModalPause()
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -1520,6 +1589,51 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       audioEngine.play('ui-click')
       return rollBlessingChoices(runBlessings, randomSource, 3)
     },
+  })
+
+  const chamberChoiceOverlay = createChamberChoiceOverlay(shell, (oathId) => {
+    activeChamberOath = oathId
+    const oath = getChamberOath(oathId)
+    const pPos = playerEntity.components.transform.position
+    if (oath.immediateGold && oath.immediateGold > 0) {
+      profile.gold += oath.immediateGold
+      runGoldGained += oath.immediateGold
+      floatingText.spawn(pPos, `+${oath.immediateGold}G`, 'gold')
+    }
+    if (oath.immediateHealPct && oath.immediateHealPct > 0 && !playerEntity.components.health.isDead) {
+      const healAmt = Math.round(playerEntity.components.health.maximum * oath.immediateHealPct)
+      const before = playerEntity.components.health.current
+      playerEntity.components.health.current = Math.min(playerEntity.components.health.maximum, before + healAmt)
+      const actual = playerEntity.components.health.current - before
+      if (actual > 0) floatingText.spawn(pPos, `+${actual}`, 'heal')
+    }
+    if (oath.grantFlask) {
+      refillFlaskCharge(playerEntity, 1)
+    }
+    if (oath.frenzySeconds && oath.frenzySeconds > 0) {
+      const buffs = playerEntity.combat.buffs
+      buffs.damageBonusMultiplier = Math.max(buffs.damageBonusMultiplier, 1.35)
+      buffs.damageBonusRemaining = Math.max(buffs.damageBonusRemaining, oath.frenzySeconds)
+      buffs.speedBonusMultiplier = Math.max(buffs.speedBonusMultiplier, 1.25)
+      buffs.speedBonusRemaining = Math.max(buffs.speedBonusRemaining, oath.frenzySeconds)
+    }
+    if (oath.hostileDamageMultiplier && oath.hostileDamageMultiplier > 1) {
+      const route = getDungeonRoute(roster.selectedDungeon)
+      const isBloodMoon = Boolean(roster.bloodMoon)
+      combatSystem.setHostileDamageMultiplier(
+        route.damageMultiplier
+          * (isBloodMoon ? BLOOD_MOON_MODIFIER.damageMultiplier : 1)
+          * oath.hostileDamageMultiplier,
+      )
+    }
+    audioEngine.play(oath.tone === 'gold' ? 'rare-drop' : 'level-up')
+    const color = oath.tone === 'crimson' ? 0xff4646 : oath.tone === 'emerald' ? 0x4be396 : 0xffd24d
+    combatVfx.spawnRuneArray(pPos.x, pPos.z, color, 3.2, 0.85)
+    floatingText.spawn(pPos, `${oath.zhName}!`, 'banner')
+    notifications.notify('命运岔路已抉择', oath.tone === 'gold' ? 'legendary' : 'level', oath.zhName)
+    syncModalPause()
+    lastPanelUpdate = 0
+    updatePanel(performance.now())
   })
 
   const merchantOverlay = createMerchantOverlay(shell, {
@@ -2313,8 +2427,36 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         requestSave('checkpoint')
       }
     }
+    if (bossIntroRemaining > 0) {
+      bossIntroRemaining = Math.max(0, bossIntroRemaining - delta)
+      if (bossIntroRemaining === 0) bossIntroBanner.hidden = true
+    }
     if (gameState.mode !== 'paused') {
       updateDungeonFlow(gameState, dungeonState, dungeonWorld)
+      if (dungeonState.phase === 'elite' && activeChamberOath === 'bloodTrial' && !bloodTrialEscortSpawned) {
+        bloodTrialEscortSpawned = true
+        const escortId = allocateEntityId(gameState)
+        const sentinel = createEnemyEntity(escortId, 'ashenSentinel', { x: 2.35, z: -3.15 })
+        const route = getDungeonRoute(dungeonState.id)
+        const bmMult = dungeonState.bloodMoon ? BLOOD_MOON_MODIFIER.enemyHealthMultiplier : 1
+        const scaledHp = Math.round(sentinel.components.health.maximum * route.enemyHealthMultiplier * bmMult)
+        sentinel.components.health.maximum = scaledHp
+        sentinel.components.health.current = scaledHp
+        gameState.entities.set(escortId, sentinel)
+        combatVfx.spawnRuneArray(2.35, -3.15, 0xffaa3b, 2.4, 0.7)
+        floatingText.spawn({ x: 2.35, y: 1.0, z: -3.15 }, '黑曜盾卫护航!', 'banner')
+      }
+      if (dungeonState.phase === 'boss' && !bossIntroShown) {
+        bossIntroShown = true
+        bossIntroRemaining = 2.6
+        const route = getDungeonRoute(dungeonState.id)
+        bossIntroTitle.textContent = route.zhBossName
+        bossIntroSub.textContent = `◆ ${route.zhSubtitle} ◆`
+        bossIntroBanner.hidden = false
+        fovKick = Math.max(fovKick, 3.0)
+        cameraShake = Math.max(cameraShake, 0.26)
+        audioEngine.play('boss-telegraph')
+      }
       if (gameState.mode === 'playing' && !blessingOverlay.isOpen) {
         if (!grantedCombatBlessing && dungeonState.phase === 'combatCleared') {
           grantedCombatBlessing = true
@@ -2495,6 +2637,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const tag = document.createElement('span')
       tag.className = 'hud-buff-tag is-damage'
       tag.textContent = '淬火战药 +18%'
+      buffTags.push(tag)
+    }
+    if (activeChamberOath) {
+      const oath = getChamberOath(activeChamberOath)
+      const tag = document.createElement('span')
+      tag.className = 'hud-buff-tag'
+      tag.textContent = oath.zhName.split(' · ')[0]
       buffTags.push(tag)
     }
     merchantPromptBtn.hidden = !(
@@ -3015,6 +3164,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       audioEngine.dispose()
       pauseMenu.dispose()
       blessingOverlay.dispose()
+      chamberChoiceOverlay.dispose()
       merchantOverlay.dispose()
       inventoryPanel.dispose()
       classSelectPanel.dispose()

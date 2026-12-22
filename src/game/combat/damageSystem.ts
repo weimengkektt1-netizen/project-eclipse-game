@@ -41,6 +41,24 @@ export function applyLifeOnKill(player: PlayerEntityState): number {
   return health.current - before
 }
 
+export function getSentinelHitZone(
+  attacker: Readonly<GameEntityState>,
+  target: Readonly<HostileEntityState>,
+): 'frontalShield' | 'backstab' | 'normal' {
+  if (target.kind !== 'enemy' || target.enemyType !== 'ashenSentinel') return 'normal'
+  if (target.combat.poise && target.combat.poise.staggeredRemaining > 0) return 'normal'
+  const dx = attacker.components.transform.position.x - target.components.transform.position.x
+  const dz = attacker.components.transform.position.z - target.components.transform.position.z
+  const dist = Math.hypot(dx, dz)
+  if (dist < 1e-4) return 'normal'
+  const faceX = Math.sin(target.components.transform.rotationY)
+  const faceZ = Math.cos(target.components.transform.rotationY)
+  const dot = (dx * faceX + dz * faceZ) / dist
+  if (dot > 0.35) return 'frontalShield'
+  if (dot <= 0.15) return 'backstab'
+  return 'normal'
+}
+
 export function applyPoiseDamage(target: HostileEntityState, amount: number): boolean {
   if (target.components.health.isDead || amount <= 0) return false
   const poise = target.combat.poise

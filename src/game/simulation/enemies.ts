@@ -14,6 +14,7 @@ export interface EnemyDefinition {
   preferredRange?: number
   dashDistance?: number
   projectileSpeed?: number
+  frontalShield?: boolean
   damage: number
   attackCooldown: number
   attackWindup: number
@@ -65,6 +66,21 @@ export const ENEMY_DEFINITIONS: Readonly<Record<EnemyType, EnemyDefinition>> = {
     attackCooldown: 1.4,
     attackWindup: 0.56,
     attackRecovery: 0.52,
+  },
+  ashenSentinel: {
+    role: 'melee',
+    health: 64,
+    poiseMax: 65,
+    colliderRadius: 0.48,
+    movementSpeed: 0.72,
+    detectionRange: 8.0,
+    leashRadius: 11.5,
+    attackRange: 1.75,
+    frontalShield: true,
+    damage: 16,
+    attackCooldown: 1.35,
+    attackWindup: 0.74,
+    attackRecovery: 0.62,
   },
   ashenReaverElite: {
     role: 'melee',

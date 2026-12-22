@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  CircleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -45,6 +46,13 @@ export interface BossPresentation {
 export function createBossPresentation(): BossPresentation {
   const root = new Group()
   root.name = 'ashen-warden'
+  const shadow = new Mesh(
+    new CircleGeometry(1.28, 28),
+    new MeshBasicMaterial({ color: 0x030508, transparent: true, opacity: 0.62, depthWrite: false }),
+  )
+  shadow.rotation.x = -Math.PI / 2
+  shadow.position.y = 0.016
+  root.add(shadow)
   const body = new Group()
   root.add(body)
 

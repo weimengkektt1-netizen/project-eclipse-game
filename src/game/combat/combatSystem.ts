@@ -1,5 +1,6 @@
 import { getClassDefinition } from '../simulation/classes'
-import { allocateEffectId, getPlayerEntity } from '../simulation/gameState'
+import { createEnemyEntity } from '../simulation/enemies'
+import { allocateEffectId, allocateEntityId, getPlayerEntity } from '../simulation/gameState'
 import { updatePlayerMovement } from '../simulation/playerMovement'
 import type {
   CameraMovementBasis,
@@ -171,6 +172,23 @@ export class CombatSystem {
           hitEntityIds: new Set(),
           resourceGainOnHit: 0,
         })
+      } else if (event.type === 'bossPhaseTwo') {
+        // Boss Phase II unleashes 2 lightweight Shadow Guards to intensify the climax!
+        const reinforcements: Array<{ type: 'ashenStalker' | 'ashenArcher'; ox: number; oz: number }> = [
+          { type: 'ashenStalker', ox: -2.8, oz: 1.8 },
+          { type: 'ashenArcher', ox: 2.8, oz: 1.8 },
+        ]
+        for (const r of reinforcements) {
+          const rid = allocateEntityId(state)
+          const sx = Math.max(-10, Math.min(10, event.x + r.ox))
+          const sz = Math.max(-10.5, Math.min(10, event.z + r.oz))
+          const guardEnemy = createEnemyEntity(rid, r.type, { x: sx, z: sz })
+          const scaledHp = Math.round(guardEnemy.components.health.maximum * 0.55)
+          guardEnemy.components.health.maximum = scaledHp
+          guardEnemy.components.health.current = scaledHp
+          guardEnemy.combat.state = 'chase'
+          state.entities.set(rid, guardEnemy)
+        }
       } else if (event.type === 'bossTrackingCast') {
         state.areaEffects.push({
           id: allocateEffectId(state),

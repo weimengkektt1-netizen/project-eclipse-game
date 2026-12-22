@@ -47,6 +47,16 @@ export function updateBoss(
       combat.state = 'enraged'
       combat.timer = 0
     }
+    if (!combat.phase2Summoned) {
+      combat.phase2Summoned = true
+      emit({
+        type: 'bossPhaseTwo',
+        bossId: boss.id,
+        x: boss.components.transform.position.x,
+        z: boss.components.transform.position.z,
+        audioCue: 'boss-telegraph',
+      })
+    }
   }
 
   if (player.components.health.isDead) {

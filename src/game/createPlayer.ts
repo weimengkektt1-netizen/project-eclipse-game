@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
+  CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
@@ -126,6 +127,13 @@ export function createPlayer(classId: PlayerClassId = 'barbarian'): PlayerProxy 
     : classId === 'demonHunter'
       ? createDemonHunterProxy()
       : createBarbarianProxy()
+  const shadow = new Mesh(
+    new CircleGeometry(0.62, 22),
+    new MeshBasicMaterial({ color: 0x04060a, transparent: true, opacity: 0.56, depthWrite: false }),
+  )
+  shadow.rotation.x = -Math.PI / 2
+  shadow.position.y = 0.015
+  proxy.root.add(shadow)
   attachResonanceWings(proxy)
   return proxy
 }

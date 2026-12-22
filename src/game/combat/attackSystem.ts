@@ -1,6 +1,6 @@
 import { getClassDefinition } from '../simulation/classes'
 import { allocateEffectId } from '../simulation/gameState'
-import { applyDamage, applyLifeOnKill, applyPoiseDamage, resolvePlayerCrit } from './damageSystem'
+import { applyDamage, applyLifeOnKill, applyPoiseDamage, getSentinelHitZone, resolvePlayerCrit } from './damageSystem'
 import { gainResource } from './resourceSystem'
 import { findRangedAim } from './targeting'
 import type { CombatEvent } from './types'
@@ -190,8 +190,12 @@ function advanceAttack(
           const isCounter = (player.combat.guard?.counterWindowRemaining ?? 0) > 0
           if (isCounter && player.combat.guard) player.combat.guard.counterWindowRemaining = 0
           const isInterrupt = target.combat.attackPhase === 'windup'
+          const hitZone = getSentinelHitZone(player, target)
+          const isShieldBlocked = hitZone === 'frontalShield' && !isCounter && stage !== 3
+          const isBackstab = hitZone === 'backstab'
           const baseDmg = getScaledAttackDamage(player, tuning)
-          const mult = (isCounter ? 2.2 : 1) * (isInterrupt ? 1.25 : 1)
+          const zoneMult = isShieldBlocked ? 0.5 : isBackstab ? 1.25 : 1
+          const mult = (isCounter ? 2.2 : 1) * (isInterrupt ? 1.25 : 1) * zoneMult
           const hitRoll = isCounter
             ? { amount: Math.round(baseDmg * mult), isCrit: true }
             : resolvePlayerCrit(player, Math.round(baseDmg * mult), critRandom)
@@ -199,7 +203,10 @@ function advanceAttack(
           if (damage > 0) {
             attack.hitResolved = true
             gainResource(player, getClassDefinition('barbarian').resource.gainOnBasicHit + (isCounter ? 15 : 0))
-            const poiseDmg = (stage === 3 ? 28 : 14) + (isInterrupt ? 26 : 0) + (isCounter ? 42 : 0)
+            const poiseDmg = (stage === 3 ? 28 : isShieldBlocked ? 8 : 14)
+              + (isInterrupt ? 26 : 0)
+              + (isCounter ? 42 : 0)
+              + (isBackstab ? 22 : 0)
             const poiseBroke = applyPoiseDamage(target, poiseDmg)
             emit({
               type: 'attackHit',
@@ -207,10 +214,12 @@ function advanceAttack(
               targetId: target.id,
               amount: damage,
               comboStage: stage,
-              isHeavy: stage === 3 || hitRoll.isCrit || isCounter,
+              isHeavy: stage === 3 || hitRoll.isCrit || isCounter || isBackstab,
               isCrit: hitRoll.isCrit,
               isCounterExecute: isCounter,
               isInterrupt,
+              isShieldBlocked,
+              isBackstab,
               audioCue: 'attack-hit',
             })
             if (poiseBroke) {

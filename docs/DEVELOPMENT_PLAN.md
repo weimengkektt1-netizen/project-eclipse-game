@@ -450,6 +450,27 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **59/59** automated unit tests across all 13 test files.
 - Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
 
+## Wave 9 — Roguelike Chamber Route Choice, Obsidian Shield Sentinel, Boss Cinematic Intro & Phase II Summons, and Ground Contact Shadows — implemented and build/unit-tested
+
+**Deliverables**
+
+- **4th Enemy Archetype — Obsidian Shield Sentinel (`ashenSentinel`):**
+  - Added `ashenSentinel` in `enemies.ts`, `damageSystem.ts`, `attackSystem.ts`, and `createEnemyPresentation.ts` with a towering bronze-trimmed obsidian tower shield and halberd.
+  - Frontal light attacks are mitigated by 50% (`盾防`), rewarding **Perfect Parry (`F`)**, Heavy 3rd-combo/Skills, or flanking behind it for **`1.25×` Backstab Break (`背刺破盾`)** + bonus poise damage.
+  - Added to Tier II (`cinderVault`), Tier III (`eclipseSpire`), and the Tier I `bloodTrial` Elite escort.
+- **Roguelike Chamber Route Choice (`chamberChoice.ts`, `chamberChoiceOverlay.ts`, `createGame.ts`):**
+  - After clearing Ashen Court Wave 1 and picking Blessing #1, a 3-portal **「抉择下一圣室 · 命运岔路」** modal (`1`/`2`/`3` hotkeys) lets the player choose their Act II chamber oath: **血斗试炼** (Sentinel escort + `+120G` + bonus Rare/35%-Legendary drop), **圣泉祈愿** (`+50%` HP, `+1` Flask, 20s `+35%` DMG/`+25%` SPD frenzy), or **贪婪魔库** (`+150G`, `75%` Elite Legendary Gem drop chance, `+15%` enemy damage).
+- **Cinematic Boss Intro Title Card & Phase II Shadow Guard Summons (`bossSystem.ts`, `combatSystem.ts`, `createGame.ts`, `game.css`):**
+  - Entering the Boss Sanctum triggers a 2.6s non-blocking black-gold Boss Intro Banner (`灰烬守望者` / `熔火守望者` / `暗蚀领主`) with FOV surge.
+  - Crossing `<= 50%` Boss HP fires `bossPhaseTwo` once per fight: crimson rune shockwave + summons 2 scaled Shadow Guard reinforcements (`ashenStalker` + `ashenArcher`).
+- **Actor Ground Contact Shadows (`createPlayer.ts`, `createEnemyPresentation.ts`, `createBossPresentation.ts`):** Added zero-shadowMap-cost soft ground contact shadow discs under all heroes, enemies, and bosses to anchor silhouettes cleanly onto the 512px cathedral flagstones.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **61/61** automated unit tests across all 13 test files (2 new tests verifying Shield Sentinel frontal block vs backstab break + 3D rig, Boss Phase II summons, and Chamber Oath definitions).
+- Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

@@ -128,7 +128,7 @@ export interface PlayerEntityState {
   combat: PlayerCombatState
 }
 
-export type EnemyType = 'ashenReaver' | 'ashenArcher' | 'ashenStalker' | 'ashenReaverElite'
+export type EnemyType = 'ashenReaver' | 'ashenArcher' | 'ashenStalker' | 'ashenSentinel' | 'ashenReaverElite'
 export type EnemyAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'return' | 'dead'
 export type EnemyAttackPhase = 'none' | 'windup' | 'recovery'
 export type BossAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'recovery' | 'enraged' | 'dead'
@@ -187,6 +187,7 @@ export interface BossEntityState {
     deathElapsed: number
     poise: PoiseState
     trackingCooldownRemaining: number
+    phase2Summoned?: boolean
   }
 }
 

@@ -102,7 +102,7 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
       { x: -2.1, z: 3.6, type: 'ashenReaver' },
       { x: -0.55, z: 2.65, type: 'ashenArcher' },
       { x: 0.85, z: 2.8, type: 'ashenStalker' },
-      { x: 2.15, z: 3.65, type: 'ashenArcher' },
+      { x: 2.15, z: 3.65, type: 'ashenSentinel' },
     ],
     enemyHealthMultiplier: 1.35,
     bossHealthMultiplier: 1.45,
@@ -151,7 +151,7 @@ export const DUNGEON_ROUTES: Readonly<Record<DungeonId, DungeonRouteDefinition>>
     zhBossName: '暗蚀领主',
     recommendedLevel: 5,
     normalSpawns: [
-      { x: -2.4, z: 3.7, type: 'ashenReaver' },
+      { x: -2.4, z: 3.7, type: 'ashenSentinel' },
       { x: -1.1, z: 2.55, type: 'ashenStalker' },
       { x: 0.15, z: 3.2, type: 'ashenArcher' },
       { x: 1.35, z: 2.55, type: 'ashenStalker' },

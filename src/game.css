@@ -6042,3 +6042,103 @@ body {
     gap: 8px;
   }
 }
+
+/* ============================================================================
+   WAVE 9 — CHAMBER ROUTE CHOICE PORTALS & CINEMATIC BOSS INTRO TITLE CARD
+   ============================================================================ */
+
+.chamber-portal-card.is-tone-crimson {
+  border-color: rgba(255, 102, 86, 0.78);
+  background: linear-gradient(180deg, rgba(52, 18, 22, 0.94), rgba(14, 10, 14, 0.98));
+  box-shadow: inset 0 0 26px rgba(235, 56, 56, 0.16);
+}
+
+.chamber-portal-card.is-tone-emerald {
+  border-color: rgba(96, 228, 164, 0.72);
+  background: linear-gradient(180deg, rgba(16, 44, 34, 0.94), rgba(10, 14, 16, 0.98));
+  box-shadow: inset 0 0 26px rgba(58, 212, 138, 0.14);
+}
+
+.chamber-portal-card.is-tone-gold {
+  border-color: rgba(255, 206, 86, 0.85);
+  background: linear-gradient(180deg, rgba(50, 34, 14, 0.95), rgba(16, 12, 12, 0.98));
+  box-shadow: 0 0 22px rgba(255, 188, 56, 0.2), inset 0 0 26px rgba(255, 198, 74, 0.14);
+}
+
+.chamber-portal-card.is-tone-crimson .blessing-rarity { color: #ff9c92; }
+.chamber-portal-card.is-tone-emerald .blessing-rarity { color: #8ff5c4; }
+.chamber-portal-card.is-tone-gold .blessing-rarity { color: #ffe285; }
+
+.chamber-reward-line {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffe49c;
+  line-height: 1.45;
+}
+
+.chamber-risk-line {
+  margin: 0;
+  font-size: 11.5px;
+  color: #ff9e8e;
+  line-height: 1.45;
+}
+
+/* Cinematic Boss Intro Title Card ("首领降临") */
+.boss-intro-banner {
+  position: fixed;
+  z-index: 30;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 86vw);
+  padding: 18px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: radial-gradient(ellipse at center, rgba(16, 8, 12, 0.88) 0%, rgba(10, 8, 12, 0.45) 68%, transparent 100%);
+  pointer-events: none;
+  animation: boss-intro-fade 2.6s ease-out forwards;
+}
+
+.boss-intro-banner[hidden] {
+  display: none !important;
+}
+
+.boss-intro-rule {
+  width: 100%;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(255, 206, 102, 0.9), transparent);
+}
+
+.boss-intro-sub {
+  color: #f4d28b;
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.boss-intro-title {
+  color: #fff4da;
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-shadow: 0 4px 20px rgba(255, 76, 48, 0.65), 0 2px 10px rgba(0, 0, 0, 0.98);
+}
+
+@keyframes boss-intro-fade {
+  0% { opacity: 0; transform: translate(-50%, -10px) scale(0.95); }
+  14% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  78% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(1.03); }
+}
+
+@media (max-width: 820px) {
+  .boss-intro-title {
+    font-size: 24px;
+    letter-spacing: 0.16em;
+  }
+}

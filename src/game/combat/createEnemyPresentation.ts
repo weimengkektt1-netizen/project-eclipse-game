@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  CircleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -44,8 +45,17 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   const elite = enemyType === 'ashenReaverElite'
   const isArcher = enemyType === 'ashenArcher'
   const isStalker = enemyType === 'ashenStalker'
+  const isSentinel = enemyType === 'ashenSentinel'
   const root = new Group()
   root.name = enemyType
+
+  const shadow = new Mesh(
+    new CircleGeometry(elite ? 0.85 : isSentinel ? 0.68 : 0.56, 20),
+    new MeshBasicMaterial({ color: 0x04060a, transparent: true, opacity: 0.55, depthWrite: false }),
+  )
+  shadow.rotation.x = -Math.PI / 2
+  shadow.position.y = 0.015
+  root.add(shadow)
 
   const body = new Group()
   body.name = `${enemyType}-body`
@@ -57,33 +67,35 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
       ? 0x4b2478
       : isStalker
         ? 0x7a1a34
-        : 0x6b2019
+        : isSentinel
+          ? 0x8a6424
+          : 0x6b2019
   const bodyMaterial = new MeshStandardMaterial({
-    color: elite ? 0x5c342e : isArcher ? 0x2e2a45 : isStalker ? 0x241d28 : 0x473938,
-    roughness: 0.78,
-    metalness: 0.24,
+    color: elite ? 0x5c342e : isArcher ? 0x2e2a45 : isStalker ? 0x241d28 : isSentinel ? 0x303642 : 0x473938,
+    roughness: 0.72,
+    metalness: isSentinel ? 0.55 : 0.24,
     emissive: baseEmissiveHex,
-    emissiveIntensity: elite ? 0.24 : isArcher || isStalker ? 0.16 : 0.08,
+    emissiveIntensity: elite ? 0.24 : isArcher || isStalker || isSentinel ? 0.16 : 0.08,
   })
   const armorMaterial = new MeshStandardMaterial({
-    color: elite ? 0x26252c : isArcher ? 0x201f30 : isStalker ? 0x1a1720 : 0x2a2d33,
-    roughness: 0.65,
-    metalness: 0.48,
+    color: elite ? 0x26252c : isArcher ? 0x201f30 : isStalker ? 0x1a1720 : isSentinel ? 0x202630 : 0x2a2d33,
+    roughness: 0.55,
+    metalness: isSentinel ? 0.68 : 0.48,
   })
   const boneMaterial = new MeshStandardMaterial({
-    color: elite ? 0xc2aa8c : isArcher ? 0x9aa4c2 : 0x9b8974,
-    roughness: 0.85,
-    metalness: 0.08,
+    color: elite ? 0xc2aa8c : isArcher ? 0x9aa4c2 : isSentinel ? 0xd8a854 : 0x9b8974,
+    roughness: isSentinel ? 0.42 : 0.85,
+    metalness: isSentinel ? 0.72 : 0.08,
   })
   const emberGlow = new MeshStandardMaterial({
-    color: elite ? 0xffae4a : isArcher ? 0xff4c78 : isStalker ? 0xff3b52 : 0xff6b3d,
-    emissive: elite ? 0xe05d18 : isArcher ? 0xc91e52 : isStalker ? 0xd9183b : 0xb82e12,
+    color: elite ? 0xffae4a : isArcher ? 0xff4c78 : isStalker ? 0xff3b52 : isSentinel ? 0xffc854 : 0xff6b3d,
+    emissive: elite ? 0xe05d18 : isArcher ? 0xc91e52 : isStalker ? 0xd9183b : isSentinel ? 0xd9861a : 0xb82e12,
     emissiveIntensity: elite ? 1.35 : 1.18,
     roughness: 0.25,
     metalness: 0.15,
   })
   const capeMaterial = new MeshStandardMaterial({
-    color: isArcher ? 0x352052 : isStalker ? 0x521226 : 0x6b1e28,
+    color: isArcher ? 0x352052 : isStalker ? 0x521226 : isSentinel ? 0x2b364a : 0x6b1e28,
     roughness: 0.86,
     metalness: 0.08,
   })
@@ -167,6 +179,12 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     const buckler = addMesh(leftArm, new CylinderGeometry(0.24, 0.24, 0.06, 6), armorMaterial, [-0.15, -0.34, 0.06])
     buckler.rotation.z = Math.PI / 2
     addMesh(leftArm, new ConeGeometry(0.07, 0.18, 5), emberGlow, [-0.24, -0.34, 0.06]).rotation.z = Math.PI / 2
+  } else if (isSentinel) {
+    // Colossal Obsidian & Gold Rune Tower Shield held forward on left arm
+    addMesh(leftArm, new BoxGeometry(0.58, 1.06, 0.1), armorMaterial, [-0.05, -0.26, 0.34])
+    addMesh(leftArm, new BoxGeometry(0.64, 0.08, 0.12), boneMaterial, [-0.05, 0.26, 0.34])
+    addMesh(leftArm, new BoxGeometry(0.64, 0.08, 0.12), boneMaterial, [-0.05, -0.78, 0.34])
+    addMesh(leftArm, new OctahedronGeometry(0.14, 0), emberGlow, [-0.05, -0.24, 0.42])
   } else if (isStalker) {
     // Off-hand curved assassin dagger
     addMesh(leftArm, new BoxGeometry(0.06, 0.44, 0.03), armorMaterial, [-0.03, -0.5, 0.16])
@@ -199,6 +217,11 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   } else if (isArcher) {
     // Crimson energy arrow nocked in right hand
     addMesh(weapon, new CylinderGeometry(0.02, 0.02, 0.56, 5), emberGlow, [0, 0.18, 0.14]).rotation.x = Math.PI / 2
+  } else if (isSentinel) {
+    // Long obsidian halberd-spear
+    addMesh(weapon, new CylinderGeometry(0.032, 0.036, 1.15, 6), boneMaterial, [0, 0.42, 0])
+    addMesh(weapon, new ConeGeometry(0.09, 0.34, 4), emberGlow, [0, 1.12, 0])
+    addMesh(weapon, new BoxGeometry(0.24, 0.26, 0.04), armorMaterial, [0.1, 0.84, 0])
   } else if (isStalker) {
     // Main-hand curved crimson shadow blade
     addMesh(weapon, new BoxGeometry(0.07, 0.52, 0.032), armorMaterial, [0.02, 0.34, 0.04])

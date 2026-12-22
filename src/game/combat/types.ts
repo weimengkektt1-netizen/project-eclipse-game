@@ -50,6 +50,8 @@ export type CombatEvent =
     isGemProc?: boolean
     isCounterExecute?: boolean
     isInterrupt?: boolean
+    isShieldBlocked?: boolean
+    isBackstab?: boolean
     audioCue: 'attack-hit'
   }
   | {
@@ -78,6 +80,13 @@ export type CombatEvent =
   }
   | {
     type: 'bossTrackingCast'
+    bossId: EntityId
+    x: number
+    z: number
+    audioCue: 'boss-telegraph'
+  }
+  | {
+    type: 'bossPhaseTwo'
     bossId: EntityId
     x: number
     z: number
