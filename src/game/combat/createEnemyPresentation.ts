@@ -1,3 +1,5 @@
+import { markShadowCasters } from '../visuals/sceneResources'
+import { Mantle } from '../visuals/mantle'
 import {
   BoxGeometry,
   CircleGeometry,
@@ -30,7 +32,7 @@ export interface EnemyPresentation {
   rightLeg: Group
   leftArm: Group
   rightArm: Group
-  cape?: Group
+  cape?: Mantle
   eliteAura?: Mesh
   healthBar: Group
   healthBarMesh: InstancedMesh
@@ -154,16 +156,12 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     }
   }
 
-  let cape: Group | undefined
+  let cape: Mantle | undefined
   if (elite || isArcher || isStalker) {
-    cape = new Group()
+    cape = new Mantle('reaver')
     cape.position.set(0, 0.56, -0.22)
-    addMesh(
-      cape,
-      new BoxGeometry(elite ? 0.62 : isStalker ? 0.34 : 0.48, elite ? 0.86 : 0.72, 0.05),
-      capeMaterial,
-      [0, -0.36, -0.05],
-    )
+    cape.cloth.material.color.copy(capeMaterial.color)
+    cape.scale.x = elite ? 1.16 : isStalker ? 0.62 : 0.9
     torso.add(cape)
   }
 
@@ -317,6 +315,7 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     root.add(telegraph)
   }
 
+  markShadowCasters(body, 0.19)
   return {
     root,
     body,
@@ -445,6 +444,7 @@ export function updateEnemyPresentation(
   presentation.body.position.y = moving ? Math.abs(Math.sin(phase)) * 0.055 : Math.sin(elapsedTime * 2.6 + enemy.id) * 0.015
 
   if (presentation.cape) {
+    presentation.cape.animate(elapsedTime + enemy.id, moving ? 1 : 0)
     presentation.cape.rotation.x = 0.16 + (moving ? 0.32 : 0) + Math.sin(elapsedTime * 4.5 + enemy.id) * 0.05
   }
 

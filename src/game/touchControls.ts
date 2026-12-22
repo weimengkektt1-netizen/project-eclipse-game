@@ -23,6 +23,8 @@ function isActionSlot(value: string | undefined): value is GameActionSlot {
 
 export class TouchControls {
   private readonly root: HTMLDivElement
+  private readonly lockButton: HTMLButtonElement
+  private readonly cycleTarget: () => void
   private readonly joystick: HTMLDivElement
   private readonly joystickBase: HTMLDivElement
   private readonly joystickKnob: HTMLDivElement
@@ -62,10 +64,12 @@ export class TouchControls {
   private joystickCenterY = 0
   private joystickTravel = 1
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, cycleTarget: () => void = () => {}) {
+    this.cycleTarget = cycleTarget
     this.root = document.createElement('div')
     this.root.className = 'touch-controls'
     this.root.innerHTML = `
+      <div class="touch-move-zone" data-control="joystick" aria-hidden="true"></div>
       <button class="touch-action-button touch-flask" type="button" data-touch-flask aria-label="饮用生命血瓶">
         <span class="touch-icon-wrap" data-touch-icon="flask"></span>
         <span class="touch-action-label">血瓶</span>
@@ -78,6 +82,10 @@ export class TouchControls {
         <span class="touch-joystick-label">移动</span>
       </div>
       <div class="touch-actions" role="group" aria-label="战斗技能轮盘">
+        <button class="touch-action-button touch-lock" type="button" data-touch-lock aria-label="切换锁定目标" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>
+          <span class="touch-action-label">锁敌</span>
+        </button>
         <span class="touch-actions-note" data-touch-class-note>4 SKILLS ACTIVE</span>
         <button class="touch-action-button touch-ultimate" type="button" data-touch-ultimate aria-label="终极绝技" data-ready="false" data-active="false">
           <span class="touch-icon-wrap" data-touch-icon="ultimate"></span>
@@ -115,7 +123,8 @@ export class TouchControls {
       </div>
     `
 
-    const joystick = this.root.querySelector<HTMLDivElement>('[data-control="joystick"]')
+    const joystick = this.root.querySelector<HTMLDivElement>('.touch-joystick')
+    this.lockButton = this.root.querySelector<HTMLButtonElement>('[data-touch-lock]')!
     const joystickBase = this.root.querySelector<HTMLDivElement>('.touch-joystick-base')
     const joystickKnob = this.root.querySelector<HTMLDivElement>('.touch-joystick-knob')
     const ultimateButton = this.root.querySelector<HTMLButtonElement>('[data-touch-ultimate]')
@@ -155,6 +164,7 @@ export class TouchControls {
     this.root.addEventListener('lostpointercapture', this.handlePointerEnd)
     this.root.addEventListener('contextmenu', this.preventDefault)
     window.addEventListener('blur', this.clear)
+    window.addEventListener('resize', this.clear)
     document.addEventListener('visibilitychange', this.handleVisibilityChange)
     container.append(this.root)
   }
@@ -199,6 +209,13 @@ export class TouchControls {
     const clamped = Math.max(0, Math.min(1, cooldownFraction))
     this.flaskButton.style.setProperty('--cooldown-angle', `${clamped * 360}deg`)
     this.flaskButton.dataset.cooldown = clamped > 0 ? 'active' : 'ready'
+  }
+
+  setLockState(active: boolean): void {
+    const state = String(active)
+    if (this.lockButton.getAttribute('aria-pressed') === state) return
+    this.lockButton.setAttribute('aria-pressed', state)
+    this.lockButton.querySelector('span')!.textContent = active ? '切换' : '锁敌'
   }
 
   isGuardHeld(): boolean {
@@ -289,6 +306,7 @@ export class TouchControls {
     this.root.removeEventListener('lostpointercapture', this.handlePointerEnd)
     this.root.removeEventListener('contextmenu', this.preventDefault)
     window.removeEventListener('blur', this.clear)
+    window.removeEventListener('resize', this.clear)
     document.removeEventListener('visibilitychange', this.handleVisibilityChange)
     this.clear()
     this.root.remove()
@@ -304,6 +322,11 @@ export class TouchControls {
 
     if (target.dataset.control === 'joystick') {
       this.startJoystick(event)
+      return
+    }
+
+    if (target === this.lockButton) {
+      this.cycleTarget()
       return
     }
 
@@ -341,7 +364,9 @@ export class TouchControls {
     const offsetX = event.clientX - this.joystickCenterX
     const offsetY = event.clientY - this.joystickCenterY
     const distance = Math.hypot(offsetX, offsetY)
-    const scale = distance > this.joystickTravel ? this.joystickTravel / distance : 1
+    const deadZone = 0.1 * this.joystickTravel
+    const travel = Math.max(0, Math.min(1, (distance - deadZone) / (this.joystickTravel - deadZone)))
+    const scale = distance > 0 ? travel * this.joystickTravel / distance : 0
     const knobX = offsetX * scale
     const knobY = offsetY * scale
 
@@ -373,7 +398,7 @@ export class TouchControls {
 
   private findControlTarget(target: EventTarget | null): HTMLElement | null {
     if (!(target instanceof Element)) return null
-    return target.closest<HTMLElement>('[data-control="joystick"], [data-action], [data-touch-ultimate], [data-touch-guard], [data-touch-flask]')
+    return target.closest<HTMLElement>('[data-control="joystick"], [data-action], [data-touch-ultimate], [data-touch-guard], [data-touch-flask], [data-touch-lock]')
   }
 
   private startJoystick(event: PointerEvent): void {
@@ -382,24 +407,19 @@ export class TouchControls {
     this.joystickPointerId = event.pointerId
     this.joystick.setPointerCapture(event.pointerId)
 
+    this.joystick.classList.add('is-active')
     const base = this.joystickBase.getBoundingClientRect()
     const knob = this.joystickKnob.getBoundingClientRect()
-    this.joystickCenterX = base.left + base.width / 2
-    this.joystickCenterY = base.top + base.height / 2
+    const bounds = this.root.getBoundingClientRect()
+    this.joystickCenterX = event.clientX
+    this.joystickCenterY = event.clientY
     this.joystickTravel = Math.max(1, (base.width - knob.width) / 2)
-    this.joystick.classList.add('is-active')
-
-    const offsetX = event.clientX - this.joystickCenterX
-    const offsetY = event.clientY - this.joystickCenterY
-    const distance = Math.hypot(offsetX, offsetY)
-    const scale = distance > this.joystickTravel ? this.joystickTravel / distance : 1
-    const knobX = offsetX * scale
-    const knobY = offsetY * scale
-    this.movement.x = knobX / this.joystickTravel
-    this.movement.forward = -knobY / this.joystickTravel
-    this.rememberMovement()
-    this.joystickKnob.style.transform =
-      `translate(calc(-50% + ${knobX}px), calc(-50% + ${knobY}px))`
+    // Clamp only the graphic. The finger's starting point must always mean zero movement.
+    const x = Math.max(base.width / 2, Math.min(event.clientX - bounds.left, bounds.width / 2))
+    const y = Math.max(base.height / 2, Math.min(event.clientY - bounds.top, bounds.height - base.height / 2))
+    this.joystick.style.setProperty('--stick-x', x + 'px')
+    this.joystick.style.setProperty('--stick-y', y + 'px')
+    this.movement.x = this.movement.forward = 0
   }
 
   private startAction(event: PointerEvent, slot: GameActionSlot): void {

@@ -1,3 +1,8 @@
+import { createRegalia } from './visuals/equipment'
+import type { InventoryState } from './loot/inventory'
+import { addWarHelm, ArmoredLeg, axeBlade, cuirass, pauldron, plate, sleeve, wizardRobe } from './visuals/armor'
+import { markShadowCasters } from './visuals/sceneResources'
+import { Mantle } from './visuals/mantle'
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -27,9 +32,11 @@ export interface PlayerRig {
   head: Group
   leftArm: Group
   rightArm: Group
-  leftLeg: Group
-  rightLeg: Group
-  cape?: Group
+  leftLeg: ArmoredLeg
+  rightLeg: ArmoredLeg
+  offBow?: Group
+  regalia?: ReturnType<typeof createRegalia>
+  cape: Mantle
   orbiters?: Group
   weaponHalo?: Mesh
   ultimateAura?: Mesh
@@ -67,6 +74,14 @@ export function applyWeaponVisualTier(proxy: PlayerProxy, equippedWeapon: Readon
   mat.color.setHex(tier.color)
   mat.emissive.setHex(tier.emissive)
   mat.emissiveIntensity = tier.intensity + forgeBonus
+}
+
+export function syncEquipment(proxy: PlayerProxy, equipment: Readonly<InventoryState['equipment']>): void {
+  applyWeaponVisualTier(proxy, equipment.weapon)
+  if (equipment.armor || equipment.amulet || equipment.weapon) {
+    proxy.rig.regalia ??= createRegalia(proxy)
+  }
+  proxy.rig.regalia?.update(equipment)
 }
 
 export function applyGemResonanceVisual(proxy: PlayerProxy, totalGemRank: number): void {
@@ -133,8 +148,30 @@ export function createPlayer(classId: PlayerClassId = 'barbarian'): PlayerProxy 
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.015
   proxy.root.add(shadow)
+  const { rig } = proxy
+  const trim = classId === 'demonHunter' ? 0xc7dcf6 : 0xefbc69
+  for (const arm of [rig.leftArm, rig.rightArm]) arm.add(sleeve(classId === 'wizard', trim))
+  rig.cape.rotation.x = rig.baseCapeX
+  poseHeroForDisplay(proxy)
+  markShadowCasters(proxy.body)
   attachResonanceWings(proxy)
   return proxy
+}
+
+export function poseHeroForDisplay({ classId, rig, weapon }: PlayerProxy): void {
+  rig.leftArm.rotation.set(-0.26, 0, -0.12)
+  rig.rightArm.rotation.set(-0.37, 0, 0.16)
+  weapon.rotation.x = 0.48
+  weapon.rotation.z = -0.36
+  if (classId === 'wizard') {
+    weapon.rotation.z = -0.24
+    rig.leftArm.rotation.x = -0.68
+  } else if (rig.offBow) {
+    rig.leftArm.rotation.x = -0.64
+    rig.rightArm.rotation.x = -0.79
+    weapon.rotation.set(1.16, 0, 0)
+    rig.offBow.rotation.x = 1.06
+  }
 }
 
 export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): void {
@@ -152,6 +189,8 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   rig.rightArm.rotation.set(0, 0, 0)
   rig.leftLeg.rotation.set(0, 0, 0)
   rig.rightLeg.rotation.set(0, 0, 0)
+  rig.leftLeg.knee.rotation.x = 0
+  rig.rightLeg.knee.rotation.x = 0
   weapon.rotation.set(0, 0, 0)
   weapon.position.set(0, -0.44, 0.14)
 
@@ -160,7 +199,7 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
     body.rotation.x = collapse * (Math.PI * 0.48)
     body.position.y = Math.max(0.08, (1 - collapse) * 0.15)
     body.scale.setScalar(1)
-    if (rig.cape) rig.cape.rotation.x = rig.baseCapeX + collapse * 0.5
+    rig.cape.rotation.x = rig.baseCapeX + collapse * 0.5
     return
   }
 
@@ -199,6 +238,10 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
       }
     }
   }
+  const recoil = Math.min(1, combat.hitFlashRemaining * 8)
+  rig.head.rotation.x = -recoil * 0.19
+  rig.head.rotation.y = -stride * 0.06
+  rig.torso.rotation.z = recoil * 0.135
   const dodgeScale = dodge.active ? 0.9 : 1
   const hitScale = (1 + Math.min(0.04, combat.hitFlashRemaining * 0.22)) * ultScale
   body.scale.set(
@@ -216,16 +259,18 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   // Locomotion limb stride
   rig.leftLeg.rotation.x = stride * 0.72
   rig.rightLeg.rotation.x = -stride * 0.72
+  const kneeLift = moveFactor * 0.88
+  rig.leftLeg.knee.rotation.x = dodge.active ? 0.95 : Math.max(0, -Math.cos(stridePhase)) * kneeLift
+  rig.rightLeg.knee.rotation.x = dodge.active ? 0.64 : Math.max(0, Math.cos(stridePhase)) * kneeLift
   rig.leftArm.rotation.x = -stride * 0.52
   rig.rightArm.rotation.x = stride * 0.38
   rig.torso.rotation.y = stride * 0.08
   rig.torso.position.y = 0.78 + breathe * 0.6
 
   // Cape & class ambient animations
-  if (rig.cape) {
-    const flutter = Math.sin(elapsedTime * (3.5 + moveFactor * 7)) * (0.04 + moveFactor * 0.09)
-    rig.cape.rotation.x = rig.baseCapeX + moveFactor * 0.42 + (dodge.active ? 0.45 : 0) + flutter
-  }
+  rig.cape.rotation.x = rig.baseCapeX + moveFactor * 0.4 + (dodge.active ? 0.38 : 0)
+  rig.cape.animate(elapsedTime, moveFactor, dodge.active)
+  rig.regalia?.animate(elapsedTime)
   if (rig.orbiters) {
     const spinBoost = anySkillTimer > 0 ? 4.5 : 1
     rig.orbiters.rotation.y = elapsedTime * 1.45 * spinBoost
@@ -242,8 +287,8 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   const phaseProg = attackPhaseDuration > 1e-4 ? Math.min(1, attack.phaseElapsed / attackPhaseDuration) : 0
 
   if (classId === 'barbarian') {
-    rig.rightArm.rotation.z = -0.14
-    rig.leftArm.rotation.z = 0.14
+    rig.rightArm.rotation.z = 0.16
+    rig.leftArm.rotation.z = -0.12
     weapon.position.set(0.04, -0.44, 0.12)
     if (combat.guard?.active) {
       // Crisp defensive shield-brace guard stance
@@ -278,10 +323,11 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
     } else {
       // Battle-ready resting grip
       rig.rightArm.rotation.x += -0.22
-      weapon.rotation.x = 0.24
+      weapon.rotation.x = 0.41
+      weapon.rotation.z = -0.38
     }
   } else if (classId === 'wizard') {
-    weapon.position.set(0.02, -0.36, 0.16)
+    weapon.position.set(0.02, -0.44, 0.136)
     if (combat.guard?.active) {
       rig.torso.rotation.x = -0.06
       rig.rightArm.rotation.set(-1.12, -0.38, -0.18)
@@ -303,10 +349,11 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
     } else {
       rig.rightArm.rotation.x += -0.34
       rig.leftArm.rotation.x += -0.18
+      weapon.rotation.set(0.48, 0, -0.21)
     }
   } else {
     // Demon Hunter dual-crossbow aim, guard brace & recoil
-    weapon.position.set(0, -0.36, 0.2)
+    weapon.position.set(0, -0.436, 0.142)
     if (combat.guard?.active) {
       rig.torso.rotation.x = 0.1
       rig.rightArm.rotation.set(-1.15, -0.48, -0.25)
@@ -329,6 +376,9 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
       rig.rightArm.rotation.x = -0.82 + stride * 0.2
       rig.leftArm.rotation.x = -0.74 - stride * 0.2
     }
+    // Match each crossbow to the horizon as its forearm raises.
+    weapon.rotation.x = -rig.rightArm.rotation.x + 0.06
+    if (rig.offBow) rig.offBow.rotation.x = -rig.leftArm.rotation.x + 0.06
   }
 }
 
@@ -346,8 +396,6 @@ function createBarbarianProxy(): PlayerProxy {
   const bronze = new MeshStandardMaterial({ color: 0xe6ac5a, roughness: 0.28, metalness: 0.82, bumpMap: metalBump, bumpScale: 0.03 })
   const leather = new MeshStandardMaterial({ color: 0x4e3022, roughness: 0.82, metalness: 0.12 })
   const fur = new MeshStandardMaterial({ color: 0x61554c, roughness: 0.94, metalness: 0.03 })
-  const skin = new MeshStandardMaterial({ color: 0xc99a78, roughness: 0.76 })
-  const capeMat = new MeshStandardMaterial({ color: 0x8a1c2a, roughness: 0.74, metalness: 0.12 })
   const runeGlow = new MeshStandardMaterial({
     color: 0xffc66e,
     emissive: 0xe86a18,
@@ -358,8 +406,8 @@ function createBarbarianProxy(): PlayerProxy {
   const marker = createMarkerMaterial(0xe5a254, 0x994a16)
 
   // Articulated sculpted legs (hip pivot at y=0.68)
-  const leftLeg = createArmoredLeg(-0.17, 0.68, darkIron, leather, bronze, 1.08)
-  const rightLeg = createArmoredLeg(0.17, 0.68, darkIron, leather, bronze, 1.08)
+  const leftLeg = new ArmoredLeg(-0.17, 1.1, 0xefbc69)
+  const rightLeg = new ArmoredLeg(0.17, 1.1, 0xefbc69)
   body.add(leftLeg, rightLeg)
 
   // Torso group (waist pivot at y=0.78)
@@ -371,61 +419,33 @@ function createBarbarianProxy(): PlayerProxy {
   addMesh(torso, new CylinderGeometry(0.28, 0.31, 0.15, 14), leather, [0, 0.02, 0])
   addMesh(torso, new TorusGeometry(0.3, 0.042, 8, 18), bronze, [0, 0.04, 0]).rotation.x = Math.PI / 2
   addMesh(torso, new OctahedronGeometry(0.095, 0), bronze, [0, 0.02, 0.3], [1.1, 0.9, 0.5])
-  addMesh(torso, new CylinderGeometry(0.26, 0.34, 0.26, 12, 1, false, -0.7, 1.4), darkIron, [0, -0.14, 0.04])
-  addMesh(torso, new CylinderGeometry(0.26, 0.34, 0.26, 12, 1, false, Math.PI - 0.7, 1.4), darkIron, [0, -0.14, -0.04])
+  torso.add(plate([
+    [-0.202, 0.355, 0.262, 0, 0.065, 0xe5a254],
+    [-0.182, 0.355, 0.26, 0, 0.065, 0xe5a254],
+    [-0.176, 0.352, 0.258, 0, 0.065, 0x252635],
+    [-0.056, 0.317, 0.248, 0, 0.04, 0x465570],
+    [0.014, 0.291, 0.24, 0, 0, 0x211c23],
+  ], 0.1, 24))
+  torso.add(cuirass())
+  addMesh(torso, new TorusGeometry(0.281, 0.071, 9, 32), fur, [0, 0.638, -0.032], [1.17, 0.87, 1]).rotation.x = Math.PI / 2
+  addMesh(torso, new OctahedronGeometry(0.094), bronze, [0, 0.436, 0.329], [1, 1.38, 0.55])
+  addMesh(torso, new OctahedronGeometry(0.062), runeGlow, [0, 0.436, 0.364], [1, 1.45, 0.55])
 
-  // Sculpted LatheGeometry muscular gothic plate cuirass + gilded pectoral trim + glowing sternum rune
-  const cuirassProfile = [
-    new Vector2(0.22, 0.0),
-    new Vector2(0.27, 0.12),
-    new Vector2(0.34, 0.3),
-    new Vector2(0.41, 0.48),
-    new Vector2(0.36, 0.6),
-    new Vector2(0.22, 0.66),
-  ]
-  addMesh(torso, new LatheGeometry(cuirassProfile, 16), steel, [0, 0.04, 0], [1.08, 1, 0.82])
-  addMesh(torso, new SphereGeometry(0.28, 14, 10, 0, Math.PI, 0.4, 1.4), darkIron, [0, 0.42, 0.12], [1.12, 0.95, 0.72])
-  addMesh(torso, new TorusGeometry(0.25, 0.032, 8, 18, Math.PI), bronze, [0, 0.45, 0.2], [1.15, 0.75, 0.6]).rotation.z = Math.PI
-  addMesh(torso, new TorusGeometry(0.34, 0.095, 8, 16), fur, [0, 0.65, -0.02]).rotation.x = Math.PI / 2
-  addMesh(torso, new OctahedronGeometry(0.09, 0), runeGlow, [0, 0.43, 0.33], [0.9, 1.25, 0.55])
-
-  // Billowing crimson war cape (pivots from upper back)
-  const cape = new Group()
+  const cape = new Mantle('barbarian')
   cape.position.set(0, 0.64, -0.22)
-  const capeUpper = addMesh(cape, new CylinderGeometry(0.26, 0.36, 0.56, 10, 1, true, Math.PI * 0.68, Math.PI * 0.64), capeMat, [0, -0.26, 0.04])
-  capeUpper.rotation.x = 0.1
-  const capeLower = addMesh(cape, new CylinderGeometry(0.36, 0.46, 0.46, 10, 1, true, Math.PI * 0.65, Math.PI * 0.7), capeMat, [0, -0.7, 0.0])
-  capeLower.rotation.x = 0.14
-  addMesh(cape, new TorusGeometry(0.45, 0.022, 6, 14, Math.PI * 0.68), bronze, [0, -0.92, -0.03]).rotation.set(Math.PI / 2, 0, Math.PI * 0.66)
   torso.add(cape)
 
   // Sculpted horned war-helm head with curved bull horns
   const head = new Group()
   head.position.set(0, 0.72, 0.02)
   torso.add(head)
-  addMesh(head, new SphereGeometry(0.2, 16, 14), skin, [0, 0.14, 0])
-  addMesh(head, new SphereGeometry(0.23, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), darkIron, [0, 0.18, -0.01])
-  addMesh(head, new ConeGeometry(0.08, 0.16, 6), bronze, [0, 0.4, 0]) // helm crest spike
-  addMesh(head, new BoxGeometry(0.055, 0.18, 0.06), bronze, [0, 0.15, 0.21]) // nasal guard
-  addMesh(head, new TorusGeometry(0.21, 0.028, 8, 18, Math.PI), bronze, [0, 0.22, 0.02]).rotation.x = Math.PI / 2 // gilded brow band
-  // Glowing molten berserker eyes
-  addMesh(head, new SphereGeometry(0.028, 8, 8), runeGlow, [-0.072, 0.155, 0.185], [1.4, 0.65, 0.7])
-  addMesh(head, new SphereGeometry(0.028, 8, 8), runeGlow, [0.072, 0.155, 0.185], [1.4, 0.65, 0.7])
-  // Sculpted curved bull horns (Torus arc segments)
-  const leftHorn = addMesh(head, new TorusGeometry(0.17, 0.042, 8, 14, Math.PI * 0.78), bronze, [-0.26, 0.29, 0.02])
-  leftHorn.rotation.set(0.22, 0.2, Math.PI * 0.85)
-  const rightHorn = addMesh(head, new TorusGeometry(0.17, 0.042, 8, 14, Math.PI * 0.78), bronze, [0.26, 0.29, 0.02])
-  rightHorn.rotation.set(0.22, -0.2, -Math.PI * 0.63)
+  addWarHelm(head, bronze, runeGlow)
 
   // Left arm + domed layered gothic pauldron + spiked crest + forearm buckler
   const leftArm = new Group()
   leftArm.position.set(-0.44, 0.56, 0)
   torso.add(leftArm)
-  addMesh(leftArm, new SphereGeometry(0.21, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), bronze, [-0.04, 0.02, 0], [1.15, 0.92, 1.08])
-  addMesh(leftArm, new TorusGeometry(0.21, 0.026, 6, 16), darkIron, [-0.04, 0.01, 0]).rotation.x = Math.PI / 2
-  addMesh(leftArm, new ConeGeometry(0.045, 0.19, 6), darkIron, [-0.14, 0.2, 0]).rotation.z = 0.52
-  addMesh(leftArm, new CylinderGeometry(0.11, 0.1, 0.44, 6), skin, [0, -0.22, 0])
-  addMesh(leftArm, new CylinderGeometry(0.125, 0.11, 0.22, 6), darkIron, [0, -0.36, 0])
+  leftArm.add(pauldron(-1))
   // Arm buckler shield
   const buckler = addMesh(leftArm, new CylinderGeometry(0.24, 0.24, 0.06, 8), darkIron, [-0.14, -0.34, 0.06])
   buckler.rotation.z = Math.PI / 2
@@ -436,11 +456,7 @@ function createBarbarianProxy(): PlayerProxy {
   const rightArm = new Group()
   rightArm.position.set(0.44, 0.56, 0)
   torso.add(rightArm)
-  addMesh(rightArm, new SphereGeometry(0.21, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), bronze, [0.04, 0.02, 0], [1.15, 0.92, 1.08])
-  addMesh(rightArm, new TorusGeometry(0.21, 0.026, 6, 16), darkIron, [0.04, 0.01, 0]).rotation.x = Math.PI / 2
-  addMesh(rightArm, new ConeGeometry(0.048, 0.2, 6), darkIron, [0.14, 0.2, 0]).rotation.z = -0.52
-  addMesh(rightArm, new CylinderGeometry(0.115, 0.105, 0.44, 10), skin, [0, -0.22, 0])
-  addMesh(rightArm, new CylinderGeometry(0.13, 0.115, 0.22, 10), darkIron, [0, -0.36, 0])
+  rightArm.add(pauldron(1))
 
   const weapon = new Group()
   weapon.name = 'barbarian-weapon'
@@ -452,17 +468,17 @@ function createBarbarianProxy(): PlayerProxy {
   addMesh(weapon, new CylinderGeometry(0.04, 0.048, 1.32, 10), leather, [0, 0.32, 0])
   addMesh(weapon, new SphereGeometry(0.075, 10, 8), bronze, [0, -0.34, 0]) // pommel
   addMesh(weapon, new CylinderGeometry(0.075, 0.075, 0.18, 10), bronze, [0, 0.74, 0]) // collar
-  // Sweeping curved battleaxe head + incandescent crescent molten blade arcs
-  addMesh(weapon, new CylinderGeometry(0.32, 0.24, 0.06, 12, 1, false, -0.7, 1.4), darkIron, [0.08, 0.86, 0]).rotation.x = Math.PI / 2
-  addMesh(weapon, new CylinderGeometry(0.24, 0.18, 0.055, 12, 1, false, Math.PI - 0.6, 1.2), darkIron, [-0.06, 0.86, 0]).rotation.x = Math.PI / 2
-  const frontEdge = addMesh(weapon, new TorusGeometry(0.32, 0.032, 6, 16, Math.PI * 0.65), weaponGlowMaterial, [0.1, 0.86, 0])
-  frontEdge.rotation.z = -Math.PI * 0.32
-  const backEdge = addMesh(weapon, new TorusGeometry(0.24, 0.025, 6, 14, Math.PI * 0.55), weaponGlowMaterial, [-0.08, 0.86, 0])
-  backEdge.rotation.z = Math.PI * 0.72
+  for (const side of [-1, 1]) {
+    const size = side < 0 ? 0.78 : 1
+    const blade = addMesh(weapon, axeBlade(), steel, [0, 0.86, 0])
+    blade.scale.set(side * size, size, 1)
+    const edge = addMesh(weapon, new TorusGeometry(0.422 * size, 0.018, 6, 26, 1.66), weaponGlowMaterial, [0, 0.86, 0])
+    edge.rotation.z = (side === 1 ? 0 : Math.PI) - 0.83
+  }
   addMesh(weapon, new OctahedronGeometry(0.09, 0), weaponGlowMaterial, [0.04, 0.86, 0.045]) // blade rune heart
-  addMesh(weapon, new ConeGeometry(0.065, 0.26, 6), steel, [0, 1.16, 0]) // top spear spike
+  addMesh(weapon, new ConeGeometry(0.083, 0.245, 8), bronze, [0, 1.057, 0]) // top spear spike
 
-  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0x99e6e0)
+  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0xffce9c)
   return {
     classId: 'barbarian',
     root,
@@ -479,8 +495,8 @@ function createBarbarianProxy(): PlayerProxy {
       ultimateAura,
       heroLight,
       weaponGlowMaterial,
-      defaultWeaponColor: 0x7ef0e4,
-      defaultWeaponEmissive: 0x25a9a2,
+      defaultWeaponColor: 0xffc66e,
+      defaultWeaponEmissive: 0xe86a18,
       baseCapeX: 0.18,
       baseRightArmPos: [0.44, 0.56, 0],
       baseLeftArmPos: [-0.44, 0.56, 0],
@@ -497,7 +513,6 @@ function createWizardProxy(): PlayerProxy {
   root.add(body)
 
   const metalBump = getArmorMetalTextures()?.metalBump ?? null
-  const robe = new MeshStandardMaterial({ color: 0x3b357d, roughness: 0.56, metalness: 0.28, bumpMap: metalBump, bumpScale: 0.02 })
   const deepRobe = new MeshStandardMaterial({ color: 0x1d1842, roughness: 0.68, metalness: 0.22, bumpMap: metalBump, bumpScale: 0.02 })
   const gold = new MeshStandardMaterial({ color: 0xf4cd74, roughness: 0.26, metalness: 0.84, bumpMap: metalBump, bumpScale: 0.025 })
   const shadowFace = new MeshStandardMaterial({ color: 0x171424, roughness: 0.9 })
@@ -511,38 +526,26 @@ function createWizardProxy(): PlayerProxy {
   const marker = createMarkerMaterial(0x88b8ff, 0x3464c9)
 
   // Subtle legs beneath flowing robe hem
-  const leftLeg = createArmoredLeg(-0.13, 0.64, deepRobe, deepRobe, gold, 0.96)
-  const rightLeg = createArmoredLeg(0.13, 0.64, deepRobe, deepRobe, gold, 0.96)
+  const leftLeg = new ArmoredLeg(-0.13, 0.9, 0x968660)
+  const rightLeg = new ArmoredLeg(0.13, 0.9, 0x968660)
   body.add(leftLeg, rightLeg)
 
   const torso = new Group()
   torso.position.set(0, 0.78, 0)
   body.add(torso)
 
-  // Sculpted LatheGeometry flared gothic mage robe + gilded tabard + starlight chest focus
-  const robeProfile = [
-    new Vector2(0.48, -0.64),
-    new Vector2(0.36, -0.32),
-    new Vector2(0.24, 0.02),
-    new Vector2(0.29, 0.34),
-    new Vector2(0.36, 0.58),
-    new Vector2(0.22, 0.66),
-  ]
-  addMesh(torso, new LatheGeometry(robeProfile, 16), deepRobe, [0, 0, 0])
-  addMesh(torso, new CylinderGeometry(0.29, 0.24, 0.52, 14), robe, [0, 0.32, 0])
-  addMesh(torso, new BoxGeometry(0.16, 0.76, 0.07), gold, [0, -0.24, 0.34]).rotation.x = -0.14
+  torso.add(wizardRobe())
+  const clasp = addMesh(torso, new OctahedronGeometry(0.14), gold, [0, 0.384, 0.265])
+  clasp.scale.set(0.92, 1.42, 0.49)
   addMesh(torso, new TorusGeometry(0.26, 0.048, 8, 18), gold, [0, 0.04, 0]).rotation.x = Math.PI / 2
-  addMesh(torso, new OctahedronGeometry(0.098, 0), arcane, [0, 0.38, 0.3])
+  addMesh(torso, new OctahedronGeometry(0.086, 0), arcane, [0, 0.38, 0.306], [0.91, 1.34, 0.72])
 
   // High arcane cathedral mantle + floating celestial halo behind collar
   addMesh(torso, new CylinderGeometry(0.42, 0.27, 0.24, 14, 1, true, Math.PI * 0.4, Math.PI * 1.2), gold, [0, 0.62, -0.02])
   addMesh(torso, new TorusGeometry(0.34, 0.022, 8, 22), arcane, [0, 0.78, -0.18])
 
-  // Flowing sculpted curved astral cloak + triple orbiting star crystals
-  const cape = new Group()
-  cape.position.set(0, 0.58, -0.2)
-  addMesh(cape, new CylinderGeometry(0.24, 0.42, 0.94, 12, 1, true, Math.PI * 0.66, Math.PI * 0.68), robe, [0, -0.46, 0.02])
-  addMesh(cape, new TorusGeometry(0.42, 0.022, 6, 16, Math.PI * 0.68), gold, [0, -0.92, 0.02]).rotation.set(Math.PI / 2, 0, Math.PI * 0.66)
+  const cape = new Mantle('wizard')
+  cape.position.set(0, 0.58, -0.22)
   torso.add(cape)
 
   // Triple orbiting arcane star crystals
@@ -557,36 +560,57 @@ function createWizardProxy(): PlayerProxy {
   const head = new Group()
   head.position.set(0, 0.7, 0.02)
   torso.add(head)
-  addMesh(head, new SphereGeometry(0.185, 12, 10), shadowFace, [0, 0.14, 0])
-  addMesh(head, new BoxGeometry(0.06, 0.03, 0.04), arcane, [-0.062, 0.15, 0.165])
-  addMesh(head, new BoxGeometry(0.06, 0.03, 0.04), arcane, [0.062, 0.15, 0.165])
-  const hatBrim = addMesh(head, new CylinderGeometry(0.42, 0.46, 0.055, 12), deepRobe, [0, 0.28, -0.01])
+  addMesh(head, new SphereGeometry(0.185, 20, 14), shadowFace, [0, 0.14, 0])
+  const veil = plate([
+    [-0.067, 0.214, 0.187, 0, 0.102, 0x201b42],
+    [0.045, 0.18, 0.181, 0.027, 0.034, 0x583f86],
+    [0.087, 0.176, 0.17, 0.022, 0.05, 0xe3bf76],
+    [0.102, 0.175, 0.161, 0.027, 0.044, 0xd4a963],
+  ], 0.055, 20)
+  head.add(veil)
+  addMesh(head, new SphereGeometry(0.021, 10, 6), arcane, [-0.062, 0.15, 0.177], [1.62, 0.64, 0.86])
+  addMesh(head, new SphereGeometry(0.021, 10, 6), arcane, [0.062, 0.15, 0.177], [1.62, 0.64, 0.86])
+  const hatBrim = addMesh(head, new CylinderGeometry(0.42, 0.46, 0.044, 36), deepRobe, [0, 0.28, -0.01])
   hatBrim.rotation.x = -0.1
   addMesh(head, new TorusGeometry(0.24, 0.036, 6, 14), gold, [0, 0.33, -0.02]).rotation.x = Math.PI / 2 - 0.1
-  const hatMid = addMesh(head, new ConeGeometry(0.25, 0.44, 9), robe, [0, 0.54, -0.05])
-  hatMid.rotation.x = -0.18
-  const hatTip = addMesh(head, new ConeGeometry(0.11, 0.28, 7), robe, [0, 0.76, -0.16])
-  hatTip.rotation.x = -0.58
+  const crown = plate([
+    [0.31, 0.24, 0.235, -0.02, 0.03, 0x342357],
+    [0.369, 0.218, 0.21, -0.029, 0.028, 0xcc9654],
+    [0.38, 0.217, 0.208, -0.04, 0.025, 0xfbd68e],
+    [0.40, 0.203, 0.194, -0.05, 0.026, 0x2a1a5b],
+    [0.55, 0.141, 0.13, -0.064, 0.01, 0x504085],
+    [0.674, 0.094, 0.105, -0.113, 0, 0x342357],
+    [0.735, 0.058, 0.072, -0.19, 0, 0x493572],
+    [0.776, 0.008, 0.014, -0.326, 0, 0xb18561],
+  ], 0.047)
+  crown.material.metalness = 0.14
+  crown.material.roughness = 0.75
+  head.add(crown)
+  addMesh(head, new OctahedronGeometry(0.05), arcane, [0, 0.35, 0.19], [0.8, 1.42, 0.56])
 
-  // Flowing wizard sleeves
+  // Arcane pauldrons
   const leftArm = new Group()
   leftArm.position.set(-0.36, 0.52, 0.02)
   torso.add(leftArm)
-  addMesh(leftArm, new CylinderGeometry(0.1, 0.16, 0.48, 7), robe, [0, -0.22, 0])
-  addMesh(leftArm, new TorusGeometry(0.15, 0.026, 6, 10), gold, [0, -0.44, 0]).rotation.x = Math.PI / 2
-  addMesh(leftArm, new OctahedronGeometry(0.065, 0), arcane, [0, -0.5, 0.08])
+  addMesh(leftArm, new OctahedronGeometry(0.065, 0), arcane, [0, -0.59, 0.19])
 
   const rightArm = new Group()
   rightArm.position.set(0.36, 0.52, 0.02)
   torso.add(rightArm)
-  addMesh(rightArm, new CylinderGeometry(0.1, 0.16, 0.48, 7), robe, [0, -0.22, 0])
-  addMesh(rightArm, new TorusGeometry(0.15, 0.026, 6, 10), gold, [0, -0.44, 0]).rotation.x = Math.PI / 2
+
+  for (const side of [-1, 1]) {
+    const pad = pauldron(side, 0xe1bd76)
+    pad.scale.set(0.72, 0.58, 0.79)
+    pad.material.color.setHex(0xd6baff)
+    const arm = side === 1 ? rightArm : leftArm
+    arm.add(pad)
+  }
 
   // Astral Eclipse Staff with spinning astrolabe ring
   const weaponGlowMaterial = arcane.clone()
   const weapon = new Group()
   weapon.name = 'wizard-staff'
-  weapon.position.set(0.02, -0.36, 0.16)
+  weapon.position.set(0.02, -0.44, 0.136)
   rightArm.add(weapon)
 
   addMesh(weapon, new CylinderGeometry(0.034, 0.044, 1.66, 7), deepRobe, [0, 0.24, 0])
@@ -646,8 +670,8 @@ function createDemonHunterProxy(): PlayerProxy {
   const marker = createMarkerMaterial(0xe89c54, 0x9c551c)
 
   // Agile sculpted stalker legs
-  const leftLeg = createArmoredLeg(-0.15, 0.68, darkLeather, coat, silver, 1.0)
-  const rightLeg = createArmoredLeg(0.15, 0.68, darkLeather, coat, silver, 1.0)
+  const leftLeg = new ArmoredLeg(-0.15, 0.93, 0xc5d9ff)
+  const rightLeg = new ArmoredLeg(0.15, 0.93, 0xc5d9ff)
   body.add(leftLeg, rightLeg)
 
   const torso = new Group()
@@ -656,6 +680,8 @@ function createDemonHunterProxy(): PlayerProxy {
 
   // Sculpted LatheGeometry gothic hunter trenchcoat + silver buckle + crimson scarf
   const coatProfile = [
+    new Vector2(0.292, -0.175),
+    new Vector2(0.284, -0.08),
     new Vector2(0.24, 0.0),
     new Vector2(0.23, 0.16),
     new Vector2(0.31, 0.44),
@@ -668,20 +694,18 @@ function createDemonHunterProxy(): PlayerProxy {
   // Split hunter coat-tails
   addMesh(torso, new CylinderGeometry(0.22, 0.32, 0.46, 10, 1, true, Math.PI * 0.75, Math.PI * 0.5), coat, [0, -0.22, -0.02])
   // Diagonal bolt bandolier across chest with glowing ember-tipped bolts
-  const bandolier = addMesh(torso, new BoxGeometry(0.48, 0.075, 0.3), darkLeather, [0, 0.34, 0.02])
+  const bandolier = addMesh(torso, new BoxGeometry(0.51, 0.083, 0.068), darkLeather, [0, 0.34, 0.226])
   bandolier.rotation.z = -0.58
   addMesh(torso, new ConeGeometry(0.032, 0.14, 5), amber, [0.06, 0.36, 0.25])
   addMesh(torso, new ConeGeometry(0.032, 0.14, 5), amber, [-0.04, 0.28, 0.25])
 
+  const buckle = addMesh(torso, new TorusGeometry(0.059, 0.012, 5, 4), silver, [0, 0.34, 0.277])
+  buckle.rotation.z = 0.19
   // High crimson wrapped scarf collar
   addMesh(torso, new TorusGeometry(0.26, 0.078, 8, 16), crimson, [0, 0.62, 0.02]).rotation.x = Math.PI / 2
 
-  // Dramatic flowing crimson split cloak & scarf tail
-  const cape = new Group()
-  cape.position.set(0, 0.6, -0.2)
-  addMesh(cape, new CylinderGeometry(0.24, 0.36, 0.72, 10, 1, true, Math.PI * 0.68, Math.PI * 0.64), crimson, [0, -0.34, 0.02])
-  addMesh(cape, new BoxGeometry(0.2, 0.48, 0.04), crimson, [-0.17, -0.82, -0.09])
-  addMesh(cape, new BoxGeometry(0.2, 0.56, 0.04), crimson, [0.17, -0.86, -0.1])
+  const cape = new Mantle('demonHunter')
+  cape.position.set(0, 0.60, -0.16)
   torso.add(cape)
 
   // Deep sculpted assassin cowl + crimson mask + piercing glowing amber eyes
@@ -689,21 +713,34 @@ function createDemonHunterProxy(): PlayerProxy {
   head.position.set(0, 0.7, 0.02)
   torso.add(head)
   addMesh(head, new SphereGeometry(0.185, 14, 12), darkLeather, [0, 0.14, 0])
-  addMesh(head, new SphereGeometry(0.235, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.68), coat, [0, 0.17, -0.04], [1.04, 1.1, 1.16])
-  const hoodPeak = addMesh(head, new ConeGeometry(0.16, 0.28, 8), coat, [0, 0.31, -0.19])
-  hoodPeak.rotation.x = -0.95
-  addMesh(head, new SphereGeometry(0.028, 8, 8), amber, [-0.068, 0.155, 0.176], [1.4, 0.62, 0.7])
-  addMesh(head, new SphereGeometry(0.028, 8, 8), amber, [0.068, 0.155, 0.176], [1.4, 0.62, 0.7])
+  const hood = plate([
+    [0.172, 0.242, 0.256, -0.026, 0.042, 0x864351],
+    [0.184, 0.239, 0.274, -0.026, 0.042, 0xc17264],
+    [0.205, 0.237, 0.26, -0.028, 0.024, 0x282738],
+    [0.318, 0.178, 0.19, -0.073, 0, 0x383c52],
+    [0.387, 0.095, 0.14, -0.125, 0, 0x222439],
+    [0.414, 0.006, 0.016, -0.252, 0, 0x181a26],
+  ], 0.05)
+  hood.material.metalness = 0.12
+  head.add(hood)
+  head.add(plate([
+    [-0.054, 0.149, 0.161, 0.021, 0.04, 0x511427],
+    [0.069, 0.201, 0.19, 0.017, 0.07, 0x9f2132],
+    [0.115, 0.189, 0.198, 0.005, 0.016, 0xb32f42],
+  ], 0.046, 20))
+  addMesh(head, new SphereGeometry(0.028, 8, 8), amber, [-0.068, 0.136, 0.197], [1.4, 0.56, 0.7])
+  addMesh(head, new SphereGeometry(0.028, 8, 8), amber, [0.068, 0.136, 0.197], [1.4, 0.56, 0.7])
 
   // Left arm + domed fluted silver pauldrons + off-hand shadow hand-crossbow
   const leftArm = new Group()
   leftArm.position.set(-0.36, 0.54, 0.02)
   torso.add(leftArm)
-  addMesh(leftArm, new SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), silver, [-0.04, 0.04, 0], [1.15, 0.85, 1.1]).rotation.z = 0.25
-  addMesh(leftArm, new CylinderGeometry(0.09, 0.085, 0.44, 6), coat, [0, -0.22, 0])
+  const leftArmMail = pauldron(-1, 0xc7dcf6)
+  leftArmMail.scale.set(0.75, 0.66, 0.74)
+  leftArm.add(leftArmMail)
   // Off-hand compact hand-crossbow
   const offBow = new Group()
-  offBow.position.set(0, -0.36, 0.2)
+  offBow.position.set(0, -0.436, 0.142)
   addMesh(offBow, new BoxGeometry(0.08, 0.08, 0.4), darkLeather, [0, 0, 0.14])
   addMesh(offBow, new BoxGeometry(0.46, 0.045, 0.07), silver, [0, 0.02, 0.28])
   const offBolt = addMesh(offBow, new ConeGeometry(0.04, 0.18, 5), amber, [0, 0.035, 0.38])
@@ -714,13 +751,14 @@ function createDemonHunterProxy(): PlayerProxy {
   const rightArm = new Group()
   rightArm.position.set(0.36, 0.54, 0.02)
   torso.add(rightArm)
-  addMesh(rightArm, new SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), silver, [0.04, 0.04, 0], [1.15, 0.85, 1.1]).rotation.z = -0.25
-  addMesh(rightArm, new CylinderGeometry(0.09, 0.085, 0.44, 10), coat, [0, -0.22, 0])
+  const rightArmMail = pauldron(1, 0xc7dcf6)
+  rightArmMail.scale.set(0.75, 0.66, 0.74)
+  rightArm.add(rightArmMail)
 
   const weaponGlowMaterial = amber.clone()
   const weapon = new Group()
   weapon.name = 'demonHunter-crossbow'
-  weapon.position.set(0, -0.36, 0.2)
+  weapon.position.set(0, -0.436, 0.142)
   rightArm.add(weapon)
 
   addMesh(weapon, new BoxGeometry(0.1, 0.1, 0.56), darkLeather, [0, 0, 0.18])
@@ -751,6 +789,7 @@ function createDemonHunterProxy(): PlayerProxy {
       ultimateAura,
       heroLight,
       weaponGlowMaterial,
+      offBow,
       defaultWeaponColor: 0xffbc66,
       defaultWeaponEmissive: 0xd96b1f,
       baseCapeX: 0.22,
@@ -758,24 +797,6 @@ function createDemonHunterProxy(): PlayerProxy {
       baseLeftArmPos: [-0.36, 0.54, 0.02],
     },
   }
-}
-
-function createArmoredLeg(
-  x: number,
-  hipY: number,
-  greaveMat: MeshStandardMaterial,
-  thighMat: MeshStandardMaterial,
-  trimMat: MeshStandardMaterial,
-  scale: number,
-): Group {
-  const leg = new Group()
-  leg.position.set(x, hipY, 0)
-  // Sculpted thigh cuisse + domed knee poleyn + tapered fluted greave + sabaton boot
-  addMesh(leg, new CylinderGeometry(0.115 * scale, 0.095 * scale, 0.32, 12), thighMat, [0, -0.16, 0])
-  addMesh(leg, new SphereGeometry(0.092 * scale, 10, 8), trimMat, [0, -0.32, 0.045], [1, 1.05, 0.82])
-  addMesh(leg, new CylinderGeometry(0.092 * scale, 0.105 * scale, 0.32, 12), greaveMat, [0, -0.49, 0])
-  addMesh(leg, new SphereGeometry(0.105 * scale, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), greaveMat, [0, -0.65, 0.05], [0.88, 0.9, 1.55])
-  return leg
 }
 
 function addMesh(

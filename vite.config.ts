@@ -8,6 +8,11 @@ export default defineConfig(({ command }) => ({
         codeSplitting: {
           groups: [
             {
+              name: 'three-core',
+              test: /node_modules[\\/]three[\\/]build[\\/]three\.core\.js/,
+              priority: 10,
+            },
+            {
               name: 'vendor-three',
               test: /node_modules[\\/]three/,
             },

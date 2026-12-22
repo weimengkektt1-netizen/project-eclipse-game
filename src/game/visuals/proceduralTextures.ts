@@ -377,6 +377,7 @@ export function createGothicStoneTextures(): GothicStoneTextureSet | null {
 
 export interface ArmorMetalTextureSet {
   metalBump: CanvasTexture
+  metalNormal: CanvasTexture
 }
 
 let cachedArmorTex: ArmorMetalTextureSet | null | undefined
@@ -426,6 +427,28 @@ export function getArmorMetalTextures(): ArmorMetalTextureSet | null {
   const metalBump = new CanvasTexture(canvas)
   metalBump.wrapS = RepeatWrapping
   metalBump.wrapT = RepeatWrapping
-  cachedArmorTex = { metalBump }
+  // Central differences in tangent space, with wrapped sampling across the UV seam.
+  const normalCanvas = createCanvas(size)!
+  const normalContext = normalCanvas.getContext('2d')!
+  const surface = ctx.getImageData(0, 0, size, size).data
+  const normals = normalContext.createImageData(size, size)
+  const sample = (x: number, y: number): number =>
+    surface[4 * (((y + size) % size) * size + (x + size) % size)]
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (sample(x - 1, y) - sample(x + 1, y)) / 85
+      const dy = (sample(x, y + 1) - sample(x, y - 1)) / 85
+      const inv = 127 / Math.hypot(dx, dy, 1)
+      const i = 4 * (y * size + x)
+      normals.data[i] = 128 + dx * inv
+      normals.data[i + 1] = 128 + dy * inv
+      normals.data[i + 2] = 128 + inv
+      normals.data[i + 3] = 255
+    }
+  }
+  normalContext.putImageData(normals, 0, 0)
+  const metalNormal = new CanvasTexture(normalCanvas)
+  metalNormal.wrapS = metalNormal.wrapT = RepeatWrapping
+  cachedArmorTex = { metalBump, metalNormal }
   return cachedArmorTex
 }

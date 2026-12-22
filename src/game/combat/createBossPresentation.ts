@@ -1,3 +1,6 @@
+import { cuirass, hornGeometry, pauldron } from '../visuals/armor'
+import { markShadowCasters } from '../visuals/sceneResources'
+import { Mantle } from '../visuals/mantle'
 import {
   BoxGeometry,
   CircleGeometry,
@@ -29,7 +32,7 @@ export interface BossPresentation {
   rightLeg: Group
   leftArm: Group
   rightArm: Group
-  cape: Group
+  cape: Mantle
   weapon: Group
   enrageAura: Mesh
   healthBar: Group
@@ -95,11 +98,6 @@ export function createBossPresentation(): BossPresentation {
     roughness: 0.25,
     metalness: 0.15,
   })
-  const bannerMaterial = new MeshStandardMaterial({
-    color: 0x571a22,
-    roughness: 0.86,
-    metalness: 0.1,
-  })
 
   // Massive armored legs (hip pivot at y=1.08)
   const leftLeg = createBossLeg(-0.36, 1.08, armorMaterial, bodyMaterial, bronzeTrim)
@@ -112,21 +110,20 @@ export function createBossPresentation(): BossPresentation {
   body.add(torso)
 
   addMesh(torso, new CylinderGeometry(0.56, 0.44, 1.05, 8), bodyMaterial, [0, 0.52, 0])
-  addMesh(torso, new BoxGeometry(0.96, 0.64, 0.62), armorMaterial, [0, 0.64, 0.05])
+  const breastplate = cuirass(0xdd9543)
+  breastplate.scale.set(1.63, 1.69, 1.68)
+  torso.add(breastplate)
   // Glowing furnace ribcage core
-  addMesh(torso, new OctahedronGeometry(0.24, 0), furnaceMaterial, [0, 0.64, 0.34])
-  addMesh(torso, new BoxGeometry(0.76, 0.1, 0.12), bronzeTrim, [0, 0.82, 0.36])
-  addMesh(torso, new BoxGeometry(0.68, 0.1, 0.12), bronzeTrim, [0, 0.46, 0.36])
+  addMesh(torso, new OctahedronGeometry(0.24, 0), furnaceMaterial, [0, 0.64, 0.502])
+  addMesh(torso, new BoxGeometry(0.76, 0.1, 0.12), bronzeTrim, [0, 0.82, 0.48])
+  addMesh(torso, new BoxGeometry(0.68, 0.1, 0.12), bronzeTrim, [0, 0.46, 0.445])
   // Heavy belt & armored waist plates
   addMesh(torso, new CylinderGeometry(0.48, 0.52, 0.24, 8), armorMaterial, [0, 0.04, 0])
   addMesh(torso, new BoxGeometry(0.24, 0.22, 0.12), bronzeTrim, [0, 0.04, 0.46])
   addMesh(torso, new BoxGeometry(0.42, 0.42, 0.1), armorMaterial, [0, -0.26, 0.38])
 
-  // Tattered warlord cape
-  const cape = new Group()
+  const cape = new Mantle('warden')
   cape.position.set(0, 1.0, -0.38)
-  addMesh(cape, new BoxGeometry(1.16, 1.46, 0.08), bannerMaterial, [0, -0.7, -0.06])
-  addMesh(cape, new BoxGeometry(1.22, 0.12, 0.09), bronzeTrim, [0, -1.4, -0.08])
   torso.add(cape)
 
   // Horned Warden skull-crown head
@@ -140,12 +137,12 @@ export function createBossPresentation(): BossPresentation {
   addMesh(head, new BoxGeometry(0.11, 0.055, 0.06), furnaceMaterial, [-0.12, 0.22, 0.3])
   addMesh(head, new BoxGeometry(0.11, 0.055, 0.06), furnaceMaterial, [0.12, 0.22, 0.3])
   // Sweeping twin warlord horns + central crown spike + floating fiery Warden Halo
-  const leftHorn = addMesh(head, new ConeGeometry(0.14, 0.78, 6), furnaceMaterial, [-0.34, 0.56, 0.02])
-  leftHorn.rotation.z = 0.44
-  leftHorn.rotation.x = 0.16
-  const rightHorn = addMesh(head, new ConeGeometry(0.14, 0.78, 6), furnaceMaterial, [0.34, 0.56, 0.02])
-  rightHorn.rotation.z = -0.44
-  rightHorn.rotation.x = 0.16
+  for (const side of [-1, 1]) {
+    const horn = new Mesh(hornGeometry(side), furnaceMaterial)
+    horn.scale.set(2.2, 2.15, 2.15)
+    horn.position.y = -0.16
+    head.add(horn)
+  }
   addMesh(head, new TorusGeometry(0.56, 0.04, 8, 24), furnaceMaterial, [0, 0.68, -0.04]).rotation.x = Math.PI / 2
   addMesh(head, new ConeGeometry(0.1, 0.44, 5), bronzeTrim, [0, 0.56, 0.08])
 
@@ -153,7 +150,9 @@ export function createBossPresentation(): BossPresentation {
   const leftArm = new Group()
   leftArm.position.set(-0.78, 0.92, 0.04)
   torso.add(leftArm)
-  addMesh(leftArm, new DodecahedronGeometry(0.36, 0), armorMaterial, [-0.08, 0.06, 0])
+  const leftArmPlate = pauldron(-1, 0xd39147)
+  leftArmPlate.scale.setScalar(1.75)
+  leftArm.add(leftArmPlate)
   addMesh(leftArm, new ConeGeometry(0.1, 0.38, 5), bronzeTrim, [-0.26, 0.34, 0]).rotation.z = 0.52
   addMesh(leftArm, new CylinderGeometry(0.19, 0.17, 0.78, 7), bodyMaterial, [0, -0.36, 0])
   addMesh(leftArm, new BoxGeometry(0.3, 0.32, 0.3), armorMaterial, [0, -0.76, 0.04])
@@ -162,7 +161,9 @@ export function createBossPresentation(): BossPresentation {
   const rightArm = new Group()
   rightArm.position.set(0.78, 0.92, 0.04)
   torso.add(rightArm)
-  addMesh(rightArm, new DodecahedronGeometry(0.38, 0), armorMaterial, [0.08, 0.06, 0])
+  const rightArmPlate = pauldron(1, 0xd39147)
+  rightArmPlate.scale.setScalar(1.75)
+  rightArm.add(rightArmPlate)
   addMesh(rightArm, new ConeGeometry(0.11, 0.4, 5), bronzeTrim, [0.28, 0.34, 0]).rotation.z = -0.52
   addMesh(rightArm, new CylinderGeometry(0.2, 0.18, 0.78, 7), bodyMaterial, [0, -0.36, 0])
   addMesh(rightArm, new BoxGeometry(0.3, 0.32, 0.3), armorMaterial, [0, -0.76, 0.04])
@@ -277,6 +278,7 @@ export function createBossPresentation(): BossPresentation {
   dashTelegraph.visible = false
   root.add(dashTelegraph)
 
+  markShadowCasters(body, 0.23)
   return {
     root,
     body,
@@ -417,6 +419,7 @@ export function updateBossPresentation(
   presentation.body.position.y = moving
     ? Math.abs(Math.sin(phase)) * 0.08
     : Math.sin(elapsedTime * 2.2) * 0.025
+  presentation.cape.animate(elapsedTime, moving ? 0.8 : 0.15)
   presentation.cape.rotation.x = 0.15 + (moving ? 0.28 : 0) + Math.sin(elapsedTime * 3.6) * 0.05
 
   if (combat.state === 'attack' && combat.attackType === 'heavyStrike') {

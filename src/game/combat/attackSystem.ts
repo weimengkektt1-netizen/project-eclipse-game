@@ -134,6 +134,11 @@ function startAttack(
         entity.components.transform.position.x - pPos.x,
         entity.components.transform.position.z - pPos.z,
       )
+      if (entity.id === state.lockedTargetId && d <= 4.2) {
+        bestTarget = entity
+        bestDist = d
+        break
+      }
       if (d < bestDist) {
         bestDist = d
         bestTarget = entity
@@ -316,7 +321,9 @@ function findMeleeTarget(
     const facing = distance > 1e-6
       ? (dx * facingX + dz * facingZ) / distance
       : 1
-    if (facing < tuning.facingDot || distanceSquared >= nearestDistanceSquared) continue
+    if (facing < tuning.facingDot) continue
+    if (entity.id === state.lockedTargetId) return entity
+    if (distanceSquared >= nearestDistanceSquared) continue
 
     nearest = entity
     nearestDistanceSquared = distanceSquared

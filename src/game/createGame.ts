@@ -1,16 +1,13 @@
+import { cycleLock, findRangedAim, LOCK_RANGE, resolveLock } from './combat/targeting'
+import { disposeObject3D, setMoonShadows } from './visuals/sceneResources'
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
-  BufferGeometry,
   CircleGeometry,
   CylinderGeometry,
   DoubleSide,
-  InstancedMesh,
-  LineSegments,
-  Material,
   Mesh,
   MeshBasicMaterial,
-  Object3D,
   PerspectiveCamera,
   RingGeometry,
   Scene,
@@ -27,7 +24,7 @@ import { createEnvironment } from './createEnvironment'
 import {
   animatePlayerProxy,
   applyGemResonanceVisual,
-  applyWeaponVisualTier,
+  syncEquipment,
   createPlayer,
 } from './createPlayer'
 import { CombatVfxSystem } from './visuals/combatVfx'
@@ -225,6 +222,7 @@ interface DebugState {
   heldKeys: string[]
   heldActions: GameActionSlot[]
   touchMovement: { x: number; forward: number }
+  lockedTargetId: EntityId | null
   lastTouchMovement: { x: number; forward: number }
   actionInput: {
     attack: boolean
@@ -413,23 +411,6 @@ export interface RunningGame {
   dispose(): void
   getActionInput(): Readonly<GameActionInput>
   setSkillCooldown(slot: SkillActionSlot, remainingFraction: number): void
-}
-
-function disposeObject3D(root: Object3D): void {
-  const geometries = new Set<BufferGeometry>()
-  const materials = new Set<Material>()
-  root.traverse((object) => {
-    if (!(object instanceof Mesh) && !(object instanceof LineSegments)) return
-    if (object instanceof InstancedMesh) object.dispose()
-    geometries.add(object.geometry)
-    if (Array.isArray(object.material)) {
-      for (const material of object.material) materials.add(material)
-    } else {
-      materials.add(object.material)
-    }
-  })
-  for (const geometry of geometries) geometry.dispose()
-  for (const material of materials) material.dispose()
 }
 
 function mergeActionInputs(
@@ -789,8 +770,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   portraitNotice.className = 'portrait-notice'
   portraitNotice.setAttribute('role', 'status')
   portraitNotice.innerHTML = `
-    <span>ROTATE TO LANDSCAPE FOR BEST EXPERIENCE</span>
-    <button type="button" data-dismiss-portrait aria-label="Dismiss orientation hint">✕</button>
+    <span>横屏可看得更远，竖屏也能继续玩</span>
+    <button type="button" data-dismiss-portrait aria-label="关闭横屏提示">✕</button>
   `
   shell.append(portraitNotice)
 
@@ -950,10 +931,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.12
-  renderer.shadowMap.enabled = false
+  renderer.info.autoReset = false
 
   const scene = new Scene()
   const environment = createEnvironment(scene, ARENA_WORLD)
+  const syncShadows = (): void => setMoonShadows(
+    renderer, environment.moonlight, roster.settings.renderQuality, window.matchMedia('(pointer: coarse)').matches,
+  )
+  syncShadows()
   environment.setAtmosphere(roster.selectedDungeon)
 
   const gameState = createGameState(roster.selectedClass)
@@ -1047,7 +1032,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   ritualFillMesh.visible = false
   scene.add(ritualFillMesh)
   let player = createPlayer(roster.selectedClass)
-  applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
+  syncEquipment(player, profile.inventory.equipment)
   applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
   scene.add(player.root)
   const syncPlayerPresentation = (): void => {
@@ -1063,7 +1048,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     scene.remove(player.root)
     disposeObject3D(player.root)
     player = createPlayer(classId)
-    applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
+    syncEquipment(player, profile.inventory.equipment)
     applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
     scene.add(player.root)
     syncPlayerPresentation()
@@ -1184,7 +1169,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     )
     applyDerivedStats(playerEntity, derivedStats, healToFull)
     combatSystem.setThunderEdgeEnabled(blessingTotals.lightningOn3rdHit)
-    applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
+    syncEquipment(player, profile.inventory.equipment)
     applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
   }
 
@@ -1764,7 +1749,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   camera.updateMatrixWorld()
 
   const input = new KeyboardInput(canvas)
-  const touchControls = new TouchControls(shell)
+  const touchControls = new TouchControls(shell, () => cycleLock(gameState, playerEntity))
 
   const restartRun = (): void => {
     inventoryPanel.close()
@@ -1886,6 +1871,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const applyRenderQuality = (preset: RenderQualityPreset): void => {
     roster.settings.renderQuality = preset
+    syncShadows()
     for (const char of Object.values(roster.characters)) char.settings.renderQuality = preset
     const w = Math.max(1, window.innerWidth)
     const h = Math.max(1, window.innerHeight)
@@ -1904,6 +1890,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     await flushSave()
     if (repository) await repository.clear()
     roster = createRosterState()
+    syncShadows()
     profile = getActiveCharacter(roster)
     audioEngine.setSettings(roster.settings.audio)
     debugPanel.hidden = !roster.settings.showTelemetry
@@ -2563,7 +2550,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const handleShortcutKeyDown = (event: KeyboardEvent): void => {
     if (event.isComposing || event.metaKey || event.altKey || event.ctrlKey || event.repeat) return
-    if (event.code === 'KeyI') {
+    if (event.code === 'KeyL' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault()
+      if (event.shiftKey) gameState.lockedTargetId = null
+      else cycleLock(gameState, playerEntity)
+    } else if (event.code === 'KeyI') {
       if (runResultOverlay.isVisible) return
       event.preventDefault()
       inventoryPanel.toggle('bag')
@@ -2680,7 +2671,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       composer.setPixelRatio(getEffectivePixelRatio())
       composer.setSize(width, height)
     }
-    bloomPass?.setSize(width, height)
+    syncShadows()
   }
 
   const resetTimingOnVisibilityChange = (): void => {
@@ -2755,29 +2746,24 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     dropPresentation.update(rewardState.drops, deltaSeconds)
     effectPresentation.update(gameState.projectiles, gameState.areaEffects, elapsedTime)
 
-    // Update 3D Target Lock Ground Reticle under nearest alive hostile within 9m
     const px = playerEntity.components.transform.position.x
     const pz = playerEntity.components.transform.position.z
-    let lockTarget: { x: number; z: number; radius: number; isBoss: boolean } | null = null
-    let bestDistSq = 81
-    for (const entity of gameState.entities.values()) {
-      if ((entity.kind !== 'enemy' && entity.kind !== 'boss') || entity.components.health.isDead) continue
-      const ex = entity.components.transform.position.x
-      const ez = entity.components.transform.position.z
-      const dSq = (ex - px) * (ex - px) + (ez - pz) * (ez - pz)
-      if (dSq < bestDistSq) {
-        bestDistSq = dSq
-        lockTarget = { x: ex, z: ez, radius: entity.components.collider.radius, isBoss: entity.kind === 'boss' }
+    const manual = resolveLock(gameState, playerEntity)
+    touchControls.setLockState(Boolean(manual))
+    const target = manual ?? findRangedAim(gameState, playerEntity, LOCK_RANGE).target
+    if (target && !playerEntity.components.health.isDead) {
+      const lockTarget = {
+        ...target.components.transform.position,
+        radius: target.components.collider.radius,
+        isBoss: target.kind === 'boss',
       }
-    }
-    if (lockTarget && !playerEntity.components.health.isDead) {
       targetLockRing.visible = true
       targetLockRing.position.set(lockTarget.x, 0.042, lockTarget.z)
       targetLockRing.rotation.z = elapsedTime * 1.4
       const pulse = 1 + Math.sin(elapsedTime * 6.5) * 0.07
       const scale = (lockTarget.radius + 0.34) * pulse
       targetLockRing.scale.setScalar(scale)
-      targetLockMat.color.setHex(lockTarget.isBoss ? 0xff4e42 : 0xffc84a)
+      targetLockMat.color.setHex(manual ? 0x59eeff : lockTarget.isBoss ? 0xff4e42 : 0xffc84a)
     } else {
       targetLockRing.visible = false
     }
@@ -2848,6 +2834,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       !playerEntity.components.health.isDead && hpRatio > 0 && hpRatio <= 0.32,
     )
 
+    resolveLock(gameState, playerEntity)
     const inputState = input.getMovement()
     const touchMovement = touchControls.getMovement()
     const keyboardPresses = input.getPendingActionPresses()
@@ -3511,7 +3498,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       .join(' ') || 'NONE'
   }
 
-    const render = (): void => {
+  const render = (): void => {
+    // The bloom and output passes render separate scenes. Count the complete frame.
+    renderer.info.reset()
     if (composer && roster.settings.renderQuality !== 'low') {
       composer.render()
     } else {
@@ -3609,6 +3598,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       movementSpeed: currentSpeed,
       heldKeys: input.getHeldCodes(),
       heldActions: GAME_ACTION_SLOTS.filter((action) => combinedActions[action]),
+      lockedTargetId: gameState.lockedTargetId,
       touchMovement: { ...touchControls.getMovement() },
       lastTouchMovement: { ...touchControls.getLastMovement() },
       actionInput: { ...combinedActions },
@@ -3920,6 +3910,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       ambientWeather.dispose()
       combatTrails.dispose()
       combatVfx.dispose()
+      if (composer) for (const pass of composer.passes) pass.dispose()
       composer?.dispose()
       notifications.dispose()
       minimap.dispose()

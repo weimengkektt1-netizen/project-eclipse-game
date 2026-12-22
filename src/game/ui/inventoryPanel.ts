@@ -357,6 +357,9 @@ export function createInventoryPanel(
         selectedId = id
         pendingDiscardId = null
         rerender()
+        if (id && (window.innerWidth <= 980 || window.innerHeight <= 550 || matchMedia('(pointer: coarse)').matches)) {
+          detail.scrollIntoView({ block: 'start', inline: 'nearest' })
+        }
         break
       case 'equip':
         if (id) callbacks.onEquip(id)
@@ -425,7 +428,7 @@ export function createInventoryPanel(
 
     heroShowcase.setVisible(isOpen && activeTab === 'bag')
     if (activeTab === 'bag') {
-      heroShowcase.sync(profile.classId, inventory.equipment.weapon, totalGemRank)
+      heroShowcase.sync(profile.classId, inventory.equipment, totalGemRank)
     }
     resonanceBadge.textContent = totalGemRank >= 9
       ? `炽炎圣翼 · 共鸣 ${totalGemRank} 阶`

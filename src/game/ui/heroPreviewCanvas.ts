@@ -1,3 +1,4 @@
+import { disposeObject3D } from '../visuals/sceneResources'
 import {
   ACESFilmicToneMapping,
   CylinderGeometry,
@@ -14,16 +15,16 @@ import {
 } from 'three'
 import {
   applyGemResonanceVisual,
-  applyWeaponVisualTier,
+  syncEquipment,
   createPlayer,
 } from '../createPlayer'
 import type { PlayerProxy } from '../createPlayer'
-import type { ItemInstance } from '../loot/items'
+import type { InventoryState } from '../loot/inventory'
 import type { PlayerClassId } from '../simulation/types'
 
 export interface HeroShowcase {
   readonly element: HTMLElement
-  sync(classId: PlayerClassId, equippedWeapon: Readonly<ItemInstance> | null, totalGemRank: number): void
+  sync(classId: PlayerClassId, equipment: Readonly<InventoryState['equipment']>, totalGemRank: number): void
   setVisible(visible: boolean): void
   destroy(): void
 }
@@ -49,7 +50,7 @@ export function createHeroShowcase(): HeroShowcase {
   let runeRing: Mesh | null = null
   let rafId = 0
   let visible = false
-  let yaw = 0.25
+  let yaw = -0.25
   let dragging = false
   let lastX = 0
   let elapsed = 0
@@ -69,9 +70,9 @@ export function createHeroShowcase(): HeroShowcase {
       wrap.insertBefore(renderer.domElement, hint)
 
       scene = new Scene()
-      camera = new PerspectiveCamera(34, 220 / 260, 0.1, 20)
-      camera.position.set(0, 1.48, 3.85)
-      camera.lookAt(0, 1.02, 0)
+      camera = new PerspectiveCamera(36, 220 / 260, 0.1, 20)
+      camera.position.set(0, 1.48, 4.72)
+      camera.lookAt(0, 1.12, 0)
 
       scene.add(new HemisphereLight(0xffeed6, 0x1a1524, 1.25))
       const key = new DirectionalLight(0xffe1b5, 2.3)
@@ -135,9 +136,11 @@ export function createHeroShowcase(): HeroShowcase {
     const dt = lastFrame > 0 ? Math.min(0.05, (now - lastFrame) / 1000) : 0.016
     lastFrame = now
     elapsed += dt
-    if (!dragging) yaw += dt * 0.48
+    if (!dragging) yaw += dt * 0.27
     if (proxy) {
       proxy.root.rotation.y = yaw
+      proxy.rig.cape.animate(elapsed, 0)
+      proxy.rig.regalia?.animate(elapsed)
       proxy.body.position.y = Math.sin(elapsed * 2.4) * 0.022
       if (proxy.rig.leftWing && proxy.rig.rightWing && proxy.rig.resonanceWings?.visible) {
         const flap = Math.sin(elapsed * 2.8) * 0.14
@@ -154,16 +157,21 @@ export function createHeroShowcase(): HeroShowcase {
 
   return {
     element: wrap,
-    sync(classId, equippedWeapon, totalGemRank) {
+    sync(classId, equipment, totalGemRank) {
       if (!ensureRenderer() || !scene) return
       if (currentClass !== classId || !proxy) {
-        if (proxy) scene.remove(proxy.root)
+        if (proxy) {
+          scene.remove(proxy.root)
+          disposeObject3D(proxy.root)
+        }
         proxy = createPlayer(classId)
         currentClass = classId
         scene.add(proxy.root)
       }
-      applyWeaponVisualTier(proxy, equippedWeapon)
+      syncEquipment(proxy, equipment)
       applyGemResonanceVisual(proxy, totalGemRank)
+      camera?.position.set(0, 1.48, totalGemRank >= 9 ? 7.0 : totalGemRank > 0 ? 5.8 : 4.72)
+      camera?.lookAt(0, 1.12, 0)
       if (visible && renderer && camera) renderer.render(scene, camera)
     },
     setVisible(nextVisible) {
@@ -185,6 +193,7 @@ export function createHeroShowcase(): HeroShowcase {
       wrap.removeEventListener('pointermove', onPointerMove)
       wrap.removeEventListener('pointerup', onPointerUp)
       wrap.removeEventListener('pointercancel', onPointerUp)
+      if (scene) disposeObject3D(scene)
       renderer?.dispose()
       renderer = null
     },

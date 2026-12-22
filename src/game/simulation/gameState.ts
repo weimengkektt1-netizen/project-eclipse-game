@@ -5,6 +5,7 @@ export function createGameState(classId: PlayerClassId = 'barbarian'): GameState
   const state: GameState = {
     mode: 'playing',
     playerId: 0,
+    lockedTargetId: null,
     nextEntityId: 1,
     entities: new Map(),
     nextEffectId: 1,
@@ -28,6 +29,7 @@ export function resetGameState(state: GameState, classId?: PlayerClassId): Playe
   const resolvedClass: PlayerClassId = classId ?? (existing?.kind === 'player' ? existing.classId : 'barbarian')
   state.mode = 'playing'
   state.entities.clear()
+  state.lockedTargetId = null
   state.projectiles.length = 0
   state.areaEffects.length = 0
   state.nextEntityId = 1

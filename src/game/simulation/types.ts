@@ -252,6 +252,7 @@ export interface AreaEffectState {
 }
 
 export interface GameState {
+  lockedTargetId: EntityId | null
   mode: GameMode
   playerId: EntityId
   nextEntityId: EntityId

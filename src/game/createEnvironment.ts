@@ -34,6 +34,7 @@ import { createGothicStoneTextures } from './visuals/proceduralTextures'
 import { getCombatVfxTextures } from './visuals/runeTextures'
 
 export interface EnvironmentController {
+  readonly moonlight: DirectionalLight
   setAtmosphere(dungeonId: DungeonId, bloodMoon?: boolean): void
   update(elapsedSeconds: number): void
 }
@@ -140,6 +141,7 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
   mainFloor.name = 'cathedral-main-floor'
   mainFloor.rotation.x = -Math.PI / 2
   mainFloor.position.y = FLOOR_TOP - 0.015
+  mainFloor.receiveShadow = true
   scene.add(mainFloor)
 
   // Deep misty abyss floor far below the cathedral terrace
@@ -185,6 +187,7 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
   runnerMesh.name = 'sanctum-royal-runner'
   runnerMesh.rotation.x = -Math.PI / 2
   runnerMesh.position.set(0, FLOOR_TOP + 0.008, -0.1)
+  runnerMesh.receiveShadow = true
   scene.add(runnerMesh)
 
   // Burnished brass curb rails flanking the runner carpet
@@ -364,6 +367,7 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
   scene.add(createFloorMarkings())
 
   return {
+    moonlight,
     setAtmosphere(dungeonId, bloodMoon = false) {
       const atmosphere = bloodMoon ? BLOOD_MOON_MODIFIER.atmosphere : getDungeonRoute(dungeonId).atmosphere
       backgroundColor.setHex(atmosphere.background)
@@ -929,6 +933,8 @@ function addInstances(
   const mesh = new InstancedMesh(geometry, material, instances.length)
   const transform = new Object3D()
   mesh.name = name
+  mesh.receiveShadow = true
+  mesh.castShadow = name !== 'broken-stone-floor'
   mesh.instanceMatrix.setUsage(StaticDrawUsage)
 
   instances.forEach((instance, index) => {
