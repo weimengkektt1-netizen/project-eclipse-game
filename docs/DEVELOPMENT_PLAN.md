@@ -721,6 +721,27 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **96/96** automated unit tests across all 24 test files (`tests/unityGradeVisuals.test.ts` verifies 5-bone `FlowingHair` deformation, hair crown, and flying orbiters across all 3 hero forms).
 - Live headless Chromium 3D screenshot QA audited 11 rendered views (all 3 Wang Lin 3D Hero Showcase close-ups + 8 Desktop & Mobile gameplay views) with **0 console errors and 0 page errors**, iterating across two full visual QA passes to eliminate white-hair bloom blowout, replace flat side skirt panels with a continuous 285° sculpted wrap-skirt, sharpen 3D eyes/brows, and sculpt the swallow-tail Restriction Banner pennant. Physical Android hardware profiling remains the only open hardware gate.
 
+## Commercial Dark-Xianxia Upgrade (`WangLin.glb` 230k 高模 + 境界突破 + 全中文化 + 场景/特效/音效精修) — implemented, visually screenshot-audited & verified
+
+**Deliverables**
+
+- **230k-Triangle 52-Bone `WangLin.glb` Integration & Compression (`public/models/wanglin.glb`, `glbLoader.ts`, `glbCharacterRuntime.ts`, `createPlayer.ts`, `heroPreviewCanvas.ts`):**
+  - Integrated the user's real 229,940-triangle 52-bone Humanoid-rigged `WangLin.glb` across all 3 forms with cached `ArrayBuffer` loading, real-time 52-bone procedural skeletal combat animation (`Idle / Run / 3-Hit Sword Combo / Guard / Skill / Dodge / Death`), real `rightHand` bone sockets (`斩神古剑` / `古魔禁幡`), and shoulder-orbiting twin Flying Spirit Swords.
+  - Repacked embedded opaque PNG textures into Quality-90 JPEG with 4-byte GLB BIN alignment: **`13.46 MB` → `9.24 MB` (-4.21 MB, 0 visible quality loss)**, plus smart mobile shadow budgeting skipping 230k-triangle shadow-map passes on touch / non-high presets while retaining crisp ground contact shadows.
+  - Added reversible live transmog skinning (`墨发本尊` / `白发古神` / `白衣化神` / `血月修罗`) AND a 1-click **`✦ 切换白发 / ✦ 白发王林`** instant hair-color toggle inside `英雄圣典` synced live to both the 3D Hero Showcase and the battlefield hero.
+- **Cultivation Realm Progression & Complete Dark-Xianxia Chinese Localization (`realms.ts`, `classes.ts`, `ultimateSystem.ts`, `items.ts`, `styleRankSystem.ts`, `inventoryPanel.ts`, `pauseMenu.ts`, `createGame.ts`):**
+  - Added 8 iconic 《仙逆》 cultivation realms (`炼气期 → 筑基期 → 结丹期 → 元婴期 → 化神期 → 婴变期 → 问鼎期 → 古神之境`) across HUD, `英雄圣典`, and Level-Up **Breakthrough Ceremony (`境界突破 · XXX！`)** with chroma kick, golden aura pillar, and rising `古神三星法相`.
+  - Unified all 3 classes (`古神剑尊` / `禁幡仙尊` / `血煞修罗`), resources (`剑意` / `灵力` / `杀意`), 12 skills, 3 ultimates, loot bases/affixes/legendaries, Style Ranks (`初试锋芒 → 问鼎苍穹`), save status, and toast notifications into cohesive Dark-Xianxia Chinese while preserving 100% save & internal ID compatibility.
+- **Dark-Xianxia Enemies, Boss, Sanctuary Camp, Spirit Altars, VFX & Guqin BGM (`createEnemyPresentation.ts`, `createBossPresentation.ts`, `createShrinePresentation.ts`, `sanctumCamp.ts`, `combatVfx.ts`, `floatingCombatText.ts`, `audioEngine.ts`):**
+  - Overhauled enemies into ominous obsidian-iron / jade-indigo / antique-bronze palettes with Elite demon halos; upgraded Ashen Warden Boss with PBR normal maps, rotating **Ancient Demon Back Halo Wheel**, and sculpted **Colossal Halberd-Greatsword (`古魔斩魂巨刃`)**; rebuilt Spirit Altars and Entrance Sanctuary Camp (**暗蚀仙匣**, **太虚传界碑**, **聚灵青铜鼎**) into 16-sided stepped obsidian & antique-gold masterpieces.
+  - Expanded `万剑归宗` to 8 cascading spirit Jian + colossal central Jian, added rising **Ancient God Triple-Star Halo (`spawnAncientGodSeal`)** on Ultimate `[R]` & Realm Breakthrough, added anti-overlap vertical stacking for simultaneous floating banners, and added D-minor pentatonic **Guqin plucked harmonics** during `'explore'` BGM.
+
+**Testing & Live Screenshot Audit Completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 >500 kB chunk warnings; entry JS `105.15 kB` / gzip `34.53 kB`, lazy `createGame` `446.30 kB`).
+- `npm test` passes **104/104** automated unit tests across 27 test files (including `tests/realmsAndXianxia.test.ts` covering Cultivation Realms, reversible transmog + White/Ink hair toggle, full Chinese Xianxia localization, Boss Demon Halo Wheel, `spawnAncientGodSeal`, and `SanctumCampPresentation`).
+- Live headless Chromium 3D screenshot QA captured and visually audited **14 views** (Login Lobby, Desktop Entrance Camp, 3 Wang Lin Hero Showcase forms + White-Hair toggle + localized Skills tab, Combat, Dual 3D Portals, Boss Arena, Tier II Cinder Vault, Tier III Eclipse Spire, Mobile Landscape `844×390`, Mobile Portrait `390×844`) with **0 console errors and 0 page errors**. Physical Android hardware profiling remains the only open hardware gate.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

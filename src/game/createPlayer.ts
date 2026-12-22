@@ -2,7 +2,7 @@ import { createRegalia } from './visuals/equipment'
 import type { InventoryState } from './loot/inventory'
 import { markShadowCasters } from './visuals/sceneResources'
 import { Mantle } from './visuals/mantle'
-import { applyWangLinClassTint, GlbCharacterController } from './visuals/glbCharacterRuntime'
+import { applyWangLinClassTint, GlbCharacterController, subscribeWangLinHairMode } from './visuals/glbCharacterRuntime'
 import type { GlbAnimState } from './visuals/glbCharacterRuntime'
 import {
   getCustomHeroGlbOverride,
@@ -261,11 +261,20 @@ export function createPlayer(classId: PlayerClassId = 'barbarian'): PlayerProxy 
   // Auto-load high-poly rigged .glb if present in public/models/ or imported live via Hero Showcase
   if (typeof window !== 'undefined') {
     void refreshHeroGlbModel(proxy)
-    rig.glbUnsubscribe = subscribeHeroGlbOverride((changedClass) => {
+    const unsubGlb = subscribeHeroGlbOverride((changedClass) => {
       if (changedClass === proxy.classId) {
         void refreshHeroGlbModel(proxy)
       }
     })
+    const unsubHair = subscribeWangLinHairMode(() => {
+      if (rig.glbController && rig.glbSourceLabel === 'WangLin.glb') {
+        applyWangLinClassTint(rig.glbController.root, proxy.classId, rig.activeTransmog ?? 'default')
+      }
+    })
+    rig.glbUnsubscribe = () => {
+      unsubGlb()
+      unsubHair()
+    }
   }
   return proxy
 }
@@ -328,8 +337,8 @@ export async function refreshHeroGlbModel(
     const palette = WANG_LIN_PALETTES[classId]
     if (classId === 'barbarian') {
       buildImmortalSword(socketWeapon, palette, rig.weaponGlowMaterial)
-      socketWeapon.position.set(0.0, -0.075, 0.025)
-      socketWeapon.rotation.set(Math.PI * 0.42, 0.08, -0.14)
+      socketWeapon.position.set(-0.02, -0.075, 0.03)
+      socketWeapon.rotation.set(Math.PI * 0.58, -0.18, 0.42)
     } else if (classId === 'wizard') {
       buildRestrictionBanner(socketWeapon, palette, rig.weaponGlowMaterial)
       socketWeapon.position.set(-0.04, -0.075, 0.02)

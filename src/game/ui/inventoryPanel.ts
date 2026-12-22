@@ -870,21 +870,21 @@ export function createInventoryPanel(
       <article class="skill-card is-core">
         <div class="skill-card-head">
           <span class="skill-icon-box">${getSkillIcon('basic', 34)}</span>
-          <div><strong>${classDef.basicAttackName}</strong><span>PRIMARY · LEFT CLICK / ATK</span></div>
-          <em class="skill-dmg-pill">${scaleDmg(basicTuning.damage)} DMG</em>
+          <div><strong>${classDef.basicAttackName}</strong><span>普攻连招 · 左键 / 普攻键</span></div>
+          <em class="skill-dmg-pill">${scaleDmg(basicTuning.damage)} 伤害</em>
         </div>
         <p>${classDef.basicAttackSummary}</p>
       </article>`,
       ...SKILL_SLOTS.map((slot, idx) => {
         const spec = classDef.skills[slot]
         const effCd = (spec.cooldown * cdrScale).toFixed(1)
-        const dmgText = spec.damage > 0 ? `${scaleDmg(spec.damage)} DMG` : 'BUFF / WARD'
-        const costText = spec.cost > 0 ? `${spec.cost} ${classDef.resource.label}` : 'FREE'
+        const dmgText = spec.damage > 0 ? `${scaleDmg(spec.damage)} 伤害` : '增益 / 护盾'
+        const costText = spec.cost > 0 ? `消耗 ${spec.cost} ${classDef.resource.label}` : '无消耗'
         return `
         <article class="skill-card">
           <div class="skill-card-head">
             <span class="skill-icon-box">${getSkillIcon(spec.id, 34)}</span>
-            <div><strong>${spec.name}</strong><span>SLOT [${idx + 1}] · ${costText} · CD ${effCd}s</span></div>
+            <div><strong>${spec.name}</strong><span>技能 [${idx + 1}] · ${costText} · 冷却 ${effCd}秒</span></div>
             <em class="skill-dmg-pill">${dmgText}</em>
           </div>
           <p>${spec.description}</p>
@@ -894,10 +894,10 @@ export function createInventoryPanel(
       <article class="skill-card is-ultimate">
         <div class="skill-card-head">
           <span class="skill-icon-box">${getSkillIcon('ultimate', 34)}</span>
-          <div><strong>${ultDef.name} (${ultDef.zhName})</strong><span>ULTIMATE [R] · 100% CHARGE · 10s AWAKENED</span></div>
-          <em class="skill-dmg-pill">${scaleDmg(ultDef.blastDamage)} BLAST</em>
+          <div><strong>${ultDef.zhName} · ${ultDef.name}</strong><span>终极绝技 [R] · 100% 充能 · 10秒法相觉醒</span></div>
+          <em class="skill-dmg-pill">${scaleDmg(ultDef.blastDamage)} 爆发</em>
         </div>
-        <p>Unleashes an awakening shockwave (${ultDef.blastRadius}m), +40% DMG, +25% SPD, 35% Max HP Shield &amp; 20% instant heal.</p>
+        <p>释放 ${ultDef.blastRadius} 米觉醒震荡波，获得 +40% 伤害、+25% 移速、35% 最大生命真元护盾并瞬息回复 20% 生命。</p>
       </article>`,
     ]
     skillsGrid.innerHTML = skillCards.join('')
@@ -1069,7 +1069,7 @@ export function createInventoryPanel(
     if (upg > 0) {
       const summary = document.createElement('li')
       summary.className = 'is-forge-bonus'
-      summary.textContent = `FORGE BONUS +${upg * 15}% (TOTAL: ${STAT_KEYS.filter((k) => totals[k] > 0).map((k) => formatStat(k, totals[k])).join(' / ')})`
+      summary.textContent = `淬炼强化 +${upg * 15}%（总计：${STAT_KEYS.filter((k) => totals[k] > 0).map((k) => formatStat(k, totals[k])).join(' / ')}）`
       lines.append(summary)
     }
     nodes.push(lines)
@@ -1091,7 +1091,7 @@ export function createInventoryPanel(
       const compare = document.createElement('div')
       compare.className = 'inventory-compare'
       const heading = document.createElement('span')
-      heading.textContent = equipped ? `VS ${equipped.name.toUpperCase()}` : 'VS EMPTY SLOT'
+      heading.textContent = equipped ? `对比已穿戴 · ${equipped.name}` : '对比空槽位'
       compare.append(heading)
       for (const stat of STAT_KEYS) {
         if (delta[stat] === 0) continue
@@ -1102,7 +1102,7 @@ export function createInventoryPanel(
       }
       if (compare.children.length === 1) {
         const same = document.createElement('span')
-        same.textContent = 'No stat change'
+        same.textContent = '属性无变化'
         compare.append(same)
       }
       nodes.push(compare)

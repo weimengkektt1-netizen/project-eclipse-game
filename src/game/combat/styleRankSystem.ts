@@ -26,12 +26,12 @@ interface RankTierSpec {
 
 const RANK_TIERS: readonly RankTierSpec[] = [
   { rank: 'D', minScore: 0, nextScore: 20, zhTitle: '初试锋芒', rewardBonusPct: 0, colorHex: '#b8c0cc' },
-  { rank: 'C', minScore: 20, nextScore: 45, zhTitle: '势如破竹', rewardBonusPct: 5, colorHex: '#7cc8ff' },
-  { rank: 'B', minScore: 45, nextScore: 75, zhTitle: '势不可挡', rewardBonusPct: 10, colorHex: '#68e6a8' },
-  { rank: 'A', minScore: 75, nextScore: 110, zhTitle: '登峰造极', rewardBonusPct: 15, colorHex: '#ffd85c' },
-  { rank: 'S', minScore: 110, nextScore: 150, zhTitle: '破军无双', rewardBonusPct: 20, colorHex: '#ff9e3b' },
-  { rank: 'SS', minScore: 150, nextScore: 200, zhTitle: '暗蚀战神', rewardBonusPct: 25, colorHex: '#ff5e48' },
-  { rank: 'SSS', minScore: 200, nextScore: 240, zhTitle: '弑神绝巅', rewardBonusPct: 30, colorHex: '#ffe678' },
+  { rank: 'C', minScore: 20, nextScore: 45, zhTitle: '剑意初成', rewardBonusPct: 5, colorHex: '#7cc8ff' },
+  { rank: 'B', minScore: 45, nextScore: 75, zhTitle: '势如破竹', rewardBonusPct: 10, colorHex: '#68e6a8' },
+  { rank: 'A', minScore: 75, nextScore: 110, zhTitle: '剑气凌霄', rewardBonusPct: 15, colorHex: '#ffd85c' },
+  { rank: 'S', minScore: 110, nextScore: 150, zhTitle: '逆天伐仙', rewardBonusPct: 20, colorHex: '#ff9e3b' },
+  { rank: 'SS', minScore: 150, nextScore: 200, zhTitle: '古神降世', rewardBonusPct: 25, colorHex: '#ff5e48' },
+  { rank: 'SSS', minScore: 200, nextScore: 240, zhTitle: '问鼎苍穹', rewardBonusPct: 30, colorHex: '#ffe678' },
 ]
 
 const RANK_ORDER: Readonly<Record<StyleRankLetter, number>> = {

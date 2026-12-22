@@ -1002,8 +1002,8 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 8px;
+  padding: 10px 14px;
   border-bottom: 1px solid rgba(206, 186, 156, 0.16);
 }
 
@@ -1059,6 +1059,8 @@ kbd {
 .inventory-close {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: 6px;
   padding: 6px 10px;
   border: 1px solid rgba(206, 186, 156, 0.28);
@@ -4307,11 +4309,12 @@ body {
 
 .hero-showcase-hint {
   position: absolute;
-  top: 4px;
-  right: 6px;
-  color: rgba(232, 212, 174, 0.56);
+  bottom: 6px;
+  right: 8px;
+  color: rgba(232, 212, 174, 0.58);
   font-size: 9px;
   pointer-events: none;
+  z-index: 3;
 }
 
 .hero-glb-toolbar {
@@ -4346,6 +4349,12 @@ body {
 .hero-glb-btn.is-reset {
   border-color: rgba(224, 102, 102, 0.55);
   color: #f5b4b4;
+}
+.hero-glb-btn.is-hair-white {
+  background: linear-gradient(135deg, rgba(210, 228, 255, 0.28), rgba(112, 146, 206, 0.34));
+  border-color: #d6e8ff;
+  color: #f4f9ff;
+  box-shadow: 0 0 8px rgba(164, 208, 255, 0.38);
 }
 
 .hero-glb-status {
@@ -6628,7 +6637,7 @@ body {
   bottom: auto !important;
   left: calc(10px + env(safe-area-inset-left, 0px)) !important;
   transform: none !important;
-  width: min(194px, 38vw) !important;
+  width: min(232px, 46vw) !important;
   padding: 6px 8px 5px !important;
   border-radius: 6px !important;
   border: 1px solid rgba(226, 186, 112, 0.34) !important;
@@ -6666,12 +6675,16 @@ body {
 }
 
 .game-shell[data-ui-mode="touch"] .cinema-hero-caption {
-  font-size: 9px;
-  gap: 4px;
+  font-size: 8.5px;
+  gap: 3px;
   margin-top: 1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.game-shell[data-ui-mode="touch"] .cinema-hero-caption .combat-class-icon {
+  display: none;
 }
 
 .game-shell[data-ui-mode="touch"] .cinema-xp-filament {
@@ -8344,12 +8357,12 @@ body {
   }
 
   .game-shell[data-ui-mode="touch"] .combat-hud.cinema-vitality-bar {
-    width: min(176px, 46vw) !important;
+    width: min(216px, 56vw) !important;
   }
 
   .game-shell[data-ui-mode="touch"] .cinema-hero-caption {
     font-size: 8.5px;
-    gap: 3px;
+    gap: 2px;
   }
 
   .game-shell[data-ui-mode="touch"] .quick-guide-pill {

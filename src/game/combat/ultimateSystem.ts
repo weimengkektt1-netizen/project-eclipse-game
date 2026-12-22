@@ -18,23 +18,23 @@ export interface UltimateDefinition {
 
 export const ULTIMATE_DEFINITIONS: Readonly<Record<PlayerClassId, UltimateDefinition>> = {
   barbarian: {
-    name: 'Wrath of the Berserker',
-    zhName: '狂战之怒',
-    shortLabel: 'WRATH',
+    name: '古神法相',
+    zhName: '古神降临',
+    shortLabel: '古神',
     blastDamage: 62,
     blastRadius: 4.2,
   },
   wizard: {
-    name: 'Archon Ascendance',
-    zhName: '御法者降临',
-    shortLabel: 'ARCHON',
+    name: '太虚仙域',
+    zhName: '太虚禁阵',
+    shortLabel: '太虚',
     blastDamage: 68,
     blastRadius: 4.5,
   },
   demonHunter: {
-    name: 'Vengeance Unleashed',
-    zhName: '复仇降临',
-    shortLabel: 'VENGEANCE',
+    name: '血月修罗',
+    zhName: '修罗降世',
+    shortLabel: '修罗',
     blastDamage: 58,
     blastRadius: 4.3,
   },

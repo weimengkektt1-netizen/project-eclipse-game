@@ -1291,16 +1291,16 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let pausedByInventory = false
 
   const formatSaveStatus = (): string => {
-    if (!repository) return 'SAVE · SESSION ONLY'
-    if (repository.kind === 'memory') return 'SAVE · MEMORY FALLBACK'
-    const prefix = saveBackendLabel ?? 'LOCAL'
+    if (!repository) return '存档 · 仅本次会话'
+    if (repository.kind === 'memory') return '存档 · 离线临时模式'
+    const prefix = saveBackendLabel === 'CLOUD' ? '云端存档' : saveBackendLabel ? saveBackendLabel : '本地存档'
     const stats = saveScheduler?.getStats()
-    if (stats?.lastError) return `SAVE · ERROR (${stats.lastError})`
-    if (stats?.pending) return `SAVE · ${prefix} SAVING…`
-    if (stats?.lastSavedAt) return `SAVE · ${prefix} (${stats.lastSavedAt.slice(11, 19)} UTC)`
+    if (stats?.lastError) return `存档异常 (${stats.lastError})`
+    if (stats?.pending) return `${prefix} · 同步中…`
+    if (stats?.lastSavedAt) return `${prefix} · 已同步 (${stats.lastSavedAt.slice(11, 19)})`
     return initialLoad?.status === 'loaded' || initialLoad?.status === 'migrated'
-      ? `SAVE · ${prefix} RESTORED`
-      : `SAVE · ${prefix} READY`
+      ? `${prefix} · 已载入`
+      : `${prefix} · 就绪`
   }
 
   const refreshInventoryPanel = (): void => {
@@ -1601,6 +1601,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         combatVfx.spawnSkyBladeBarrage(pPos.x, pPos.z, 0xff7e2e, 0xffe066)
         combatVfx.spawnWhirlwindRing(pPos.x, pPos.z, 0xff6a24, 0xffe272)
       }
+      combatVfx.spawnAncientGodSeal(pPos.x, pPos.z, event.classId === 'wizard' ? 0x7ae2ff : event.classId === 'demonHunter' ? 0xff5a6a : 0xffdc6e)
       floatingText.spawn(pPos, `${def.zhName}!`, 'banner')
       triggerScreenFlash('ultimate')
       cinematicPost?.triggerChromaKick(0.013)
@@ -1963,6 +1964,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         combatVfx.spawnAegisPillar(lp.x, lp.z, advancedRealm ? advancedRealm.auraHex : 0xffe066, 0xffa838)
         combatVfx.spawnShockwave(lp.x, lp.z, advancedRealm ? advancedRealm.auraHex : 0xffe066, advancedRealm ? 4.8 : 3.6, 0.48)
         if (advancedRealm) {
+          combatVfx.spawnAncientGodSeal(lp.x, lp.z, advancedRealm.auraHex)
           cinematicPost?.triggerChromaKick(0.011)
           floatingText.spawn(lp, `境界突破 · ${advancedRealm.name}！`, 'banner')
           notifications.notify(
@@ -2186,7 +2188,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     requestSave('classSwitch')
     void flushSave()
     const def = getClassDefinition(nextClass)
-    notifications.notify('HERO SELECTED', 'info', `${def.name} · Level ${profile.progression.level}`)
+    const nextRealm = getCultivationRealm(profile.progression.level)
+    notifications.notify('已切换道尊', 'info', `${def.name} · Lv.${profile.progression.level} ${nextRealm.name}`)
   }
 
   const switchDungeon = (nextDungeon: DungeonId): void => {
@@ -2206,9 +2209,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     requestSave('settings')
     void flushSave()
     notifications.notify(
-      enabled ? 'BLOOD MOON RISES' : 'BLOOD MOON LIFTED',
+      enabled ? '血月降临' : '血月消散',
       enabled ? 'legendary' : 'info',
-      enabled ? '+40% Foe HP · +60% XP & Gold · +25% Legendary' : 'Standard dungeon difficulty restored',
+      enabled ? '怪物生命 +40% · 经验/金币 +60% · 传奇掉率 +25%' : '已恢复标准秘境难度',
     )
   }
 
@@ -2242,7 +2245,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight), false)
     rebuildPlayerPresentation(roster.selectedClass)
     restartRun()
-    notifications.notify('NEW CHARACTER', 'info', 'Local save cleared · Level 1 Barbarian')
+    notifications.notify('角色已重置', 'info', '本地存档已清空 · 回到 Lv.1 炼气期 古神剑尊')
   }
 
   const applyAudioSettings = (next: Partial<AudioSettings>): void => {
@@ -2298,9 +2301,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     audioEngine.play('ui-click')
     void toggleFullscreen(document.documentElement).then((res) => {
       if (res === 'unsupported') {
-        notifications.notify('FULLSCREEN UNAVAILABLE', 'info', '请将网页添加到主屏幕以开启全屏体验')
+        notifications.notify('当前环境不支持全屏', 'info', '请将网页添加到主屏幕以开启全屏体验')
       } else if (res === 'error') {
-        notifications.notify('FULLSCREEN BLOCKED', 'warning', '当前浏览器阻止了全屏请求')
+        notifications.notify('全屏请求被拦截', 'warning', '当前浏览器阻止了全屏请求')
       }
       syncFullscreenButton()
     })
@@ -2671,7 +2674,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     onUnequip(slot) {
       const result = unequipItem(profile.inventory, slot)
       if (!result.ok) {
-        if (result.reason === 'full') notifications.notify('背包已满', 'warning', 'Discard an item to unequip')
+        if (result.reason === 'full') notifications.notify('行囊已满', 'warning', '请先分解或清理一件装备后再卸下')
         return
       }
       audioEngine.play('equip')
@@ -2684,13 +2687,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const result = upgradeCharacterItem(profile, id)
       if (!result.ok) {
         if (result.reason === 'insufficientGold') {
-          notifications.notify('INSUFFICIENT GOLD', 'warning', `Requires ${result.cost} Gold`)
+          notifications.notify('金币不足', 'warning', `淬炼强化需要 ${result.cost} 金币`)
         }
         return
       }
       audioEngine.play('equip')
       syncDerivedStats(false)
-      notifications.notify('FORGE UPGRADE', 'level', `Enhanced to +${result.newLevel} (-${result.goldSpent}G)`)
+      notifications.notify('淬炼强化成功', 'level', `已强化至 +${result.newLevel} (-${result.goldSpent} 金币)`)
       requestSave('equipment')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -2699,13 +2702,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const result = reforgeCharacterItem(profile, id, randomSource)
       if (!result.ok) {
         if (result.reason === 'insufficientGold') {
-          notifications.notify('INSUFFICIENT GOLD', 'warning', `Reforge requires ${result.cost} Gold`)
+          notifications.notify('金币不足', 'warning', `重铸词条需要 ${result.cost} 金币`)
         }
         return
       }
       audioEngine.play('rare-drop')
       syncDerivedStats(false)
-      notifications.notify('ITEM REFORGED', 'rare', `${result.itemName} affixes rerolled (-${result.goldSpent}G)`)
+      notifications.notify('词条重铸完成', 'rare', `${result.itemName} 词条已重塑 (-${result.goldSpent} 金币)`)
       requestSave('equipment')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -2714,7 +2717,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const result = salvageBagItem(profile, id)
       if (!result.ok) return
       audioEngine.play('pickup')
-      notifications.notify('ITEM SALVAGED', 'info', `${result.itemName} → +${result.goldEarned} Gold`)
+      notifications.notify('装备已分解', 'info', `${result.itemName} → +${result.goldEarned} 金币`)
       requestSave('discard')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -2736,7 +2739,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const result = salvageLowRarityBagItems(profile)
       if (result.count === 0) return
       audioEngine.play('pickup')
-      notifications.notify('BATCH SALVAGE', 'info', `${result.count} Common/Magic items → +${result.goldEarned} Gold`)
+      notifications.notify('批量分解完成', 'info', `共分解 ${result.count} 件普通/魔法装备 → +${result.goldEarned} 金币`)
       requestSave('discard')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -2780,7 +2783,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       audioEngine.play('level-up')
       syncDerivedStats(false)
       notifications.notify(
-        'TALENT LEARNED',
+        '天赋已领悟',
         'level',
         `${def?.zhName ?? id} (${result.rank}/${def?.maxRank ?? 3})`,
       )
@@ -2792,7 +2795,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (!resetTalents(profile.talents)) return
       audioEngine.play('ui-click')
       syncDerivedStats(false)
-      notifications.notify('TALENTS RESET', 'info', 'All talent points refunded')
+      notifications.notify('天赋已重置', 'info', '所有巅峰天赋点已全额返还')
       requestSave('equipment')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -2801,7 +2804,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const purse = { value: profile.gold }
       const result = craftLegendaryGem(purse, profile.gems, randomSource)
       if (!result.ok) {
-        notifications.notify('INSUFFICIENT GOLD', 'warning', `Requires ${result.cost} Gold`)
+        notifications.notify('金币不足', 'warning', `锻造传奇宝石需要 ${result.cost} 金币`)
         return
       }
       profile.gold = purse.value
@@ -2819,7 +2822,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const def = LEGENDARY_GEMS[result.gem.gemId]
       audioEngine.play('equip')
       syncDerivedStats(false)
-      notifications.notify('GEM SOCKETED', 'level', `${def.zhName} → ${slot.toUpperCase()}`)
+      const slotZh = slot === 'weapon' ? '武器' : slot === 'armor' ? '护甲' : '护符'
+      notifications.notify('宝石已镶嵌', 'level', `${def.zhName} → ${slotZh}孔位`)
       requestSave('equipment')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -2838,7 +2842,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const result = upgradeLegendaryGem(purse, profile.gems, uid)
       if (!result.ok) {
         if (result.reason === 'insufficientGold') {
-          notifications.notify('INSUFFICIENT GOLD', 'warning', `Requires ${result.cost} Gold`)
+          notifications.notify('金币不足', 'warning', `宝石升阶需要 ${result.cost} 金币`)
         }
         return
       }
@@ -2846,7 +2850,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const def = LEGENDARY_GEMS[result.gem.gemId]
       audioEngine.play('level-up')
       syncDerivedStats(false)
-      notifications.notify('GEM UPGRADED', 'legendary', `${def.zhName} Rank ${result.gem.rank} (-${result.goldSpent}G)`)
+      notifications.notify('传奇宝石升阶', 'legendary', `${def.zhName} 晋升至 ${result.gem.rank} 阶 (-${result.goldSpent} 金币)`)
       requestSave('equipment')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -3208,22 +3212,23 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   window.addEventListener('keydown', handleShortcutKeyDown)
 
   const initialClassName = getClassDefinition(profile.classId).name
+  const initialRealm = getCultivationRealm(profile.progression.level)
   if (initialLoad?.status === 'loaded') {
-    notifications.notify('SAVE RESTORED', 'info', `Level ${profile.progression.level} ${initialClassName}`)
+    notifications.notify('存档已载入', 'info', `Lv.${profile.progression.level} ${initialRealm.name} · ${initialClassName}`)
   } else if (initialLoad?.status === 'migrated') {
     notifications.notify(
-      'SAVE MIGRATED',
+      '存档已平滑升级',
       'info',
-      `Level ${profile.progression.level} ${initialClassName} (${initialLoad.detail ?? 'updated'})`,
+      `Lv.${profile.progression.level} ${initialRealm.name} · ${initialClassName}`,
     )
   } else if (initialLoad?.status === 'corrupt') {
-    notifications.notify('CORRUPT SAVE RESET', 'warning', 'Unreadable save backed up locally')
+    notifications.notify('存档已重置', 'warning', '检测到损坏数据，已于本地备份并重建')
   }
   if (repository?.kind === 'memory') {
     notifications.notify(
-      'MEMORY STORAGE ONLY',
-      'warning',
-      repository.unavailableReason ?? 'Progress will not persist across reloads',
+      '离线试玩模式',
+      'info',
+      '当前进度仅保存在本次会话中，登录账号可云端永久存档',
     )
   }
   const combinedActions: GameActionInput = {

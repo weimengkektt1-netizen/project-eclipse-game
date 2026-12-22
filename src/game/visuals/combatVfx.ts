@@ -184,8 +184,8 @@ export class CombatVfxSystem {
   }
 
   /**
-   * Showstopper multi-stage plunge spell: ground Eclipse Rune Array + 5 hovering golden-hilted
-   * spectral blades + a colossal radiant central greatsword plunging down into a shockwave!
+   * Showstopper Xianxia 万剑归宗 (Myriad Swords Return): ground Rune Array + 8 cascading
+   * golden-hilted Spirit Jian + a colossal radiant central Jian plunging down into a shockwave!
    */
   spawnSkyBladeBarrage(
     x: number,
@@ -193,30 +193,82 @@ export class CombatVfxSystem {
     bladeColor = 0x6ce0ff,
     hiltColor = 0xffd66b,
   ): void {
-    this.spawnRuneArray(x, z, bladeColor, 3.4, 1.05)
+    this.spawnRuneArray(x, z, bladeColor, 3.6, 1.1)
 
-    // Giant central plunging sword
-    this.createFallingSword(x, z, 1.85, 6.2, 1.35, 0.72, bladeColor, hiltColor, 0, true)
+    // Giant central plunging Immortal Jian
+    this.createFallingSword(x, z, 1.92, 6.4, 1.35, 0.74, bladeColor, hiltColor, 0, true)
 
-    // 5 orbiting perimeter spectral blades plunging at dramatic angles
-    for (let i = 0; i < 5; i += 1) {
-      const angle = (i / 5) * Math.PI * 2 + 0.3
-      const dist = 1.65 + (i % 2) * 0.45
+    // 8 cascading Xianxia flying spirit swords in staggered inner + outer sword array
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i / 8) * Math.PI * 2 + 0.25
+      const dist = i % 2 === 0 ? 1.45 : 2.3
       const sx = x + Math.cos(angle) * dist
       const sz = z + Math.sin(angle) * dist
       this.createFallingSword(
         sx,
         sz,
-        0.72,
-        4.4 + (i % 3) * 0.5,
-        0.9,
-        0.66 + i * 0.04,
+        i % 2 === 0 ? 0.78 : 0.62,
+        4.3 + (i % 4) * 0.55,
+        0.88,
+        0.64 + i * 0.035,
         bladeColor,
         hiltColor,
-        (i - 2) * 0.14,
+        ((i % 3) - 1) * 0.16,
         false,
       )
     }
+  }
+
+  /**
+   * Signature 《仙逆》 Ancient God Triple-Star Halo (古神三星法相) soaring above Wang Lin
+   * on Ultimate Awakening [R] and Cultivation Realm Breakthroughs!
+   */
+  spawnAncientGodSeal(x: number, z: number, colorHex = 0xffd86b): void {
+    const group = new Group()
+    group.position.set(x, 2.35, z)
+
+    const starMat = new MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.96,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    })
+    const ringMat = new MeshBasicMaterial({
+      color: 0xfff0b8,
+      transparent: true,
+      opacity: 0.85,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    })
+    const ring = new Mesh(this.ringGeo, ringMat)
+    ring.scale.setScalar(1.18)
+    group.add(ring)
+
+    // 3 Ancient God rotating golden stars arranged in equilateral celestial formation
+    for (let i = 0; i < 3; i += 1) {
+      const a = (i / 3) * Math.PI * 2
+      const star = new Mesh(this.sparkGeo, starMat)
+      star.position.set(Math.cos(a) * 0.88, 0.08, Math.sin(a) * 0.88)
+      star.scale.set(2.1, 2.1, 2.1)
+      group.add(star)
+    }
+
+    this.root.add(group)
+    this.skyBlades.push({
+      group,
+      materials: [starMat, ringMat],
+      elapsed: 0,
+      duration: 1.05,
+      startY: 1.9,
+      endY: 3.15,
+      impacted: true,
+      impactX: x,
+      impactZ: z,
+      impactColor: colorHex,
+      isGiant: false,
+    })
   }
 
   private createFallingSword(
@@ -539,6 +591,10 @@ export class CombatVfxSystem {
       const plungeT = Math.min(1, t / 0.24)
       const plungeEase = plungeT * plungeT
       b.group.position.y = b.startY + (b.endY - b.startY) * plungeEase
+      if (b.endY > b.startY) {
+        // Rising celestial seals spin serenely as they ascend
+        b.group.rotation.y += deltaSeconds * 3.4
+      }
       if (plungeT >= 1 && !b.impacted) {
         b.impacted = true
         if (b.isGiant) {

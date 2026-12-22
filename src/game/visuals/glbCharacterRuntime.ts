@@ -148,16 +148,59 @@ function collectHumanoidBones(root: Object3D): HumanoidRigBones {
   return bones
 }
 
+export type WangLinHairMode = 'auto' | 'white' | 'ink'
+
+const HAIR_MODE_STORAGE_KEY = 'eclipse.wanglin.hairMode'
+let currentWangLinHairMode: WangLinHairMode = (() => {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const saved = window.localStorage.getItem(HAIR_MODE_STORAGE_KEY)
+      if (saved === 'white' || saved === 'ink' || saved === 'auto') return saved
+    }
+  } catch {
+    // Ignore storage access errors in headless/sandbox environments
+  }
+  return 'auto'
+})()
+const hairModeListeners = new Set<(mode: WangLinHairMode) => void>()
+
+export function getWangLinHairMode(): WangLinHairMode {
+  return currentWangLinHairMode
+}
+
+export function setWangLinHairMode(mode: WangLinHairMode): void {
+  currentWangLinHairMode = mode
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(HAIR_MODE_STORAGE_KEY, mode)
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+  for (const listener of hairModeListeners) {
+    listener(mode)
+  }
+}
+
+export function subscribeWangLinHairMode(listener: (mode: WangLinHairMode) => void): () => void {
+  hairModeListeners.add(listener)
+  return () => {
+    hairModeListeners.delete(listener)
+  }
+}
+
 /**
  * Applies reversible Wang Lin hair & robe appearance styling on the shared 230k-triangle WangLin.glb:
  * Preserves original material colors in userData so switching transmogs (墨发本尊 / 白发古神 / 白衣化神 / 血月修罗)
- * updates the live 3D model instantaneously and cleanly!
+ * or toggling instant White-Hair Wang Lin updates the live 3D model instantaneously and cleanly!
  */
 export function applyWangLinClassTint(
   root: Object3D,
   classId: PlayerClassId,
   transmogId: 'default' | 'solarPaladin' | 'voidSovereign' | 'bloodEmperor' = 'default',
+  hairModeOverride?: WangLinHairMode,
 ): void {
+  const hairMode = hairModeOverride ?? currentWangLinHairMode
   root.traverse((obj) => {
     if (!(obj instanceof Mesh)) return
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
@@ -214,6 +257,18 @@ export function applyWangLinClassTint(
           next.emissiveIntensity = 0.16
         }
       }
+
+      // Instant player hair-color preference override (白发王林 / 墨发本尊)
+      if (isHair && hairMode === 'white') {
+        next.color.setHex(0xf5f9ff)
+        next.emissive.setHex(0x7486a8)
+        next.emissiveIntensity = 0.34
+      } else if (isHair && hairMode === 'ink') {
+        next.color.setHex(next.userData.__baseColorHex)
+        next.emissive.setHex(next.userData.__baseEmissiveHex)
+        next.emissiveIntensity = next.userData.__baseEmissiveInt
+      }
+
       next.needsUpdate = true
       return next
     })

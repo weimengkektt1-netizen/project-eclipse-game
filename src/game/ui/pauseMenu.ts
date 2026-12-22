@@ -64,7 +64,7 @@ export function createPauseMenu(
       <header class="pause-header">
         <div>
           <h2 id="pause-title">圣所菜单</h2>
-          <span class="pause-subtitle" data-hero-meta>Lv.1 野蛮人 · 0 次通关</span>
+          <span class="pause-subtitle" data-hero-meta>Lv.1 炼气期 · 古神剑尊 · 0 次通关</span>
         </div>
         <button class="inventory-close" type="button" data-resume aria-label="继续冒险">继续 <kbd>ESC</kbd></button>
       </header>
@@ -80,7 +80,7 @@ export function createPauseMenu(
 
       <div class="pause-section">
         <div class="pause-section-heading">
-          <span>音效与暗黑哥特配乐</span>
+          <span>音效与暗黑仙侠古琴配乐</span>
           <em data-audio-state>就绪</em>
         </div>
         <label class="pause-toggle">
@@ -323,8 +323,8 @@ export function createPauseMenu(
       btn.classList.toggle('is-active', btn.dataset.uiModeChoice === activeUiMode)
     }
     fullscreenBtn.textContent = view.isFullscreen
-      ? 'EXIT FULLSCREEN · 退出全屏'
-      : 'ENTER FULLSCREEN · 进入全屏'
+      ? '退出全屏沉浸模式'
+      : '开启全屏沉浸模式'
     telemetryToggle.checked = view.showTelemetry
   }
 

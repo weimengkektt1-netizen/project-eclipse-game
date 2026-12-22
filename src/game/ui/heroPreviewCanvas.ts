@@ -26,6 +26,11 @@ import {
   getCustomHeroGlbOverride,
   setCustomHeroGlbOverride,
 } from '../visuals/glbLoader'
+import {
+  getWangLinHairMode,
+  setWangLinHairMode,
+  subscribeWangLinHairMode,
+} from '../visuals/glbCharacterRuntime'
 import type { InventoryState } from '../loot/inventory'
 import type { HeroTransmogId } from '../progression/reliquary'
 import type { PlayerClassId } from '../simulation/types'
@@ -68,6 +73,20 @@ export function createHeroShowcase(): HeroShowcase {
   glbImportBtn.className = 'hero-glb-btn'
   glbImportBtn.textContent = '导入 .GLB 高模'
 
+  const hairToggleBtn = document.createElement('button')
+  hairToggleBtn.type = 'button'
+  hairToggleBtn.className = 'hero-glb-btn'
+  hairToggleBtn.dataset.hairToggle = 'true'
+  const syncHairToggleLabel = (): void => {
+    const mode = getWangLinHairMode()
+    const isWhite = mode === 'white'
+    hairToggleBtn.textContent = isWhite ? '✦ 白发王林' : '✦ 切换白发'
+    hairToggleBtn.classList.toggle('is-hair-white', isWhite)
+    hairToggleBtn.title = isWhite ? '点击还原墨发本尊' : '一键切换《仙逆》银白长发造型'
+  }
+  syncHairToggleLabel()
+  const unsubscribeHairBtn = subscribeWangLinHairMode(syncHairToggleLabel)
+
   const glbResetBtn = document.createElement('button')
   glbResetBtn.type = 'button'
   glbResetBtn.className = 'hero-glb-btn is-reset'
@@ -78,7 +97,7 @@ export function createHeroShowcase(): HeroShowcase {
   glbStatus.className = 'hero-glb-status'
   glbStatus.hidden = true
 
-  glbBar.append(glbInput, glbImportBtn, glbResetBtn, glbStatus)
+  glbBar.append(glbInput, hairToggleBtn, glbImportBtn, glbResetBtn, glbStatus)
   wrap.appendChild(glbBar)
 
   const syncGlbToolbar = (label: string | null, clipCount = 0): void => {
@@ -99,6 +118,12 @@ export function createHeroShowcase(): HeroShowcase {
     glbInput.click()
   })
   glbImportBtn.addEventListener('pointerdown', (e) => e.stopPropagation())
+  hairToggleBtn.addEventListener('pointerdown', (e) => e.stopPropagation())
+  hairToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    const next = getWangLinHairMode() === 'white' ? 'ink' : 'white'
+    setWangLinHairMode(next)
+  })
   glbResetBtn.addEventListener('pointerdown', (e) => e.stopPropagation())
   glbResetBtn.addEventListener('click', (e) => {
     e.stopPropagation()
@@ -292,6 +317,7 @@ export function createHeroShowcase(): HeroShowcase {
       wrap.removeEventListener('pointermove', onPointerMove)
       wrap.removeEventListener('pointerup', onPointerUp)
       wrap.removeEventListener('pointercancel', onPointerUp)
+      unsubscribeHairBtn()
       if (proxy) {
         proxy.rig.glbUnsubscribe?.()
         proxy.rig.glbController?.dispose()

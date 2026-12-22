@@ -27,6 +27,7 @@ export class FloatingCombatText {
   private readonly pool: PooledTextItem[] = []
   private readonly projected = new Vector3()
   private cursor = 0
+  private bannerStack = 0
 
   constructor(container: HTMLElement) {
     this.layer = document.createElement('div')
@@ -63,8 +64,9 @@ export class FloatingCombatText {
     this.cursor = (this.cursor + 1) % this.pool.length
 
     const spread = ((this.cursor % 7) - 3) * 0.2
-    item.worldX = position.x + spread * 0.65
-    item.worldY = position.y + (kind === 'crit' ? 2.05 : kind === 'banner' ? 2.42 : 1.72)
+    const bannerOffset = kind === 'banner' ? (this.bannerStack++ % 4) * 0.44 : 0
+    item.worldX = position.x + spread * (kind === 'banner' ? 0.35 : 0.65)
+    item.worldY = position.y + (kind === 'crit' ? 2.05 : kind === 'banner' ? 2.48 + bannerOffset : 1.72)
     item.worldZ = position.z
     item.driftX = spread * 0.95
     item.riseSpeed = kind === 'crit' ? 2.15 : kind === 'banner' ? 1.35 : 1.65
