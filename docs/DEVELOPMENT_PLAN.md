@@ -450,22 +450,6 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **59/59** automated unit tests across all 13 test files.
 - Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
 
-## Wave 10 — AAA Combat Polish Pass (Diablo Legendary Light Pillars, Visceral Parry/Horn SFX, 3D Target Lock & Aegis Guard Arc, Low-HP Vignette, Parabolic Combat Text & Mobile Touch Parry) — implemented and build/unit-tested
-
-**Deliverables**
-
-- **Diablo-Style Sky-Piercing Loot Pillars (`createDropPresentation.ts`):** Upgraded Legendary drops to a 7.2m additive sky-piercing beam with an incandescent white-gold core, pulsing molten-orange outer beam, and rotating rune floor halo; upgraded Rare drops to a 4.5m golden additive beam + rune halo.
-- **Visceral Procedural Combat SFX (`audioEngine.ts`, `combat/types.ts`, `damageSystem.ts`, `attackSystem.ts`, `bossSystem.ts`):** Added dedicated metallic **`parry-clang`** steel-clash harmonics on Perfect Parry, sub-bass **`poise-break`** guard shatter on Stagger, and deep gothic **`boss-horn`** brass chord on Boss Intro & Phase II.
-- **3D Target Lock Ground Reticle & Aegis Guard Barrier (`createGame.ts`):** Added a rotating hexagonal 3D target reticle under the nearest hostile within 9m (crimson for Boss, gold for mobs) and a translucent 3D curved Aegis Shield Arc in front of the Hero while Guarding (turns radiant gold during the 1.25s Counter-Execute window).
-- **Low-HP Heartbeat Vignette, Hit Flash & Parabolic Combat Text (`floatingCombatText.ts`, `createGame.ts`, `game.css`):** Added `<= 32%` HP pulsing crimson edge vignette, 220ms damage impact edge flash, parabolic pop-arc combat number physics, and outlined molten-gold Crit/Banner typography.
-- **Mobile Landscape Touch Parry (`touchControls.ts`, `game.css`):** Added a dedicated circular **`弹反 / 反击!`** touch button tucked beside Ultimate so mobile players have full access to Guard, Perfect Parry, and Counter-Execute.
-
-**Testing / acceptance completed**
-
-- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
-- `npm test` passes **61/61** automated unit tests across all 13 test files.
-- Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
-
 ## Wave 9 — Roguelike Chamber Route Choice, Obsidian Shield Sentinel, Boss Cinematic Intro & Phase II Summons, and Ground Contact Shadows — implemented and build/unit-tested
 
 **Deliverables**
