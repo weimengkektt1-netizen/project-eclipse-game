@@ -17,6 +17,7 @@ import {
   TorusGeometry,
 } from 'three'
 import { DUNGEON_GATES, DUNGEON_ROOMS } from './dungeonRoom'
+import { DECKS } from './terrain'
 import type { DungeonGateId, DungeonState } from './types'
 import { createGothicStoneTextures } from '../visuals/proceduralTextures'
 import { getCombatVfxTextures } from '../visuals/runeTextures'
@@ -31,6 +32,8 @@ interface GatePresentation {
 }
 
 export interface DungeonPresentation {
+  markers: InstancedMesh
+  layout?: DungeonState['id']
   gates: GatePresentation[]
   exitPortal: {
     group: Group
@@ -117,6 +120,7 @@ export function createDungeonPresentation(scene: Scene): DungeonPresentation {
     for (const px of [-10.5, -2.6, 2.6, 10.5]) {
       const colH = Math.abs(px) < 4 ? definition.height + 0.9 : definition.height + 0.2
       const col = new Mesh(new BoxGeometry(0.68, colH, 0.72), pillarMat)
+      col.castShadow = true
       col.position.set(px, colH / 2, 0)
       root.add(col)
 
@@ -207,6 +211,7 @@ export function createDungeonPresentation(scene: Scene): DungeonPresentation {
 
   return {
     gates,
+    markers,
     exitPortal: { group: exitGroup, outerRing, innerRing, beam, beamMat },
     elapsed: 0,
   }
@@ -220,6 +225,21 @@ export function updateDungeonPresentation(
   const delta = Math.max(0, deltaSeconds)
   presentation.elapsed += delta
 
+  if (presentation.layout !== dungeon.id) {
+    presentation.layout = dungeon.id
+    const cathedral = dungeon.id === 'gloamSanctum'
+    presentation.markers.visible = cathedral
+    for (const gate of presentation.gates) {
+      const z = gate.root.position.z
+      const deck = DECKS[dungeon.id].find(([a, b]) => z >= a && z <= b)
+      const width = deck && !cathedral ? deck[3] - deck[2] : 27
+      gate.barrier.scale.x = width / 27
+      for (const piece of gate.root.children) {
+        if (Math.abs(piece.position.x) > 8) piece.visible = cathedral
+      }
+    }
+  }
+
   for (const gate of presentation.gates) {
     const isOpen = dungeon.openedGates[gate.id]
     if (isOpen) {
@@ -228,7 +248,10 @@ export function updateDungeonPresentation(
       gate.crestMat.emissive.setHex(0x2eb884)
     }
     const remaining = 1 - gate.progress
-    gate.barrier.visible = remaining > 0.01
+    // Sink the opened arch out of the way of the follow camera.
+    gate.root.position.y = -5.5 * gate.progress ** 3
+    gate.root.visible = remaining > 0.01
+    gate.barrier.visible = gate.root.visible
     if (gate.barrier.visible) {
       gate.barrier.position.y = (1.5 + gate.progress * 2.2)
       gate.barrier.scale.y = Math.max(0.05, remaining)
@@ -254,6 +277,8 @@ export function updateDungeonPresentation(
 export function resetDungeonPresentation(presentation: DungeonPresentation): void {
   for (const gate of presentation.gates) {
     gate.progress = 0
+    gate.root.visible = true
+    gate.root.position.y = 0
     gate.barrier.visible = true
     gate.barrier.scale.y = 1
     gate.barrier.position.y = 1.5

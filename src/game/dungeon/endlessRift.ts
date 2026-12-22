@@ -1,12 +1,16 @@
+import { endBossEncounter } from './dungeonFlow'
+import { safeSpawn } from '../collision'
+import type { ArenaWorld } from '../world'
 import { createEnemyEntity } from '../simulation/enemies'
 import { assignEliteAffix } from '../combat/eliteAffixes'
-import { createAshenWardenEntity } from '../simulation/ashenWarden'
+import { createDungeonBoss } from '../simulation/dungeonBosses'
 import { allocateEntityId, getPlayerEntity } from '../simulation/gameState'
 import type { EnemyType, EntityId, GameState } from '../simulation/types'
 import type { DungeonWorldRuntime } from './dungeonWorld'
-import { BLOOD_MOON_MODIFIER } from './dungeonRoutes'
+import { BLOOD_MOON_MODIFIER, DUNGEON_IDS } from './dungeonRoutes'
 
 export interface EndlessRiftState {
+  terrain?: ArenaWorld
   active: boolean
   floor: number
   waveEntityIds: EntityId[]
@@ -26,6 +30,7 @@ export function createEndlessRiftState(): EndlessRiftState {
 
 export function resetEndlessRiftState(state: EndlessRiftState): void {
   state.active = false
+  state.terrain = undefined
   state.floor = 0
   state.waveEntityIds.length = 0
   state.intermissionRemaining = 0
@@ -53,6 +58,7 @@ export function startEndlessRift(
 ): void {
   resetEndlessRiftState(rift)
   rift.active = true
+  rift.terrain = world.collisionWorld
   rift.floor = 1
   // Open all gates so the entire cathedral becomes a grand Endless Arena
   world.openGate('combatGate')
@@ -83,7 +89,10 @@ export function spawnRiftFloor(
   if (isGuardianFloor) {
     const bossId = allocateEntityId(game)
     const bz = pz > 0 ? -5.5 : 5.5
-    const boss = createAshenWardenEntity(bossId, { x: 0, z: bz })
+    const route = DUNGEON_IDS[(rift.floor / 3 - 1) % DUNGEON_IDS.length]
+    const boss = createDungeonBoss(route, bossId, { x: 0, z: bz })
+    // The whole arena is open here. Guardians must be able to pursue players in the corners.
+    boss.leashRadius = 32
     const scaledHp = Math.round(boss.components.health.maximum * (0.85 + rift.floor * 0.14) * (bloodMoon ? 1.4 : 1))
     boss.components.health.maximum = scaledHp
     boss.components.health.current = scaledHp
@@ -104,7 +113,8 @@ export function spawnRiftFloor(
       ? 'ashenReaverElite'
       : pool[(i + rift.floor) % pool.length]
     const id = allocateEntityId(game)
-    const enemy = createEnemyEntity(id, type, { x: sx, z: sz })
+    const point = rift.terrain ? safeSpawn(sx, sz, 0.7, rift.terrain) : { x: sx, z: sz }
+    const enemy = createEnemyEntity(id, type, point)
     const scaledHp = Math.round(enemy.components.health.maximum * hpMult)
     enemy.components.health.maximum = scaledHp
     enemy.components.health.current = scaledHp
@@ -149,6 +159,7 @@ export function updateEndlessRift(
   })
   if (allDead) {
     const cleared = rift.floor
+    if (cleared % 3 === 0) endBossEncounter(game)
     rift.totalFloorsCleared += 1
     rift.intermissionRemaining = 1.65
     return { floorCleared: cleared, nextFloorSpawned: null }

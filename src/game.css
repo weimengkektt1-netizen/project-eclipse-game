@@ -6099,7 +6099,7 @@ body {
   gap: 8px;
   background: radial-gradient(ellipse at center, rgba(16, 8, 12, 0.88) 0%, rgba(10, 8, 12, 0.45) 68%, transparent 100%);
   pointer-events: none;
-  animation: boss-intro-fade 2.6s ease-out forwards;
+  animation: boss-intro-fade 1.72s ease-out forwards;
 }
 
 .boss-intro-banner[hidden] {
@@ -7424,3 +7424,51 @@ body {
   .lobby-shell .character-lobby { padding: 12px; }
   .lobby-shell .create-hero-footer { background: #0a0c12; box-shadow: 0 -8px 12px #0a0c12a6; }
 }
+
+
+/* Keep time-sensitive warnings in the middle clear of the loot feed. */
+.game-shell[data-ui-mode="desktop"] .hud-notifications {
+  left: calc(24px + env(safe-area-inset-left, 0px)) !important;
+  transform: none !important;
+  align-items: flex-start;
+  width: min(280px, 27vw);
+}
+.game-shell .hud-toast {
+  padding: 6px 10px;
+  text-align: left;
+  align-items: flex-start;
+  background: linear-gradient(90deg, rgba(12,10,14,.91), rgba(10,8,12,.68) 75%, transparent);
+  border-width: 0 0 0 2px;
+  box-shadow: none;
+}
+.game-shell .hud-toast strong { font-size: 11px; letter-spacing: .06em; }
+.game-shell .hud-toast span { line-height: 1.38; }
+.game-shell[data-ui-mode="touch"] .hud-notifications {
+  top: auto !important;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  left: 50% !important;
+  right: auto !important;
+  width: min(216px, 34vw) !important;
+  transform: translateX(-50%) !important;
+  align-items: center !important;
+}
+.game-shell[data-ui-mode="touch"] .hud-toast {
+  padding: 4px 8px;
+  text-align: center;
+  align-items: center;
+  border-width: 1px;
+  border-radius: 6px;
+  background: rgba(12, 10, 16, 0.86);
+}
+@media (max-width: 559px) {
+  .game-shell[data-ui-mode="touch"] .hud-notifications {
+    top: calc(126px + env(safe-area-inset-top, 0px)) !important;
+    bottom: auto !important;
+    width: min(240px, 68vw) !important;
+  }
+}
+.game-shell[data-ui-mode="touch"] .hud-toast > * { font-size: 10px; }
+.game-shell[data-ui-mode="touch"] .hud-toast:not(:last-child) { display: none; }
+.game-shell[data-ui-mode="touch"] .boss-intro-banner { padding: 6px; gap: 3px; }
+.game-shell[data-ui-mode="touch"] .boss-intro-title { font-size: 25px; }
+.game-shell[data-ui-mode="touch"] .boss-intro-sub { font-size: 10px; letter-spacing: .09em; }

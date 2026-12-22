@@ -1,3 +1,4 @@
+import { DECKS } from '../dungeon/terrain'
 import { getEliteAffixDef } from '../combat/eliteAffixes'
 import { DUNGEON_GATES } from '../dungeon/dungeonRoom'
 import type { RitualBeaconState } from '../dungeon/ritualBeacon'
@@ -77,6 +78,13 @@ export function createTacticalMinimap(container: HTMLElement, world: ArenaWorld)
         : 'rgba(206, 186, 156, 0.34)'
       ctx.lineWidth = 1
       ctx.strokeRect(pad, pad, CANVAS_W - pad * 2, CANVAS_H - pad * 2)
+
+      if (dungeon.id !== 'gloamSanctum') {
+        ctx.fillStyle = dungeon.id === 'cinderVault' ? '#89463577' : '#694da28c'
+        for (const [start, end, left, right] of DECKS[dungeon.id]) {
+          ctx.fillRect(mapX(left), mapZ(start), mapX(right) - mapX(left), mapZ(end) - mapZ(start))
+        }
+      }
 
       // Gates (solid crimson when locked, dashed emerald when open)
       for (const gate of DUNGEON_GATES) {

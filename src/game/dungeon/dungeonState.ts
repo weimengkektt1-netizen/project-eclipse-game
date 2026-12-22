@@ -12,6 +12,7 @@ export function createDungeonState(id: DungeonId = 'gloamSanctum', bloodMoon = f
     normalEnemiesDefeated: 0,
     normalEnemyTotal: route.normalSpawns.length,
     eliteEnemyId: null,
+    escortId: null,
     bossEntityId: null,
     openedGates: {
       combatGate: false,
@@ -33,6 +34,7 @@ export function resetDungeonState(state: DungeonState, id?: DungeonId, bloodMoon
   state.normalEnemiesDefeated = 0
   state.normalEnemyTotal = route.normalSpawns.length
   state.eliteEnemyId = null
+  state.escortId = null
   state.bossEntityId = null
   state.openedGates.combatGate = false
   state.openedGates.bossGate = false

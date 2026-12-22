@@ -7,7 +7,7 @@ export interface Notifications {
   dispose(): void
 }
 
-const MAX_VISIBLE = 4
+const MAX_VISIBLE = 2
 const DURATION_MS = 2800
 
 export function createNotifications(container: HTMLElement): Notifications {
@@ -49,6 +49,8 @@ export function createNotifications(container: HTMLElement): Notifications {
       timers.add(timer)
     },
     clear() {
+      for (const timer of timers) clearTimeout(timer)
+      timers.clear()
       element.replaceChildren()
     },
     dispose() {

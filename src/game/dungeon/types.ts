@@ -21,6 +21,7 @@ export interface DungeonState {
   normalEnemiesDefeated: number
   normalEnemyTotal: number
   eliteEnemyId: EntityId | null
+  escortId: EntityId | null
   bossEntityId: EntityId | null
   openedGates: Record<DungeonGateId, boolean>
   exitReached: boolean

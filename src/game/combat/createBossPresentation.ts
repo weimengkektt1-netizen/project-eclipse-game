@@ -19,21 +19,18 @@ import {
   RingGeometry,
   TorusGeometry,
 } from 'three'
-import type { BossEntityState } from '../simulation/types'
-import { ASHEN_WARDEN_DEFINITION } from '../simulation/ashenWarden'
+import { BossLanes } from '../visuals/bossLanes'
+import { buildColossus, buildHierophant } from '../visuals/bossRigs'
+import type { BossPalette, BossRig } from '../visuals/bossRigs'
+import type { BossEntityState, BossType } from '../simulation/types'
+import { BOSS_ATTACKS } from '../simulation/dungeonBosses'
 import { BARBARIAN_CLASS_DATA } from '../simulation/barbarian'
 import { getArmorMetalTextures } from '../visuals/proceduralTextures'
 
-export interface BossPresentation {
+export interface BossPresentation extends BossRig {
   root: Group
   body: Group
-  torso: Group
-  leftLeg: Group
-  rightLeg: Group
-  leftArm: Group
-  rightArm: Group
-  cape: Mantle
-  weapon: Group
+  lanes: BossLanes
   enrageAura: Mesh
   healthBar: Group
   healthBarMesh: InstancedMesh
@@ -49,9 +46,9 @@ export interface BossPresentation {
   furnaceMaterial: MeshStandardMaterial
 }
 
-export function createBossPresentation(): BossPresentation {
+export function createBossPresentation(type: BossType = 'ashenWarden'): BossPresentation {
   const root = new Group()
-  root.name = 'ashen-warden'
+  root.name = type
   const shadow = new Mesh(
     new CircleGeometry(1.28, 28),
     new MeshBasicMaterial({ color: 0x030508, transparent: true, opacity: 0.62, depthWrite: false }),
@@ -86,11 +83,6 @@ export function createBossPresentation(): BossPresentation {
     bumpMap: metalBump,
     bumpScale: 0.03,
   })
-  const boneMaterial = new MeshStandardMaterial({
-    color: 0xa88f74,
-    roughness: 0.86,
-    metalness: 0.08,
-  })
   const furnaceMaterial = new MeshStandardMaterial({
     color: 0xff9347,
     emissive: 0xd94418,
@@ -99,6 +91,320 @@ export function createBossPresentation(): BossPresentation {
     metalness: 0.15,
   })
 
+  const palette = { bodyMaterial, armorMaterial, bronzeTrim, furnaceMaterial }
+  const rig = type === 'moltenColossus' ? buildColossus(body, palette)
+    : type === 'astralHierophant' ? buildHierophant(body, palette)
+      : buildWarden(body, palette)
+  const lanes = new BossLanes()
+  root.add(lanes)
+
+  // Enraged flame aura ring at boss feet
+  const enrageAura = new Mesh(
+    new TorusGeometry(1.18, 0.065, 6, 36),
+    new MeshBasicMaterial({
+      color: 0xff4d2a,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    }),
+  )
+  enrageAura.rotation.x = Math.PI / 2
+  enrageAura.position.y = 0.03
+  enrageAura.visible = false
+  root.add(enrageAura)
+
+  // Overhead health bar
+  const healthBar = new Group()
+  const healthBarGeometry = new BoxGeometry(1, 1, 1)
+  const healthBarMaterial = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 })
+  const healthBarMesh = new InstancedMesh(healthBarGeometry, healthBarMaterial, 2)
+  const healthBarTransform = new Object3D()
+  healthBarMesh.setColorAt(0, new Color(0x171719))
+  healthBarMesh.setColorAt(1, new Color(0xb53c34))
+  setBoxTransform(healthBarTransform, 0, 0, 0, 2.66, 0.16, 0.04)
+  healthBarMesh.setMatrixAt(0, healthBarTransform.matrix)
+  setBoxTransform(healthBarTransform, 0, 0, 0.03, 2.54, 0.09, 0.05)
+  healthBarMesh.setMatrixAt(1, healthBarTransform.matrix)
+  healthBarMesh.instanceMatrix.needsUpdate = true
+  if (healthBarMesh.instanceColor) healthBarMesh.instanceColor.needsUpdate = true
+  healthBar.add(healthBarMesh)
+  healthBar.position.y = type === 'astralHierophant' ? 4.28 : 3.62
+  root.add(healthBar)
+
+  // Telegraphs
+  const heavyArc = Math.acos(BOSS_ATTACKS.heavyStrike.facingDot) * 2
+  const heavyStart = Math.PI / 2 - heavyArc / 2
+  const heavyMaterial = new MeshBasicMaterial({
+    color: 0xe59a71,
+    transparent: true,
+    opacity: 0.65,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const slamMaterial = new MeshBasicMaterial({
+    color: 0xd46750,
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const heavyTelegraph = new Mesh(
+    new RingGeometry(
+      BOSS_ATTACKS.heavyStrike.range
+        + BARBARIAN_CLASS_DATA.colliderRadius
+        - 0.1,
+      BOSS_ATTACKS.heavyStrike.range
+        + BARBARIAN_CLASS_DATA.colliderRadius,
+      36,
+      1,
+      heavyStart,
+      heavyArc,
+    ),
+    heavyMaterial,
+  )
+  heavyTelegraph.rotation.x = Math.PI / 2
+  heavyTelegraph.position.y = 0.04
+  root.add(heavyTelegraph)
+
+  const slamTelegraph = new Mesh(
+    new RingGeometry(
+      BOSS_ATTACKS.groundSlam.range
+        + BARBARIAN_CLASS_DATA.colliderRadius
+        - 0.1,
+      BOSS_ATTACKS.groundSlam.range
+        + BARBARIAN_CLASS_DATA.colliderRadius,
+      48,
+      1,
+    ),
+    slamMaterial,
+  )
+  slamTelegraph.rotation.x = Math.PI / 2
+  slamTelegraph.position.y = 0.045
+  root.add(slamTelegraph)
+
+  // Dash cleave forward lane
+  const dashMaterial = new MeshBasicMaterial({
+    color: 0xff4638,
+    transparent: true,
+    opacity: 0.56,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const dashGeo = new BoxGeometry(1.55, 0.025, 5.2)
+  dashGeo.translate(0, 0, 2.6)
+  const dashTelegraph = new Mesh(dashGeo, dashMaterial)
+  dashTelegraph.name = 'boss-dash-telegraph'
+  dashTelegraph.position.y = 0.044
+  dashTelegraph.visible = false
+  root.add(dashTelegraph)
+
+  markShadowCasters(body, 0.23)
+  return {
+    root,
+    body,
+    ...rig,
+    lanes,
+    enrageAura,
+    healthBar,
+    healthBarMesh,
+    healthBarTransform,
+    lastHealth: -1,
+    heavyTelegraph,
+    slamTelegraph,
+    dashTelegraph,
+    heavyMaterial,
+    slamMaterial,
+    dashMaterial,
+    bodyMaterial,
+    furnaceMaterial,
+  }
+}
+
+export function updateBossPresentation(
+  presentation: BossPresentation,
+  boss: BossEntityState,
+  elapsedTime = 0,
+): void {
+  const transform = boss.components.transform
+  const health = boss.components.health
+  const combat = boss.combat
+  const alive = !health.isDead
+
+  presentation.root.position.set(
+    transform.position.x,
+    transform.position.y,
+    transform.position.z,
+  )
+  presentation.root.rotation.y = transform.rotationY
+  presentation.healthBar.rotation.y = -transform.rotationY
+
+  if (health.current !== presentation.lastHealth) {
+    const fraction = Math.max(0, health.current / health.maximum)
+    setBoxTransform(
+      presentation.healthBarTransform,
+      -(1 - fraction) * 1.27,
+      0,
+      0.03,
+      2.54 * fraction,
+      0.09,
+      0.05,
+    )
+    presentation.healthBarMesh.setMatrixAt(1, presentation.healthBarTransform.matrix)
+    presentation.healthBarMesh.instanceMatrix.needsUpdate = true
+    presentation.lastHealth = health.current
+  }
+
+  presentation.healthBar.visible = alive
+  presentation.lanes.sync(boss)
+  const slowed = combat.slowRemaining > 0
+  presentation.bodyMaterial.emissive.setHex(
+    slowed ? 0x3b8ec4 : combat.enraged ? 0xc8391f : 0x54211b,
+  )
+  presentation.bodyMaterial.emissiveIntensity = (combat.enraged ? 0.72 : slowed ? 0.45 : 0.14)
+    + Math.min(1, combat.hitFlashRemaining / 0.16) * 1.4
+  presentation.furnaceMaterial.emissiveIntensity = combat.enraged
+    ? 1.9 + Math.sin(elapsedTime * 10) * 0.35
+    : 1.15 + Math.sin(elapsedTime * 3.5) * 0.18
+
+  presentation.enrageAura.visible = alive && combat.enraged
+  if (presentation.enrageAura.visible) {
+    const pulse = 1 + Math.sin(elapsedTime * 7.5) * 0.08
+    presentation.enrageAura.scale.set(pulse, pulse, 1)
+  }
+
+  presentation.heavyMaterial.opacity = 0.52 + Math.sin(combat.timer * 18) * 0.13
+  presentation.slamMaterial.opacity = 0.42 + Math.sin(combat.timer * 15) * 0.16
+  presentation.dashMaterial.opacity = 0.5 + Math.sin(combat.timer * 20) * 0.16
+  presentation.heavyTelegraph.visible = alive
+    && combat.state === 'attack'
+    && combat.attackPhase === 'windup'
+    && combat.attackType === 'heavyStrike'
+  presentation.slamTelegraph.visible = alive
+    && combat.state === 'attack'
+    && combat.attackPhase === 'windup'
+    && combat.attackType === 'groundSlam'
+  presentation.dashTelegraph.visible = alive
+    && combat.state === 'attack'
+    && combat.attackPhase === 'windup'
+    && combat.attackType === 'dashCleave'
+
+  if (!alive) {
+    const progress = Math.min(1, combat.deathElapsed / 1)
+    presentation.root.visible = progress < 1
+    presentation.body.rotation.x = progress * (Math.PI * 0.48)
+    presentation.body.position.y = Math.max(0.12, (1 - progress) * 0.2)
+    presentation.heavyTelegraph.visible = false
+    presentation.slamTelegraph.visible = false
+    presentation.dashTelegraph.visible = false
+    return
+  }
+
+  presentation.root.visible = true
+  presentation.body.scale.setScalar(combat.enraged ? 1.07 : 1)
+  presentation.body.rotation.set(0, 0, 0)
+  presentation.weapon.rotation.set(0.28, 0, 0)
+
+  // Poise-Broken Stagger Kneel Pose: Boss visibly drops to one knee & glows golden-vulnerable!
+  if (combat.poise && combat.poise.staggeredRemaining > 0) {
+    const wobble = Math.sin(elapsedTime * 15) * 0.08
+    presentation.body.position.y = -0.34
+    presentation.torso.rotation.set(0.42, wobble, wobble * 0.5)
+    presentation.leftLeg.rotation.x = -0.58
+    presentation.rightLeg.rotation.x = 0.52
+    presentation.leftArm.rotation.set(0.32, 0, 0.34)
+    presentation.rightArm.rotation.set(0.45, 0, -0.3)
+    presentation.bodyMaterial.emissive.setHex(0xffd24d)
+    presentation.bodyMaterial.emissiveIntensity = 0.92 + Math.sin(elapsedTime * 14) * 0.24
+    return
+  }
+
+  const moving = combat.state === 'chase' || combat.returningHome
+  const phase = elapsedTime * (combat.enraged ? 8.2 : 6.0)
+  const stride = moving ? Math.sin(phase) : 0
+
+  presentation.leftLeg.rotation.x = stride * 0.52
+  presentation.rightLeg.rotation.x = -stride * 0.52
+  presentation.leftArm.rotation.set(-stride * 0.32 - 0.15, 0, 0.14)
+  presentation.rightArm.rotation.set(stride * 0.25 - 0.22, 0, -0.14)
+  presentation.torso.rotation.set(moving ? 0.12 : 0.04, stride * 0.08, 0)
+  presentation.body.position.y = moving
+    ? Math.abs(Math.sin(phase)) * 0.08
+    : Math.sin(elapsedTime * 2.2) * 0.025
+  if (presentation.cape) {
+    presentation.cape.animate(elapsedTime, moving ? 0.8 : 0.15)
+    presentation.cape.rotation.x = 0.15 + (moving ? 0.28 : 0) + Math.sin(elapsedTime * 3.6) * 0.05
+  }
+
+  if (presentation.orbit) {
+    const charging = combat.attackPhase === 'windup'
+    const p = charging && combat.attackType ? Math.min(1, combat.timer / BOSS_ATTACKS[combat.attackType].windup) : 0
+    const recoil = combat.attackPhase === 'recovery' ? Math.max(0, 1 - combat.timer / 0.46) : 0
+    presentation.orbit.rotation.z = elapsedTime * (combat.enraged ? 0.74 : 0.4) + p * p * Math.PI / 2
+    if (boss.bossType === 'astralHierophant') {
+      presentation.body.position.y = 0.32 + 0.106 * Math.sin(elapsedTime * 2.14) + 0.2 * p - recoil * 0.125
+      presentation.torso.rotation.set(-0.08 * p + 0.22 * recoil, Math.sin(elapsedTime * 1.54) * 0.06, 0)
+      presentation.leftArm.rotation.set(-0.5 - 1.55 * p - recoil * 0.84, 0, -0.46 - p * 0.36)
+      presentation.rightArm.rotation.set(-0.21 - 0.76 * p, 0, 0.58 + 0.2 * p)
+      presentation.weapon.rotation.set(0.18 + 0.64 * p, 0, -0.48)
+      presentation.orbit.scale.setScalar(1 + 0.09 * p + 0.16 * recoil)
+      return
+    }
+    if (combat.attackType === 'magmaFissure' || combat.attackType === 'groundSlam') {
+      presentation.torso.rotation.x = -0.27 * p + 0.68 * recoil
+      presentation.leftArm.rotation.x = presentation.rightArm.rotation.x = -0.17 - 2.63 * p - 0.37 * recoil
+      presentation.body.position.y += p * 0.09 - 0.2 * recoil
+      return
+    }
+  }
+
+  if (combat.state === 'attack' && combat.attackType === 'heavyStrike') {
+    const p = Math.min(1, combat.timer / BOSS_ATTACKS.heavyStrike.windup)
+    presentation.torso.rotation.y = -0.58 * p
+    presentation.torso.rotation.x = -0.14 * p
+    presentation.rightArm.rotation.x = -2.25 * p - 0.2
+    presentation.weapon.rotation.x = 0.5 * p
+  } else if (combat.state === 'recovery' && combat.attackType === 'heavyStrike') {
+    const settle = Math.max(0, 1 - combat.timer / BOSS_ATTACKS.heavyStrike.recovery)
+    presentation.torso.rotation.y = 0.52 * settle
+    presentation.torso.rotation.x = 0.24 * settle
+    presentation.rightArm.rotation.x = 0.95 * settle - 0.2
+  } else if (combat.state === 'attack' && combat.attackType === 'groundSlam') {
+    const p = Math.min(1, combat.timer / BOSS_ATTACKS.groundSlam.windup)
+    presentation.torso.rotation.x = -0.26 * p
+    presentation.rightArm.rotation.x = -2.55 * p
+    presentation.leftArm.rotation.x = -2.1 * p
+    presentation.body.position.y = p * 0.18
+  } else if (combat.state === 'recovery' && combat.attackType === 'groundSlam') {
+    const settle = Math.max(0, 1 - combat.timer / BOSS_ATTACKS.groundSlam.recovery)
+    presentation.torso.rotation.x = 0.34 * settle
+    presentation.rightArm.rotation.x = 1.05 * settle
+    presentation.leftArm.rotation.x = 0.55 * settle
+  } else if (combat.state === 'attack' && (combat.attackType === 'dashCleave' || combat.attackType === 'flameWave')) {
+    const dur = combat.attackType === 'dashCleave'
+      ? BOSS_ATTACKS.dashCleave.windup
+      : BOSS_ATTACKS.flameWave.windup
+    const p = Math.min(1, combat.timer / dur)
+    presentation.torso.rotation.x = 0.22 * p
+    presentation.torso.rotation.y = -0.78 * p
+    presentation.rightArm.rotation.x = -1.65 * p
+    presentation.weapon.rotation.z = -0.65 * p
+  } else if (combat.state === 'recovery' && (combat.attackType === 'dashCleave' || combat.attackType === 'flameWave')) {
+    const dur = combat.attackType === 'dashCleave'
+      ? BOSS_ATTACKS.dashCleave.recovery
+      : BOSS_ATTACKS.flameWave.recovery
+    const settle = Math.max(0, 1 - combat.timer / dur)
+    presentation.torso.rotation.y = 0.85 * settle
+    presentation.rightArm.rotation.x = 0.8 * settle
+  }
+}
+
+function buildWarden(body: Group, palette: BossPalette): BossRig {
+  const { bodyMaterial, armorMaterial, bronzeTrim, furnaceMaterial } = palette
+  const boneMaterial = new MeshStandardMaterial({
+    color: 0xa88f74,
+    roughness: 0.86,
+    metalness: 0.08,
+  })
   // Massive armored legs (hip pivot at y=1.08)
   const leftLeg = createBossLeg(-0.36, 1.08, armorMaterial, bodyMaterial, bronzeTrim)
   const rightLeg = createBossLeg(0.36, 1.08, armorMaterial, bodyMaterial, bronzeTrim)
@@ -178,289 +484,7 @@ export function createBossPresentation(): BossPresentation {
   addMesh(weapon, new OctahedronGeometry(0.24, 0), furnaceMaterial, [0, 1.32, -0.34])
   addMesh(weapon, new ConeGeometry(0.14, 0.42, 5), bronzeTrim, [0, 1.8, 0])
 
-  // Enraged flame aura ring at boss feet
-  const enrageAura = new Mesh(
-    new TorusGeometry(1.18, 0.065, 6, 36),
-    new MeshBasicMaterial({
-      color: 0xff4d2a,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-    }),
-  )
-  enrageAura.rotation.x = Math.PI / 2
-  enrageAura.position.y = 0.03
-  enrageAura.visible = false
-  root.add(enrageAura)
-
-  // Overhead health bar
-  const healthBar = new Group()
-  const healthBarGeometry = new BoxGeometry(1, 1, 1)
-  const healthBarMaterial = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 })
-  const healthBarMesh = new InstancedMesh(healthBarGeometry, healthBarMaterial, 2)
-  const healthBarTransform = new Object3D()
-  healthBarMesh.setColorAt(0, new Color(0x171719))
-  healthBarMesh.setColorAt(1, new Color(0xb53c34))
-  setBoxTransform(healthBarTransform, 0, 0, 0, 2.66, 0.16, 0.04)
-  healthBarMesh.setMatrixAt(0, healthBarTransform.matrix)
-  setBoxTransform(healthBarTransform, 0, 0, 0.03, 2.54, 0.09, 0.05)
-  healthBarMesh.setMatrixAt(1, healthBarTransform.matrix)
-  healthBarMesh.instanceMatrix.needsUpdate = true
-  if (healthBarMesh.instanceColor) healthBarMesh.instanceColor.needsUpdate = true
-  healthBar.add(healthBarMesh)
-  healthBar.position.y = 3.62
-  root.add(healthBar)
-
-  // Telegraphs
-  const heavyArc = Math.acos(ASHEN_WARDEN_DEFINITION.heavyStrike.facingDot) * 2
-  const heavyStart = Math.PI / 2 - heavyArc / 2
-  const heavyMaterial = new MeshBasicMaterial({
-    color: 0xe59a71,
-    transparent: true,
-    opacity: 0.65,
-    depthWrite: false,
-    side: DoubleSide,
-  })
-  const slamMaterial = new MeshBasicMaterial({
-    color: 0xd46750,
-    transparent: true,
-    opacity: 0.5,
-    depthWrite: false,
-    side: DoubleSide,
-  })
-  const heavyTelegraph = new Mesh(
-    new RingGeometry(
-      ASHEN_WARDEN_DEFINITION.heavyStrike.range
-        + BARBARIAN_CLASS_DATA.colliderRadius
-        - 0.1,
-      ASHEN_WARDEN_DEFINITION.heavyStrike.range
-        + BARBARIAN_CLASS_DATA.colliderRadius,
-      36,
-      1,
-      heavyStart,
-      heavyArc,
-    ),
-    heavyMaterial,
-  )
-  heavyTelegraph.rotation.x = Math.PI / 2
-  heavyTelegraph.position.y = 0.04
-  root.add(heavyTelegraph)
-
-  const slamTelegraph = new Mesh(
-    new RingGeometry(
-      ASHEN_WARDEN_DEFINITION.groundSlam.range
-        + BARBARIAN_CLASS_DATA.colliderRadius
-        - 0.1,
-      ASHEN_WARDEN_DEFINITION.groundSlam.range
-        + BARBARIAN_CLASS_DATA.colliderRadius,
-      48,
-      1,
-    ),
-    slamMaterial,
-  )
-  slamTelegraph.rotation.x = Math.PI / 2
-  slamTelegraph.position.y = 0.045
-  root.add(slamTelegraph)
-
-  // Dash Cleave / Flame Wave forward crimson lane telegraph
-  const dashMaterial = new MeshBasicMaterial({
-    color: 0xff4638,
-    transparent: true,
-    opacity: 0.56,
-    depthWrite: false,
-    side: DoubleSide,
-  })
-  const dashGeo = new BoxGeometry(1.55, 0.025, 5.2)
-  dashGeo.translate(0, 0, 2.6)
-  const dashTelegraph = new Mesh(dashGeo, dashMaterial)
-  dashTelegraph.name = 'boss-dash-telegraph'
-  dashTelegraph.position.y = 0.044
-  dashTelegraph.visible = false
-  root.add(dashTelegraph)
-
-  markShadowCasters(body, 0.23)
-  return {
-    root,
-    body,
-    torso,
-    leftLeg,
-    rightLeg,
-    leftArm,
-    rightArm,
-    cape,
-    weapon,
-    enrageAura,
-    healthBar,
-    healthBarMesh,
-    healthBarTransform,
-    lastHealth: -1,
-    heavyTelegraph,
-    slamTelegraph,
-    dashTelegraph,
-    heavyMaterial,
-    slamMaterial,
-    dashMaterial,
-    bodyMaterial,
-    furnaceMaterial,
-  }
-}
-
-export function updateBossPresentation(
-  presentation: BossPresentation,
-  boss: BossEntityState,
-  elapsedTime = 0,
-): void {
-  const transform = boss.components.transform
-  const health = boss.components.health
-  const combat = boss.combat
-  const alive = !health.isDead
-
-  presentation.root.position.set(
-    transform.position.x,
-    transform.position.y,
-    transform.position.z,
-  )
-  presentation.root.rotation.y = transform.rotationY
-  presentation.healthBar.rotation.y = -transform.rotationY
-
-  if (health.current !== presentation.lastHealth) {
-    const fraction = Math.max(0, health.current / health.maximum)
-    setBoxTransform(
-      presentation.healthBarTransform,
-      -(1 - fraction) * 1.27,
-      0,
-      0.03,
-      2.54 * fraction,
-      0.09,
-      0.05,
-    )
-    presentation.healthBarMesh.setMatrixAt(1, presentation.healthBarTransform.matrix)
-    presentation.healthBarMesh.instanceMatrix.needsUpdate = true
-    presentation.lastHealth = health.current
-  }
-
-  presentation.healthBar.visible = alive
-  const slowed = combat.slowRemaining > 0
-  presentation.bodyMaterial.emissive.setHex(
-    slowed ? 0x3b8ec4 : combat.enraged ? 0xc8391f : 0x54211b,
-  )
-  presentation.bodyMaterial.emissiveIntensity = (combat.enraged ? 0.72 : slowed ? 0.45 : 0.14)
-    + Math.min(1, combat.hitFlashRemaining / 0.16) * 1.4
-  presentation.furnaceMaterial.emissiveIntensity = combat.enraged
-    ? 1.9 + Math.sin(elapsedTime * 10) * 0.35
-    : 1.15 + Math.sin(elapsedTime * 3.5) * 0.18
-
-  presentation.enrageAura.visible = alive && combat.enraged
-  if (presentation.enrageAura.visible) {
-    const pulse = 1 + Math.sin(elapsedTime * 7.5) * 0.08
-    presentation.enrageAura.scale.set(pulse, pulse, 1)
-  }
-
-  presentation.heavyMaterial.opacity = 0.52 + Math.sin(combat.timer * 18) * 0.13
-  presentation.slamMaterial.opacity = 0.42 + Math.sin(combat.timer * 15) * 0.16
-  presentation.dashMaterial.opacity = 0.5 + Math.sin(combat.timer * 20) * 0.16
-  presentation.heavyTelegraph.visible = alive
-    && combat.state === 'attack'
-    && combat.attackPhase === 'windup'
-    && combat.attackType === 'heavyStrike'
-  presentation.slamTelegraph.visible = alive
-    && combat.state === 'attack'
-    && combat.attackPhase === 'windup'
-    && combat.attackType === 'groundSlam'
-  presentation.dashTelegraph.visible = alive
-    && combat.state === 'attack'
-    && combat.attackPhase === 'windup'
-    && (combat.attackType === 'dashCleave' || combat.attackType === 'flameWave')
-  if (presentation.dashTelegraph.visible) {
-    const isWave = combat.attackType === 'flameWave'
-    presentation.dashMaterial.color.setHex(isWave ? 0xff9438 : 0xff3b3b)
-    presentation.dashTelegraph.scale.set(isWave ? 2.1 : 1, 1, isWave ? 1.25 : 1)
-  }
-
-  if (!alive) {
-    const progress = Math.min(1, combat.deathElapsed / 1)
-    presentation.root.visible = progress < 1
-    presentation.body.rotation.x = progress * (Math.PI * 0.48)
-    presentation.body.position.y = Math.max(0.12, (1 - progress) * 0.2)
-    presentation.heavyTelegraph.visible = false
-    presentation.slamTelegraph.visible = false
-    presentation.dashTelegraph.visible = false
-    return
-  }
-
-  presentation.root.visible = true
-  presentation.body.scale.setScalar(combat.enraged ? 1.07 : 1)
-  presentation.body.rotation.set(0, 0, 0)
-  presentation.weapon.rotation.set(0.28, 0, 0)
-
-  // Poise-Broken Stagger Kneel Pose: Boss visibly drops to one knee & glows golden-vulnerable!
-  if (combat.poise && combat.poise.staggeredRemaining > 0) {
-    const wobble = Math.sin(elapsedTime * 15) * 0.08
-    presentation.body.position.y = -0.34
-    presentation.torso.rotation.set(0.42, wobble, wobble * 0.5)
-    presentation.leftLeg.rotation.x = -0.58
-    presentation.rightLeg.rotation.x = 0.52
-    presentation.leftArm.rotation.set(0.32, 0, 0.34)
-    presentation.rightArm.rotation.set(0.45, 0, -0.3)
-    presentation.bodyMaterial.emissive.setHex(0xffd24d)
-    presentation.bodyMaterial.emissiveIntensity = 0.92 + Math.sin(elapsedTime * 14) * 0.24
-    return
-  }
-
-  const moving = combat.state === 'chase' || combat.returningHome
-  const phase = elapsedTime * (combat.enraged ? 8.2 : 6.0)
-  const stride = moving ? Math.sin(phase) : 0
-
-  presentation.leftLeg.rotation.x = stride * 0.52
-  presentation.rightLeg.rotation.x = -stride * 0.52
-  presentation.leftArm.rotation.set(-stride * 0.32 - 0.15, 0, 0.14)
-  presentation.rightArm.rotation.set(stride * 0.25 - 0.22, 0, -0.14)
-  presentation.torso.rotation.set(moving ? 0.12 : 0.04, stride * 0.08, 0)
-  presentation.body.position.y = moving
-    ? Math.abs(Math.sin(phase)) * 0.08
-    : Math.sin(elapsedTime * 2.2) * 0.025
-  presentation.cape.animate(elapsedTime, moving ? 0.8 : 0.15)
-  presentation.cape.rotation.x = 0.15 + (moving ? 0.28 : 0) + Math.sin(elapsedTime * 3.6) * 0.05
-
-  if (combat.state === 'attack' && combat.attackType === 'heavyStrike') {
-    const p = Math.min(1, combat.timer / ASHEN_WARDEN_DEFINITION.heavyStrike.windup)
-    presentation.torso.rotation.y = -0.58 * p
-    presentation.torso.rotation.x = -0.14 * p
-    presentation.rightArm.rotation.x = -2.25 * p - 0.2
-    presentation.weapon.rotation.x = 0.5 * p
-  } else if (combat.state === 'recovery' && combat.attackType === 'heavyStrike') {
-    const settle = Math.max(0, 1 - combat.timer / ASHEN_WARDEN_DEFINITION.heavyStrike.recovery)
-    presentation.torso.rotation.y = 0.52 * settle
-    presentation.torso.rotation.x = 0.24 * settle
-    presentation.rightArm.rotation.x = 0.95 * settle - 0.2
-  } else if (combat.state === 'attack' && combat.attackType === 'groundSlam') {
-    const p = Math.min(1, combat.timer / ASHEN_WARDEN_DEFINITION.groundSlam.windup)
-    presentation.torso.rotation.x = -0.26 * p
-    presentation.rightArm.rotation.x = -2.55 * p
-    presentation.leftArm.rotation.x = -2.1 * p
-    presentation.body.position.y = p * 0.18
-  } else if (combat.state === 'recovery' && combat.attackType === 'groundSlam') {
-    const settle = Math.max(0, 1 - combat.timer / ASHEN_WARDEN_DEFINITION.groundSlam.recovery)
-    presentation.torso.rotation.x = 0.34 * settle
-    presentation.rightArm.rotation.x = 1.05 * settle
-    presentation.leftArm.rotation.x = 0.55 * settle
-  } else if (combat.state === 'attack' && (combat.attackType === 'dashCleave' || combat.attackType === 'flameWave')) {
-    const dur = combat.attackType === 'dashCleave'
-      ? ASHEN_WARDEN_DEFINITION.dashCleave.windup
-      : ASHEN_WARDEN_DEFINITION.flameWave.windup
-    const p = Math.min(1, combat.timer / dur)
-    presentation.torso.rotation.x = 0.22 * p
-    presentation.torso.rotation.y = -0.78 * p
-    presentation.rightArm.rotation.x = -1.65 * p
-    presentation.weapon.rotation.z = -0.65 * p
-  } else if (combat.state === 'recovery' && (combat.attackType === 'dashCleave' || combat.attackType === 'flameWave')) {
-    const dur = combat.attackType === 'dashCleave'
-      ? ASHEN_WARDEN_DEFINITION.dashCleave.recovery
-      : ASHEN_WARDEN_DEFINITION.flameWave.recovery
-    const settle = Math.max(0, 1 - combat.timer / dur)
-    presentation.torso.rotation.y = 0.85 * settle
-    presentation.rightArm.rotation.x = 0.8 * settle
-  }
+  return { torso, leftLeg, rightLeg, leftArm, rightArm, cape, weapon }
 }
 
 function createBossLeg(

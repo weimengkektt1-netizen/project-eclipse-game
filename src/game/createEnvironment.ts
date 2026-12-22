@@ -1,3 +1,5 @@
+import { createRouteStage } from './visuals/routeStage'
+import { disposeObject3D } from './visuals/sceneResources'
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -77,11 +79,28 @@ interface AnimatedLight {
   phase: number
 }
 
-export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentController {
+export function createEnvironment(host: Scene, world: ArenaWorld, id: DungeonId = 'gloamSanctum') {
+  const root = new Group()
+  root.name = 'terrain-' + id
+  host.add(root)
+  const environment = id === 'gloamSanctum'
+    ? createCathedral(host, root, world)
+    : createRouteStage(host, root, id, world)
+  return {
+    ...environment,
+    id,
+    dispose() {
+      host.remove(root)
+      disposeObject3D(root)
+    },
+  }
+}
+
+function createCathedral(host: Scene, scene: Group, world: ArenaWorld): EnvironmentController {
   const backgroundColor = new Color(0x111a26)
   const fog = new FogExp2(0x111a26, 0.0185)
-  scene.background = backgroundColor
-  scene.fog = fog
+  host.background = backgroundColor
+  host.fog = fog
 
   // 1. Cinematic Three-Point Cathedral Lighting (Cool Moonlit Key + Silver Rim + Warm Fire Fill)
   const hemiLight = new HemisphereLight(0xcce0f5, 0x262c3d, 1.48)
@@ -123,11 +142,6 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
   const vfxTex = getCombatVfxTextures()
 
   // 2. Seamless High-Res PBR Cathedral Flagstone Main Floor (no dark void cracks!)
-  if (stoneTex) {
-    stoneTex.floorMap.repeat.set(9, 9)
-    stoneTex.floorBump.repeat.set(9, 9)
-    stoneTex.floorRoughness.repeat.set(9, 9)
-  }
   const mainFloorMat = new MeshStandardMaterial({
     color: 0xa4b0c4,
     map: stoneTex?.floorMap ?? null,
@@ -493,7 +507,7 @@ function createAccentTileInstances(world: ArenaWorld, random: () => number): Ins
 }
 
 function createOuterCathedralArchitecture(
-  scene: Scene,
+  scene: Group,
   wallMat: MeshStandardMaterial,
   brassMat: MeshStandardMaterial,
   random: () => number,
@@ -727,7 +741,7 @@ function createRockInstances(world: ArenaWorld, random: () => number): InstanceS
 }
 
 function createShrine(
-  scene: Scene,
+  scene: Group,
   obstacle: ArenaObstacle | undefined,
   brassMat: MeshStandardMaterial,
 ): { ringA: Mesh; ringB: Mesh; shard: Mesh } | null {
@@ -808,7 +822,7 @@ function createShrine(
 }
 
 function createBrazier(
-  scene: Scene,
+  scene: Group,
   x: number,
   z: number,
   radius: number,
@@ -922,7 +936,7 @@ function createFloorMarkings(): LineSegments {
 }
 
 function addInstances(
-  scene: Scene,
+  scene: Group,
   geometry: BufferGeometry,
   material: MeshStandardMaterial,
   instances: readonly InstanceSpec[],

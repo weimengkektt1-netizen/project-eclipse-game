@@ -1,5 +1,5 @@
 import type { ClassSkillId } from '../simulation/classes'
-import type { EntityId, PlanarDirection, PlayerClassId, SkillActionSlot } from '../simulation/types'
+import type { BossAttackType, EntityId, PlanarDirection, PlayerClassId, SkillActionSlot } from '../simulation/types'
 
 export type CombatAudioCue =
   | 'attack-swing-light'
@@ -147,6 +147,6 @@ export type CombatEvent =
   | {
     type: 'bossTelegraph'
     bossId: EntityId
-    attackType: 'heavyStrike' | 'groundSlam' | 'dashCleave' | 'flameWave'
+    attackType: BossAttackType
     audioCue: 'boss-telegraph'
   }

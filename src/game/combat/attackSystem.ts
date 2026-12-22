@@ -1,3 +1,5 @@
+import { movePlayerWithinArena } from '../collision'
+import type { ArenaWorld } from '../world'
 import { getClassDefinition } from '../simulation/classes'
 import { allocateEffectId } from '../simulation/gameState'
 import { applyDamage, applyLifeOnKill, applyPoiseDamage, getSentinelHitZone, resolvePlayerCrit } from './damageSystem'
@@ -61,6 +63,7 @@ export function updateBasicAttack(
   deltaSeconds: number,
   emit: (event: CombatEvent) => void,
   critRandom: () => number = Math.random,
+  world?: ArenaWorld,
 ): void {
   const attack = player.combat.basicAttack
   const delta = Math.max(0, deltaSeconds)
@@ -86,7 +89,7 @@ export function updateBasicAttack(
     && canAttack
   ) {
     attack.queuedInput = false
-    startAttack(state, player, emit)
+    startAttack(state, player, emit, world)
   }
 
   advanceAttack(state, player, delta, emit, critRandom)
@@ -113,6 +116,7 @@ function startAttack(
   state: GameState,
   player: PlayerEntityState,
   emit: (event: CombatEvent) => void,
+  world?: ArenaWorld,
 ): void {
   const attack = player.combat.basicAttack
   let stage: 1 | 2 | 3 = 1
@@ -151,8 +155,12 @@ function startAttack(
       const desiredStop = player.components.collider.radius + bestTarget.components.collider.radius + 0.55
       if (bestDist > desiredStop) {
         const lunge = Math.min(0.85, bestDist - desiredStop)
-        pPos.x += (dx / bestDist) * lunge
-        pPos.z += (dz / bestDist) * lunge
+        const direction = { x: dx / bestDist, z: dz / bestDist }
+        if (world) movePlayerWithinArena(pPos, direction, lunge, world)
+        else {
+          pPos.x += direction.x * lunge
+          pPos.z += direction.z * lunge
+        }
       }
     }
   }

@@ -1,5 +1,5 @@
 import { movePlayerWithinArena } from '../collision'
-import { ASHEN_WARDEN_DEFINITION } from '../simulation/ashenWarden'
+import { BOSS_ATTACKS, castAngles, hitsBossLane, nextBossAttack } from '../simulation/dungeonBosses'
 import type { ArenaWorld } from '../world'
 import { resolveHostileStrike } from './damageSystem'
 import type { CombatEvent } from './types'
@@ -19,21 +19,21 @@ export function updateBoss(
 ): void {
   const combat = boss.combat
   const delta = Math.max(0, deltaSeconds)
-  const definition = ASHEN_WARDEN_DEFINITION
+  const definition = BOSS_ATTACKS
   combat.hitFlashRemaining = Math.max(0, combat.hitFlashRemaining - delta)
   combat.slowRemaining = Math.max(0, combat.slowRemaining - delta)
+  if (boss.components.health.isDead || combat.state === 'dead') {
+    combat.state = 'dead'
+    combat.deathElapsed = Math.min(1, combat.deathElapsed + delta)
+    return
+  }
+
   if (combat.poise) {
     if (combat.poise.staggeredRemaining > 0) {
       combat.poise.staggeredRemaining = Math.max(0, combat.poise.staggeredRemaining - delta)
       return
     }
     combat.poise.current = Math.max(0, combat.poise.current - delta * 8)
-  }
-
-  if (boss.components.health.isDead || combat.state === 'dead') {
-    combat.state = 'dead'
-    combat.deathElapsed = Math.min(1, combat.deathElapsed + delta)
-    return
   }
 
   combat.attackCooldownRemaining = Math.max(0, combat.attackCooldownRemaining - delta)
@@ -182,23 +182,28 @@ export function updateBoss(
               }
             }
           }
-        } else if (attack === 'flameWave') {
+        } else if (attack === 'magmaFissure' || attack === 'astralCross') {
+          // Resolve the union once. Crossing two lanes near the origin cannot double-hit.
+          if (hitsBossLane(boss, attack, playerPosition, player.components.collider.radius)) {
+            resolveHostileStrike(boss, player, scaledDmg, false, emit)
+          }
+        } else if (attack === 'flameWave' || attack === 'starBurst') {
           const baseAngle = Math.atan2(combat.attackDirection.x, combat.attackDirection.z)
-          const spreadRad = (22 * Math.PI) / 180
-          for (const offset of [-spreadRad, 0, spreadRad]) {
+          const radius = attack === 'starBurst' ? definition.starBurst.originRadius : 1.05
+          for (const offset of castAngles(attack, combat.empoweredCast)) {
             const a = baseAngle + offset
             const dirX = Math.sin(a)
             const dirZ = Math.cos(a)
             emit({
               type: 'enemyProjectileCast',
               enemyId: boss.id,
-              x: bossPosition.x + dirX * 1.05,
-              z: bossPosition.z + dirZ * 1.05,
+              x: bossPosition.x + dirX * radius,
+              z: bossPosition.z + dirZ * radius,
               dirX,
               dirZ,
-              speed: definition.flameWave.projectileSpeed,
+              speed: definition[attack].projectileSpeed,
               damage: scaledDmg,
-              range: definition.flameWave.range + 2.5,
+              range: definition[attack].range + 2.5,
               audioCue: 'bolt-cast',
             })
           }
@@ -233,6 +238,17 @@ export function updateBoss(
     return
   }
 
+  const mage = boss.bossType === 'astralHierophant'
+  if (combat.attackCooldownRemaining === 0) {
+    if (mage && combat.nextAttack === 'groundSlam'
+      && distance > definition.groundSlam.range + player.components.collider.radius) {
+      combat.nextAttack = 'flameWave'
+    }
+    if (boss.bossType === 'moltenColossus' && distance > 5.8
+      && (combat.nextAttack === 'heavyStrike' || combat.nextAttack === 'groundSlam')) {
+      combat.nextAttack = 'dashCleave'
+    }
+  }
   const attackDefinition = definition[combat.nextAttack]
   const attackDistance = attackDefinition.range + player.components.collider.radius
   if (distance <= attackDistance && combat.attackCooldownRemaining === 0) {
@@ -240,7 +256,16 @@ export function updateBoss(
     return
   }
 
-  if (distance > attackDistance) {
+  // Drift sideways between casts. Lock the pose and direction as soon as the warning appears.
+  if (mage && distance <= attackDistance && distance > 0.05 && combat.attackCooldownRemaining > 0) {
+    const side = combat.nextAttack === 'astralCross' ? 1 : -1
+    boss.components.transform.rotationY = Math.atan2(dx, dz)
+    moveDirection.x = side * dz / distance
+    moveDirection.z = -side * dx / distance
+    world.playerRadius = boss.components.collider.radius
+    const speed = combat.slowRemaining > 0 ? 0.8 : combat.enraged ? 2.1 : 1.48
+    movePlayerWithinArena(bossPosition, moveDirection, delta * speed, world)
+  } else if (distance > attackDistance) {
     moveDirection.x = distance > 1e-6 ? dx / distance : 0
     moveDirection.z = distance > 1e-6 ? dz / distance : 0
     boss.components.transform.rotationY = Math.atan2(moveDirection.x, moveDirection.z)
@@ -278,21 +303,8 @@ function startBossAttack(
     combat.attackDirection.x,
     combat.attackDirection.z,
   )
-  if (combat.enraged) {
-    combat.nextAttack = attackType === 'heavyStrike'
-      ? 'flameWave'
-      : attackType === 'flameWave'
-        ? 'groundSlam'
-        : attackType === 'groundSlam'
-          ? 'dashCleave'
-          : 'heavyStrike'
-  } else {
-    combat.nextAttack = attackType === 'heavyStrike'
-      ? 'groundSlam'
-      : attackType === 'groundSlam'
-        ? 'dashCleave'
-        : 'heavyStrike'
-  }
+  combat.empoweredCast = combat.enraged
+  combat.nextAttack = nextBossAttack(boss, attackType)
   emit({
     type: 'bossTelegraph',
     bossId: boss.id,
@@ -310,7 +322,7 @@ function canBossHitPlayer(
   const dx = player.components.transform.position.x - boss.components.transform.position.x
   const dz = player.components.transform.position.z - boss.components.transform.position.z
   const distanceSquared = dx * dx + dz * dz
-  const attack = ASHEN_WARDEN_DEFINITION[attackType]
+  const attack = BOSS_ATTACKS[attackType]
   const range = attack.range + player.components.collider.radius
   if (distanceSquared > range * range) return false
   if (attackType === 'groundSlam') return true
@@ -318,7 +330,7 @@ function canBossHitPlayer(
   const distance = Math.sqrt(distanceSquared)
   return distance <= 1e-6
     || (dx * boss.combat.attackDirection.x + dz * boss.combat.attackDirection.z) / distance
-      >= ASHEN_WARDEN_DEFINITION.heavyStrike.facingDot
+      >= BOSS_ATTACKS.heavyStrike.facingDot
 }
 
 function cancelBossAttack(boss: BossEntityState['combat']): void {

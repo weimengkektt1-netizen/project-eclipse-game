@@ -75,6 +75,7 @@ export function createAshenWardenEntity(
       attackPhase: 'none',
       attackDirection: { x: 0, z: 1 },
       nextAttack: 'heavyStrike',
+      empoweredCast: false,
       strikeResolved: false,
       hitFlashRemaining: 0,
       slowRemaining: 0,

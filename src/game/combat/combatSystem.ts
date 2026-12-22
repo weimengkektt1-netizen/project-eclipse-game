@@ -1,3 +1,4 @@
+import { safeSpawn } from '../collision'
 import { getClassDefinition } from '../simulation/classes'
 import { createEnemyEntity } from '../simulation/enemies'
 import { allocateEffectId, allocateEntityId, getPlayerEntity } from '../simulation/gameState'
@@ -182,7 +183,7 @@ export class CombatSystem {
           const rid = allocateEntityId(state)
           const sx = Math.max(-10, Math.min(10, event.x + r.ox))
           const sz = Math.max(-10.5, Math.min(10, event.z + r.oz))
-          const guardEnemy = createEnemyEntity(rid, r.type, { x: sx, z: sz })
+          const guardEnemy = createEnemyEntity(rid, r.type, safeSpawn(sx, sz, 0.5, this.enemyWorld))
           const scaledHp = Math.round(guardEnemy.components.health.maximum * 0.55)
           guardEnemy.components.health.maximum = scaledHp
           guardEnemy.components.health.current = scaledHp
@@ -318,7 +319,7 @@ export class CombatSystem {
       this.playerWorld,
       emitWithResource,
     )
-    updateBasicAttack(state, player, input.attackPressed, delta, emitWithResource, this.critRandom)
+    updateBasicAttack(state, player, input.attackPressed, delta, emitWithResource, this.critRandom, this.playerWorld)
     updateProjectiles(state, this.playerWorld, delta, emitWithResource, this.critRandom)
     updateAreaEffects(state, delta, emitWithResource, this.critRandom)
 

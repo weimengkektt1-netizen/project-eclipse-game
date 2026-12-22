@@ -1,7 +1,7 @@
 import { createAshenReaverEliteEntity } from '../simulation/ashenReaverElite'
 import { assignEliteAffix } from '../combat/eliteAffixes'
 import { createEnemyEntity } from '../simulation/enemies'
-import { createAshenWardenEntity } from '../simulation/ashenWarden'
+import { createDungeonBoss } from '../simulation/dungeonBosses'
 import { allocateEntityId, getPlayerEntity } from '../simulation/gameState'
 import type { GameState } from '../simulation/types'
 import type { DungeonWorldRuntime } from './dungeonWorld'
@@ -63,7 +63,10 @@ export function updateDungeonFlow(
       return
 
     case 'elite':
-      if (isEntityDefeated(game, dungeon.eliteEnemyId)) {
+      if (
+        isEntityDefeated(game, dungeon.eliteEnemyId)
+        && (dungeon.escortId === null || isEntityDefeated(game, dungeon.escortId))
+      ) {
         dungeon.phase = 'eliteCleared'
         openGate(dungeon, world, 'bossGate')
       }
@@ -72,7 +75,9 @@ export function updateDungeonFlow(
     case 'eliteCleared':
       if (playerZ <= DUNGEON_THRESHOLDS.bossStartZ) {
         const id = allocateEntityId(game)
-        const boss = createAshenWardenEntity(id)
+        const boss = createDungeonBoss(dungeon.id, id)
+        // The opening title leaves the screen before the first telegraph begins.
+        boss.combat.attackCooldownRemaining = 1.82
         const bmMult = dungeon.bloodMoon ? BLOOD_MOON_MODIFIER.enemyHealthMultiplier : 1
         scaleHostileHealth(boss.components.health, getDungeonRoute(dungeon.id).bossHealthMultiplier * bmMult)
         game.entities.set(id, boss)
@@ -83,11 +88,22 @@ export function updateDungeonFlow(
 
     case 'boss':
       if (isEntityDefeated(game, dungeon.bossEntityId)) {
+        endBossEncounter(game)
         dungeon.phase = 'complete'
         openGate(dungeon, world, 'exitGate')
       }
       return
   }
+}
+
+// Dismiss living summons without awarding kills. Keep defeated entities until rewards are granted.
+export function endBossEncounter(game: GameState): void {
+  for (const [id, entity] of game.entities) {
+    if (entity.kind === 'enemy' && !entity.components.health.isDead) game.entities.delete(id)
+  }
+  game.lockedTargetId = null
+  game.projectiles = game.projectiles.filter(effect => effect.ownerId === game.playerId)
+  game.areaEffects = game.areaEffects.filter(effect => effect.ownerId === game.playerId)
 }
 
 function spawnNormalWave(game: GameState, dungeon: DungeonState): void {

@@ -166,3 +166,18 @@ function resolveBox(
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value))
 }
+
+/** Project a scripted spawn into the closest clear patch, without pushing it outside the level. */
+export function safeSpawn(x: number, z: number, radius: number, world: ArenaWorld): MutablePlanarPosition {
+  if (!isPointBlockedByArena(x, z, radius, world)) return { x, z }
+  for (let step = 1; step <= 28; step++) {
+    const r = step * 0.42
+    for (let direction = 0; direction < 16; direction++) {
+      const theta = direction * Math.PI / 8
+      const sx = x + r * Math.cos(theta)
+      const sz = z + r * Math.sin(theta)
+      if (!isPointBlockedByArena(sx, sz, radius, world)) return { x: sx, z: sz }
+    }
+  }
+  return resolvePosition(x, z, { ...world, playerRadius: radius })
+}

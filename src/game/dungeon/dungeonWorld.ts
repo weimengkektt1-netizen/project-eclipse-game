@@ -4,6 +4,7 @@ import type { DungeonGateId } from './types'
 
 export interface DungeonWorldRuntime {
   collisionWorld: ArenaWorld
+  setLayout(baseWorld: ArenaWorld): void
   openGate(id: DungeonGateId): void
   /** Restores every gate collider for a fresh run. */
   closeAllGates(): void
@@ -25,13 +26,18 @@ export function createDungeonWorld(baseWorld: ArenaWorld): DungeonWorldRuntime {
 
   const obstacles = [...baseWorld.obstacles, ...gateObstacles.values()]
   const collisionWorld: ArenaWorld = {
-    bounds: baseWorld.bounds,
+    bounds: { ...baseWorld.bounds },
     playerRadius: baseWorld.playerRadius,
     obstacles,
   }
 
   return {
     collisionWorld,
+    setLayout(layout) {
+      // Enemy, boss, player and projectile movement retain references to this same array.
+      obstacles.splice(0, obstacles.length, ...layout.obstacles, ...gateObstacles.values())
+      Object.assign(collisionWorld.bounds, layout.bounds)
+    },
     openGate(id) {
       const obstacle = gateObstacles.get(id)
       if (!obstacle) throw new Error(`Unknown dungeon gate "${id}".`)

@@ -30,7 +30,9 @@ function createCanvas(width: number, height = width): HTMLCanvasElement | null {
  * roughness, royal gilded runner carpet, drifting volumetric mist, and runic barrier)
  * with zero external dependencies. Returns null in headless Node tests.
  */
+let cachedStone: GothicStoneTextureSet | null = null
 export function createGothicStoneTextures(): GothicStoneTextureSet | null {
+  if (cachedStone) return cachedStone
   const size = 512
   const floorColorCanvas = createCanvas(size)
   const floorBumpCanvas = createCanvas(size)
@@ -362,7 +364,7 @@ export function createGothicStoneTextures(): GothicStoneTextureSet | null {
     return tex
   }
 
-  return {
+  cachedStone = {
     floorMap: wrapTex(floorColorCanvas, true),
     floorBump: wrapTex(floorBumpCanvas, false),
     floorRoughness: wrapTex(floorRoughCanvas, false),
@@ -373,6 +375,10 @@ export function createGothicStoneTextures(): GothicStoneTextureSet | null {
     mistMap: wrapTex(mistCanvas, true),
     barrierMap: wrapTex(barrierCanvas, true),
   }
+  for (const map of [cachedStone.floorMap, cachedStone.floorBump, cachedStone.floorRoughness]) {
+    map.repeat.set(9, 9)
+  }
+  return cachedStone
 }
 
 export interface ArmorMetalTextureSet {

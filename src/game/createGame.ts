@@ -33,7 +33,7 @@ import { AmbientWeatherSystem } from './visuals/ambientWeather'
 import { getEliteAffixDef } from './combat/eliteAffixes'
 import { createGemRevealOverlay } from './ui/gemRevealOverlay'
 import { KeyboardInput } from './input'
-import { ARENA_WORLD } from './world'
+import { worldForDungeon } from './dungeon/terrain'
 import { TouchControls } from './touchControls'
 import { allocateEffectId, allocateEntityId, createGameState, getPlayerEntity, resetGameState } from './simulation/gameState'
 import { createEnemyEntity } from './simulation/enemies'
@@ -275,6 +275,7 @@ interface DebugState {
     position: { x: number; y: number; z: number }
     state: string
     enraged: boolean
+    type: string
     attackType: string | null
     attackPhase: string
     returningHome: boolean
@@ -940,7 +941,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   renderer.info.autoReset = false
 
   const scene = new Scene()
-  const environment = createEnvironment(scene, ARENA_WORLD)
+  const initialTerrain = worldForDungeon(roster.selectedDungeon)
+  let environment = createEnvironment(scene, initialTerrain, roster.selectedDungeon)
   const syncShadows = (): void => setMoonShadows(
     renderer, environment.moonlight, roster.settings.renderQuality, window.matchMedia('(pointer: coarse)').matches,
   )
@@ -959,7 +961,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   applyDerivedStats(playerEntity, derivedStats, true)
 
   const dungeonState = createDungeonState(roster.selectedDungeon, Boolean(roster.bloodMoon))
-  const dungeonWorld = createDungeonWorld(ARENA_WORLD)
+  const dungeonWorld = createDungeonWorld(initialTerrain)
   const dungeonPresentation: DungeonPresentation = createDungeonPresentation(scene)
   let dungeonShrines = createDungeonShrines(randomSource)
   const shrinePresentation = new ShrinePresentation(scene)
@@ -1063,12 +1065,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const enemyPresentations = new Map<EntityId, EnemyPresentation>()
   let bossPresentation: BossPresentation | null = null
+  let visibleBossId: number | null = null
   const floatingText = new FloatingCombatText(shell)
   const combatSystem = new CombatSystem(dungeonWorld.collisionWorld)
 
   const syncDungeonPresentationMeta = (): void => {
     const route = getDungeonRoute(roster.selectedDungeon)
     const isBloodMoon = Boolean(roster.bloodMoon)
+    if (environment.id !== route.id) {
+      const terrain = worldForDungeon(route.id)
+      environment.dispose()
+      dungeonWorld.setLayout(terrain)
+      environment = createEnvironment(scene, terrain, route.id)
+      syncShadows()
+    }
     environment.setAtmosphere(route.id, isBloodMoon)
     ambientWeather.setAtmosphere(route.id, isBloodMoon)
     combatSystem.setHostileDamageMultiplier(
@@ -1081,7 +1091,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const notifications = createNotifications(shell)
   const gemRevealOverlay = createGemRevealOverlay(shell)
-  const minimap = createTacticalMinimap(shell, ARENA_WORLD)
+  const minimap = createTacticalMinimap(shell, dungeonWorld.collisionWorld)
   const killStreak = createKillStreakState()
   const styleRank = createStyleRankState()
   const endlessRift = createEndlessRiftState()
@@ -1108,7 +1118,6 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let merchantState = createMerchantState()
   let activeChamberOath: ChamberOathId | null = null
   let chamberChoicePrompted = false
-  let bloodTrialEscortSpawned = false
   let bossIntroShown = false
   let bossIntroRemaining = 0
   let grantedCombatBlessing = false
@@ -1243,6 +1252,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       scene.remove(bossPresentation.root)
       disposeObject3D(bossPresentation.root)
       bossPresentation = null
+      visibleBossId = null
     }
   }
 
@@ -1644,7 +1654,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           const gemDef = LEGENDARY_GEMS[gem.gemId]
           audioEngine.play('rare-drop')
           floatingText.spawn({ x: event.x, y: 0.4, z: event.z }, `${gemDef.zhName}!`, 'banner')
-          notifications.notify('LEGENDARY GEM FOUND', 'legendary', `${gemDef.zhName} (${gemDef.name}) · 按 [G] 镶嵌`)
+          notifications.notify('发现传奇宝石', 'legendary', `${gemDef.zhName} (${gemDef.name}) · 可在宝石页镶嵌`)
         }
         if (event.amount > 0) requestSave('checkpoint')
         return
@@ -1657,22 +1667,22 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         runLevelsGained += event.level - event.previousLevel
         syncDerivedStats(true)
         audioEngine.play('level-up')
-        floatingText.spawn(playerEntity.components.transform.position, `LEVEL ${event.level}!`, 'banner')
+        floatingText.spawn(playerEntity.components.transform.position, `升至 ${event.level} 级!`, 'banner')
         notifications.notify(
-          `LEVEL ${event.level}`,
+          `升至 ${event.level} 级`,
           'level',
-          `Vitality ${derivedStats.maxHealth} · Damage +${derivedStats.damagePercent}%`,
+          `生命 ${derivedStats.maxHealth} · 伤害 +${derivedStats.damagePercent}%`,
         )
         requestSave('levelUp')
         return
       case 'lootDropped':
         if (event.drop.item.rarity === 'legendary') {
           audioEngine.play('rare-drop')
-          floatingText.spawn({ x: event.drop.x, y: 0.2, z: event.drop.z }, 'LEGENDARY!', 'banner')
-          notifications.notify('LEGENDARY DROP', 'legendary', event.drop.item.name)
+          floatingText.spawn({ x: event.drop.x, y: 0.2, z: event.drop.z }, '传奇装备！', 'banner')
+          notifications.notify('传奇装备掉落', 'legendary', event.drop.item.name)
         } else if (event.drop.item.rarity === 'rare') {
           audioEngine.play('rare-drop')
-          notifications.notify('RARE DROP', 'rare', event.drop.item.name)
+          notifications.notify('稀有装备掉落', 'rare', event.drop.item.name)
         }
         return
       case 'itemPickedUp':
@@ -1681,7 +1691,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           event.item.rarity === 'rare' || event.item.rarity === 'legendary' ? 'rare-drop' : 'pickup',
         )
         notifications.notify(
-          event.item.rarity === 'legendary' ? 'LEGENDARY ACQUIRED' : 'ITEM ACQUIRED',
+          event.item.rarity === 'legendary' ? '拾取传奇装备' : '拾取装备',
           event.item.rarity as NotificationTone,
           event.item.name,
         )
@@ -1689,9 +1699,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         return
       case 'inventoryFull':
         notifications.notify(
-          'INVENTORY FULL',
+          '背包已满',
           'warning',
-          `${event.item.name} left on ground`,
+          `${event.item.name} 留在原地`,
         )
         return
     }
@@ -1770,7 +1780,6 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     merchantState = createMerchantState()
     activeChamberOath = null
     chamberChoicePrompted = false
-    bloodTrialEscortSpawned = false
     bossIntroShown = false
     bossIntroRemaining = 0
     bossIntroBanner.hidden = true
@@ -1859,7 +1868,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     requestSave('settings')
     void flushSave()
     const route = getDungeonRoute(nextDungeon)
-    notifications.notify(route.name, 'info', route.subtitle)
+    notifications.notify(route.zhName, 'info', route.zhSubtitle)
   }
 
   const toggleBloodMoon = (enabled: boolean): void => {
@@ -2150,12 +2159,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     onStartEndlessRift: () => {
       audioEngine.play('boss-horn')
       restartRun()
-      startEndlessRift(gameState, endlessRift, dungeonWorld, Boolean(roster.bloodMoon))
       dungeonState.openedGates.combatGate = true
       dungeonState.openedGates.bossGate = true
       dungeonState.openedGates.exitGate = true
       playerEntity.components.transform.position.x = 0
       playerEntity.components.transform.position.z = 2.0
+      startEndlessRift(gameState, endlessRift, dungeonWorld, Boolean(roster.bloodMoon))
       syncPlayerPresentation()
       notifications.notify('无尽暗蚀裂隙开启', 'legendary', '全场地封印解除 · 第 1 层已刷新，每 3 层降临裂隙首领!')
       lastPanelUpdate = 0
@@ -2224,7 +2233,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     onUnequip(slot) {
       const result = unequipItem(profile.inventory, slot)
       if (!result.ok) {
-        if (result.reason === 'full') notifications.notify('INVENTORY FULL', 'warning', 'Discard an item to unequip')
+        if (result.reason === 'full') notifications.notify('背包已满', 'warning', 'Discard an item to unequip')
         return
       }
       audioEngine.play('equip')
@@ -2724,6 +2733,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     player.body.rotation.z = dodge.active ? Math.max(-0.22, Math.min(0.22, lateralDodge * 0.22)) : 0
     player.root.scale.set(1, 1, 1)
 
+    if (bossPresentation && visibleBossId !== null && !gameState.entities.has(visibleBossId)) {
+      scene.remove(bossPresentation.root)
+      disposeObject3D(bossPresentation.root)
+      bossPresentation = null
+      visibleBossId = null
+    }
+    for (const [id, previous] of enemyPresentations) {
+      if (gameState.entities.has(id)) continue
+      scene.remove(previous.root)
+      disposeObject3D(previous.root)
+      enemyPresentations.delete(id)
+    }
     for (const entity of gameState.entities.values()) {
       if (entity.kind === 'enemy') {
         let presentation = enemyPresentations.get(entity.id)
@@ -2742,7 +2763,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         updateEnemyPresentation(presentation, entity, elapsedTime)
       } else if (entity.kind === 'boss') {
         if (!bossPresentation) {
-          bossPresentation = createBossPresentation()
+          bossPresentation = createBossPresentation(entity.bossType)
+          visibleBossId = entity.id
           scene.add(bossPresentation.root)
         }
         updateBossPresentation(bossPresentation, entity, elapsedTime)
@@ -3049,7 +3071,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           const isGuardian = riftTick.nextFloorSpawned % 3 === 0
           audioEngine.play(isGuardian ? 'boss-horn' : 'enemy-telegraph')
           notifications.notify(
-            isGuardian ? `裂隙第 ${riftTick.nextFloorSpawned} 层 · 守望者降临!` : `无尽裂隙 · 第 ${riftTick.nextFloorSpawned} 层`,
+            isGuardian ? `裂隙第 ${riftTick.nextFloorSpawned} 层 · 裂隙首领降临!` : `无尽裂隙 · 第 ${riftTick.nextFloorSpawned} 层`,
             isGuardian ? 'legendary' : 'info',
             isGuardian ? '裂隙守护首领现身战场!' : '新一波强化敌群已刷出!',
           )
@@ -3057,8 +3079,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       } else {
         updateDungeonFlow(gameState, dungeonState, dungeonWorld)
       }
-      if (dungeonState.phase === 'elite' && activeChamberOath === 'bloodTrial' && !bloodTrialEscortSpawned) {
-        bloodTrialEscortSpawned = true
+      if (dungeonState.phase === 'elite' && activeChamberOath === 'bloodTrial' && dungeonState.escortId === null) {
         const escortId = allocateEntityId(gameState)
         const sentinel = createEnemyEntity(escortId, 'ashenSentinel', { x: 2.35, z: -3.15 })
         const route = getDungeonRoute(dungeonState.id)
@@ -3067,12 +3088,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         sentinel.components.health.maximum = scaledHp
         sentinel.components.health.current = scaledHp
         gameState.entities.set(escortId, sentinel)
+        dungeonState.escortId = escortId
         combatVfx.spawnRuneArray(2.35, -3.15, 0xffaa3b, 2.4, 0.7)
         floatingText.spawn({ x: 2.35, y: 1.0, z: -3.15 }, '黑曜盾卫护航!', 'banner')
       }
       if (dungeonState.phase === 'boss' && !bossIntroShown) {
         bossIntroShown = true
-        bossIntroRemaining = 2.6
+        bossIntroRemaining = 1.72
+        ritualBeaconState.active = false
+        ritualRingMesh.visible = ritualFillMesh.visible = false
+        beaconHud.hidden = true
+        notifications.clear()
         const route = getDungeonRoute(dungeonState.id)
         bossIntroTitle.textContent = route.zhBossName
         bossIntroSub.textContent = `◆ ${route.zhSubtitle} ◆`
@@ -3085,7 +3111,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         if (!grantedCombatBlessing && dungeonState.phase === 'combatCleared') {
           grantedCombatBlessing = true
           blessingOverlay.open(
-            '灰烬庭院肃清 · 秘境赐福',
+            getDungeonRoute(dungeonState.id).zhRooms.combat + '肃清 · 秘境赐福',
             '区域肃清 · 选择一项本局强化（按 1 / 2 / 3 快捷选取）',
             rollBlessingChoices(runBlessings, randomSource, 3),
             1,
@@ -3569,6 +3595,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       } else if (entity.kind === 'boss') {
         bossState = {
           id: entity.id,
+          type: entity.bossType,
           health: { ...entity.components.health },
           position,
           state: entity.combat.state,
@@ -3736,10 +3763,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     step(frames = 60, deltaSeconds = 1 / 60) {
       const count = Math.max(0, Math.min(600, Math.floor(frames)))
       const delta = Math.min(Math.max(deltaSeconds, 0), 1 / 30)
-      for (let index = 0; index < count; index += 1) {
-        update(delta)
-        render()
-      }
+      for (let index = 0; index < count; index += 1) update(delta)
+      // Synchronous debug stepping presents one final frame, not hundreds of invisible intermediate frames.
+      render()
       updatePanel(performance.now())
     },
     press(...codes) {
@@ -3789,7 +3815,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         notifications.notify(
           `LEVEL ${result.level}`,
           'level',
-          `Vitality ${derivedStats.maxHealth} · Damage +${derivedStats.damagePercent}%`,
+          `生命 ${derivedStats.maxHealth} · 伤害 +${derivedStats.damagePercent}%`,
         )
         requestSave('levelUp')
       } else if (result.granted > 0) {
@@ -3928,6 +3954,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
       if (window.__eclipseDebug === debugApi) delete window.__eclipseDebug
 
+      environment.dispose()
       disposeObject3D(scene)
       renderer.dispose()
       root.replaceChildren()

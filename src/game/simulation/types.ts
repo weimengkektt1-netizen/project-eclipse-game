@@ -133,7 +133,9 @@ export type EliteAffixId = 'molten' | 'haste' | 'vampiric' | 'arcaneShield'
 export type EnemyAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'return' | 'dead'
 export type EnemyAttackPhase = 'none' | 'windup' | 'recovery'
 export type BossAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'recovery' | 'enraged' | 'dead'
+export type BossType = 'ashenWarden' | 'moltenColossus' | 'astralHierophant'
 export type BossAttackType = 'heavyStrike' | 'groundSlam' | 'dashCleave' | 'flameWave'
+  | 'magmaFissure' | 'starBurst' | 'astralCross'
 export type BossAttackPhase = 'none' | 'windup' | 'recovery'
 
 export interface EnemyEntityState {
@@ -167,7 +169,7 @@ export interface EnemyEntityState {
 export interface BossEntityState {
   id: EntityId
   kind: 'boss'
-  bossType: 'ashenWarden'
+  bossType: BossType
   home: { x: number; z: number }
   leashRadius: number
   components: {
@@ -185,6 +187,8 @@ export interface BossEntityState {
     attackPhase: BossAttackPhase
     attackDirection: PlanarDirection
     nextAttack: BossAttackType
+    /** Snapshot the pattern at windup so a phase transition cannot change its footprint. */
+    empoweredCast: boolean
     strikeResolved: boolean
     hitFlashRemaining: number
     slowRemaining: number

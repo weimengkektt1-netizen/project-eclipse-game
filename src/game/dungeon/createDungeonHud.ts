@@ -1,10 +1,20 @@
-import type { GameState } from '../simulation/types'
+import type { BossAttackType, GameState } from '../simulation/types'
 import { getDungeonRoute } from './dungeonRoutes'
 import type { DungeonState } from './types'
 
 export interface DungeonHud {
   element: HTMLElement
   update(game: GameState, dungeon: Readonly<DungeonState>, runElapsedSeconds?: number): void
+}
+
+const BOSS_HINTS: Record<BossAttackType, string> = {
+  groundSlam: '震地冲击 · 闪出圆圈',
+  heavyStrike: '裂地重劈 · 迎面弹反',
+  dashCleave: '突进重击 · 侧闪或弹反',
+  flameWave: '剑气扇 · 闪避或格挡',
+  magmaFissure: '熔岩地裂 · 离开火线',
+  starBurst: '星芒齐射 · 躲进间隙',
+  astralCross: '十字星裁 · 斜向闪避',
 }
 
 export function createDungeonHud(container: HTMLElement): DungeonHud {
@@ -91,17 +101,9 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
         bossHud.dataset.staggered = String(Boolean(poise && poise.staggeredRemaining > 0))
         const calloutText = poise && poise.staggeredRemaining > 0
           ? '◆ 破煞失衡 · 爆发输出 +45%!'
-          : boss.combat.attackPhase === 'windup' && boss.combat.attackType === 'groundSlam'
-            ? '◆ 暗蚀震击 · 按 [Space] 闪避!'
-            : boss.combat.attackPhase === 'windup' && boss.combat.attackType === 'heavyStrike'
-              ? '◆ 裂地重劈 · 可按 [F] 完美弹反!'
-              : boss.combat.attackPhase === 'windup' && boss.combat.attackType === 'dashCleave'
-                ? '◆ 暗蚀突斩 · 迎面按 [F] 完美弹反!'
-                : boss.combat.attackPhase === 'windup' && boss.combat.attackType === 'flameWave'
-                  ? '◆ 血烬剑气扇 · 闪避或按 [F] 弹反剑气!'
-                  : boss.combat.enraged
-                    ? '◆ 血烬追猎 · 远离红圈阵法!'
-                    : ''
+          : boss.combat.attackPhase === 'windup' && boss.combat.attackType
+            ? '◆ ' + BOSS_HINTS[boss.combat.attackType]
+            : boss.combat.enraged ? '◆ 追踪法阵 · 远离红圈' : ''
         bossCallout.textContent = calloutText
         bossCallout.hidden = calloutText.length === 0
         bossEnrage.hidden = !boss.combat.enraged
@@ -121,9 +123,11 @@ function getObjective(game: GameState, dungeon: Readonly<DungeonState>): string 
     case 'combatCleared':
       return '封门已开启 · 深入下一区域'
     case 'elite':
-      return '击败暗蚀精英守卫'
+      return dungeon.escortId !== null && dungeon.eliteEnemyId !== null
+        && game.entities.get(dungeon.eliteEnemyId)?.components.health.isDead
+        ? '击败剩余的黑曜盾卫' : '击败暗蚀精英守卫'
     case 'eliteCleared':
-      return `精英伏诛 · 按 [E] 秘境行商补给，或进入${route.zhRooms.boss}`
+      return `行商可补给 · 前往${route.zhRooms.boss}`
     case 'boss':
       return getBossObjective(game, dungeon, route.zhBossName)
     case 'complete':

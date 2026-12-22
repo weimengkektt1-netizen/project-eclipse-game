@@ -51,7 +51,8 @@ export function resetRewardState(state: RewardState): void {
 }
 
 export function getRewardSource(entity: HostileEntityState): LootSource {
-  if (entity.kind === 'boss') return entity.bossType
+  // All route bosses share the existing boss reward and bounty key in saved profiles.
+  if (entity.kind === 'boss') return 'ashenWarden'
   return entity.enemyType === 'ashenReaverElite' ? 'ashenReaverElite' : 'ashenReaver'
 }
 
