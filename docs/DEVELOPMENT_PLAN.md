@@ -507,6 +507,21 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **62/62** automated unit tests across all 13 test files (added cross-class Wizard/ranged skill poise-break verification).
 - Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
 
+## Wave 12 — Gate of Mists Progression & Feel Parity (Bullet-Time Slow-Mo, Closer Cinematic Camera, Action Style Rank D→SSS, 5-Node Expedition Map, Active Run Build Bar & Ritual Beacon Capture) — implemented and build/unit-tested
+
+**Deliverables**
+
+- **Closer Cinematic Camera & Bullet-Time Slow-Motion (`createGame.ts`):** Tightened isometric camera offset from `(7, 12.5, 11.5)` to `(5.6, 10.2, 9.8)` for stronger character, weapon, and VFX presence; added dynamic Bullet-Time slow-motion (`0.24×`–`0.42×`) on **Perfect Parry**, **Perfect Dodge**, **Boss Poise Break**, and **Boss Finishing Blow**.
+- **Action Style Rank System (`styleRankSystem.ts`, `createGame.ts`, `game.css`):** Added a real-time right-side calligraphic **D → C → B → A → S → SS → SSS (`弑神绝巅`)** combo rank HUD fueled by hits, skills, parries, dodges, counter-executes, and poise breaks, granting up to **`+30%` live XP & Gold multiplier**.
+- **Gate-of-Mists Ritual Beacon Capture Objective (`ritualBeacon.ts`, `createGame.ts`):** Added a glowing 3D golden Ritual Circle inside Warden's Approach (`elite` phase) with a top-center charge gauge; holding the ring to `100%` detonates a Sky-Blade shockwave that shatters nearby enemy poise (`+60` poise), grants `+95G`, `+25%` Ultimate Charge, and drops a bonus Rare/35%-Legendary relic.
+- **Expedition Progress Breadcrumb & Active Run Build Bar (`createDungeonHud.ts`, `createGame.ts`, `game.css`):** Added a glowing 5-node top-left stage progress tracker (`圣门 → 庭院 → 精英 → 营地 → 首领`) plus hoverable in-run Build Badges displaying all acquired Blessings, Chamber Oaths, and Merchant Elixirs.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **64/64** automated unit tests across all 14 test files (`tests/styleAndBeacon.test.ts` adds 2 new tests covering D→SSS rank progression/decay/damage penalty and Ritual Beacon capture/decay/one-time trigger).
+- Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

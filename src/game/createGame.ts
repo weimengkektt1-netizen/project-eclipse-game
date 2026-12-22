@@ -2,6 +2,7 @@ import {
   ACESFilmicToneMapping,
   AdditiveBlending,
   BufferGeometry,
+  CircleGeometry,
   CylinderGeometry,
   DoubleSide,
   InstancedMesh,
@@ -43,8 +44,21 @@ import type { AudioSettings } from './audio/audioEngine'
 import { CombatSystem } from './combat/combatSystem'
 import { getAttackTuning } from './combat/attackSystem'
 import { getDodgeCooldownSeconds } from './combat/dodgeSystem'
-import { applyDamage } from './combat/damageSystem'
+import { applyDamage, applyPoiseDamage } from './combat/damageSystem'
 import { FLASK_COOLDOWN_SECONDS, refillFlaskCharge } from './combat/flaskSystem'
+import {
+  addStyleScore,
+  createStyleRankState,
+  getStyleRankInfo,
+  penalizeStyleScore,
+  resetStyleRankState,
+  updateStyleRank,
+} from './combat/styleRankSystem'
+import {
+  createRitualBeaconState,
+  resetRitualBeaconState,
+  updateRitualBeacon,
+} from './dungeon/ritualBeacon'
 import {
   createKillStreakState,
   flushKillStreak,
@@ -631,6 +645,41 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const bossIntroTitle = bossIntroBanner.querySelector<HTMLElement>('[data-boss-intro-title]')!
   const bossIntroSub = bossIntroBanner.querySelector<HTMLElement>('[data-boss-intro-sub]')!
 
+  const styleRankHud = document.createElement('aside')
+  styleRankHud.className = 'style-rank-hud'
+  styleRankHud.hidden = true
+  styleRankHud.innerHTML = `
+    <strong class="style-rank-letter" data-style-letter>D</strong>
+    <div class="style-rank-meta">
+      <span class="style-rank-title" data-style-title>初试锋芒</span>
+      <span class="style-rank-hits" data-style-hits>0 连击</span>
+      <div class="style-rank-bar"><span data-style-fill></span></div>
+      <em class="style-rank-bonus" data-style-bonus hidden>+0% 收益</em>
+    </div>
+  `
+  shell.append(styleRankHud)
+  const styleLetterEl = styleRankHud.querySelector<HTMLElement>('[data-style-letter]')!
+  const styleTitleEl = styleRankHud.querySelector<HTMLElement>('[data-style-title]')!
+  const styleHitsEl = styleRankHud.querySelector<HTMLElement>('[data-style-hits]')!
+  const styleFillEl = styleRankHud.querySelector<HTMLElement>('[data-style-fill]')!
+  const styleBonusEl = styleRankHud.querySelector<HTMLElement>('[data-style-bonus]')!
+
+  const beaconHud = document.createElement('div')
+  beaconHud.className = 'ritual-beacon-hud'
+  beaconHud.hidden = true
+  beaconHud.innerHTML = `
+    <span class="ritual-beacon-label" data-beacon-label>◆ 圣火燃灯结界 · 站入光圈充能</span>
+    <div class="ritual-beacon-track"><span data-beacon-fill></span></div>
+  `
+  shell.append(beaconHud)
+  const beaconLabelEl = beaconHud.querySelector<HTMLElement>('[data-beacon-label]')!
+  const beaconFillEl = beaconHud.querySelector<HTMLElement>('[data-beacon-fill]')!
+
+  const activeBuildBar = document.createElement('div')
+  activeBuildBar.className = 'active-build-bar'
+  activeBuildBar.hidden = true
+  shell.append(activeBuildBar)
+
   const debugPanel = document.createElement('section')
   debugPanel.className = 'debug-panel'
   debugPanel.setAttribute('aria-label', 'Performance and player debug information')
@@ -888,6 +937,41 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   )
   guardAegisMesh.visible = false
   scene.add(guardAegisMesh)
+
+  // 3D Ritual Beacon Capture Circle (Gate of Mists inspired Capture / Lantern objective)
+  const ritualBeaconState = createRitualBeaconState()
+  const ritualRingMesh = new Mesh(
+    new RingGeometry(ritualBeaconState.radius - 0.14, ritualBeaconState.radius, 40, 1),
+    new MeshBasicMaterial({
+      color: 0xffd25a,
+      transparent: true,
+      opacity: 0.72,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  )
+  ritualRingMesh.rotation.x = -Math.PI / 2
+  ritualRingMesh.position.set(ritualBeaconState.x, 0.045, ritualBeaconState.z)
+  ritualRingMesh.visible = false
+  scene.add(ritualRingMesh)
+
+  const ritualFillMesh = new Mesh(
+    new CircleGeometry(ritualBeaconState.radius - 0.14, 36),
+    new MeshBasicMaterial({
+      color: 0xffb842,
+      transparent: true,
+      opacity: 0.28,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  )
+  ritualFillMesh.rotation.x = -Math.PI / 2
+  ritualFillMesh.position.set(ritualBeaconState.x, 0.038, ritualBeaconState.z)
+  ritualFillMesh.scale.setScalar(0.05)
+  ritualFillMesh.visible = false
+  scene.add(ritualFillMesh)
   let player = createPlayer(roster.selectedClass)
   applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
   applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
@@ -934,6 +1018,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const gemRevealOverlay = createGemRevealOverlay(shell)
   const minimap = createTacticalMinimap(shell, ARENA_WORLD)
   const killStreak = createKillStreakState()
+  const styleRank = createStyleRankState()
   let runXpGained = 0
   let runGoldGained = 0
   let runItemsFound = 0
@@ -944,6 +1029,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let baseResponsiveFov = BASE_CAMERA_FOV
   let delayedHealthFraction = 1
   let hitStopRemaining = 0
+  let slowMoRemaining = 0
+  let slowMoScale = 1
   let damageFlashRemaining = 0
   let pendingFlaskClick = false
   let pendingUltimateClick = false
@@ -1058,8 +1145,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
     if (event.type === 'perfectParry') {
       hitStopRemaining = Math.max(hitStopRemaining, 0.065)
+      slowMoRemaining = Math.max(slowMoRemaining, 0.28)
+      slowMoScale = 0.32
       cameraShake = Math.max(cameraShake, 0.26)
       fovKick = Math.max(fovKick, 1.8)
+      addStyleScore(styleRank, 28, true)
       combatVfx.spawnShockwave(pPos.x, pPos.z, 0xffe066, 3.2, 0.36)
       combatVfx.spawnHitBurst(pPos.x, 1.1, pPos.z, 0xfff0a0, 14, 1.3)
       floatingText.spawn(pPos, '完美弹反 · 反击!', 'banner')
@@ -1073,18 +1163,26 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     if (event.type === 'perfectDodge') {
       hitStopRemaining = Math.max(hitStopRemaining, 0.045)
+      slowMoRemaining = Math.max(slowMoRemaining, 0.2)
+      slowMoScale = 0.42
       fovKick = Math.max(fovKick, 1.4)
+      addStyleScore(styleRank, 22, true)
       combatVfx.spawnShockwave(pPos.x, pPos.z, 0x7ef2ff, 2.5, 0.28)
       floatingText.spawn(pPos, '极限闪避!', 'banner')
       return
     }
     if (event.type === 'poiseBroken') {
       const brokenTarget = gameState.entities.get(event.targetId)
+      addStyleScore(styleRank, 24, false)
       if (brokenTarget) {
         const bp = brokenTarget.components.transform.position
         combatVfx.spawnRuneArray(bp.x, bp.z, 0xffc845, 2.8, 0.72)
         combatVfx.spawnShockwave(bp.x, bp.z, 0xffd24d, 3.0, 0.34)
         floatingText.spawn(bp, '破煞失衡!', 'banner')
+        if (brokenTarget.kind === 'boss') {
+          slowMoRemaining = Math.max(slowMoRemaining, 0.34)
+          slowMoScale = 0.28
+        }
       }
       hitStopRemaining = Math.max(hitStopRemaining, 0.055)
       cameraShake = Math.max(cameraShake, 0.25)
@@ -1151,10 +1249,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         if (isHighTier) {
           combatVfx.spawnRuneArray(dp.x, dp.z, 0xffb84d, 3.6, 0.95)
           hitStopRemaining = Math.max(hitStopRemaining, 0.068)
+          if (deadTarget.kind === 'boss') {
+            slowMoRemaining = Math.max(slowMoRemaining, 0.58)
+            slowMoScale = 0.24
+          }
           cameraShake = Math.max(cameraShake, 0.34)
           fovKick = Math.max(fovKick, 2.4)
         }
       }
+      addStyleScore(styleRank, 18, false)
       const count = registerKillStreak(killStreak)
       if (count === 3 || count === 5 || count === 8 || count === 12) {
         floatingText.spawn(
@@ -1165,6 +1268,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
     }
     if (event.type === 'skillUsed') {
+      addStyleScore(styleRank, 14, false)
       cameraShake = Math.max(cameraShake, 0.18)
       fovKick = Math.max(fovKick, 1.35)
       const facingY = playerEntity.components.transform.rotationY
@@ -1216,12 +1320,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           break
       }
     } else if (event.type === 'attackHit' && event.isCrit) {
+      addStyleScore(styleRank, event.isCounterExecute ? 36 : 10, true)
       cameraShake = Math.max(cameraShake, 0.24)
       fovKick = Math.max(fovKick, 1.6)
       hitStopRemaining = Math.max(hitStopRemaining, 0.045)
-    } else if (event.type === 'attackHit' && event.isHeavy) {
-      cameraShake = Math.max(cameraShake, 0.16)
+    } else if (event.type === 'attackHit') {
+      addStyleScore(styleRank, event.isHeavy ? 9 : 6, true)
+      if (event.isHeavy) cameraShake = Math.max(cameraShake, 0.16)
     } else if (event.type === 'playerDamaged') {
+      penalizeStyleScore(styleRank, 28)
       cameraShake = Math.max(cameraShake, 0.24)
       damageFlashRemaining = 0.22
       combatVfx.spawnBloodDecal(pPos.x, pPos.z, 0xd92638, 1.35)
@@ -1418,7 +1525,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     bloomPass = null
   }
 
-  const cameraOffset = new Vector3(7, 12.5, 11.5)
+  const cameraOffset = new Vector3(5.6, 10.2, 9.8)
   const playerFocusOffset = new Vector3(0, 0.92, 0)
   const cameraTarget = new Vector3()
   const desiredCameraPosition = new Vector3()
@@ -1481,7 +1588,16 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     runElapsedSeconds = 0
     cameraShake = 0
     hitStopRemaining = 0
+    slowMoRemaining = 0
+    slowMoScale = 1
     damageFlashRemaining = 0
+    resetStyleRankState(styleRank)
+    resetRitualBeaconState(ritualBeaconState)
+    ritualRingMesh.visible = false
+    ritualFillMesh.visible = false
+    styleRankHud.hidden = true
+    beaconHud.hidden = true
+    activeBuildBar.hidden = true
     cinemaVignette.classList.remove('is-hit-flash', 'is-low-hp')
     targetLockRing.visible = false
     guardAegisMesh.visible = false
@@ -2419,7 +2535,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       floatingText.update(camera, window.innerWidth, window.innerHeight, rawDelta)
       return
     }
-    const delta = rawDelta
+    let delta = rawDelta
+    if (slowMoRemaining > 0) {
+      slowMoRemaining = Math.max(0, slowMoRemaining - rawDelta)
+      delta = rawDelta * slowMoScale
+      if (slowMoRemaining === 0) slowMoScale = 1
+    }
     elapsedTime += delta
     environment.update(elapsedTime)
     combatVfx.update(delta)
@@ -2521,9 +2642,52 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
     if (gameState.mode === 'playing') {
       runElapsedSeconds += delta
+      updateStyleRank(styleRank, delta)
       settleKillStreakPayout(updateKillStreak(killStreak, delta))
       shrinePresentation.update(dungeonShrines, elapsedTime)
       const pPos = playerEntity.components.transform.position
+
+      // Gate-of-Mists inspired Ritual Beacon Capture objective in Warden's Approach
+      if (dungeonState.phase === 'elite' && !ritualBeaconState.active && !ritualBeaconState.completed) {
+        ritualBeaconState.active = true
+      }
+      if (ritualBeaconState.active && !ritualBeaconState.completed) {
+        ritualRingMesh.visible = true
+        ritualFillMesh.visible = true
+        ritualRingMesh.rotation.z = elapsedTime * 0.75
+        ritualFillMesh.scale.setScalar(Math.max(0.06, ritualBeaconState.progress))
+        const captured = updateRitualBeacon(ritualBeaconState, pPos.x, pPos.z, delta)
+        if (captured) {
+          ritualRingMesh.visible = false
+          ritualFillMesh.visible = false
+          profile.gold += 95
+          runGoldGained += 95
+          addUltimateCharge(playerEntity, 25)
+          addStyleScore(styleRank, 35, false)
+          combatVfx.spawnSkyBladeBarrage(ritualBeaconState.x, ritualBeaconState.z, 0xffe066, 0xff9e38)
+          audioEngine.play('rare-drop')
+          floatingText.spawn({ x: ritualBeaconState.x, y: 1.0, z: ritualBeaconState.z }, '圣火燃灯完成 · +95G!', 'banner')
+          notifications.notify('圣火结界占领成功', 'legendary', '+95 金币 · +25% 大招 · 震碎周围敌人架势!')
+          for (const entity of gameState.entities.values()) {
+            if ((entity.kind === 'enemy' || entity.kind === 'boss') && !entity.components.health.isDead) {
+              const dist = Math.hypot(
+                entity.components.transform.position.x - ritualBeaconState.x,
+                entity.components.transform.position.z - ritualBeaconState.z,
+              )
+              if (dist <= 6.5 && applyPoiseDamage(entity, 60)) {
+                handleCombatEvent({ type: 'poiseBroken', targetId: entity.id, audioCue: 'poise-break' })
+              }
+            }
+          }
+          const beaconRarity: ItemRarity = randomSource.next() < 0.35 ? 'legendary' : 'rare'
+          const relic = rollItem(beaconRarity, Math.max(1, profile.progression.level + 1), randomSource, () => allocateItemId(profile))
+          const drop = spawnDrop(rewardState, relic, ritualBeaconState.x, ritualBeaconState.z)
+          handleRewardEvent({ type: 'lootDropped', drop })
+        }
+      } else {
+        ritualRingMesh.visible = false
+        ritualFillMesh.visible = false
+      }
       const triggered = findTriggeredShrine(dungeonShrines, pPos.x, pPos.z)
       if (triggered) {
         triggered.consumed = true
@@ -2630,9 +2794,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
       const route = getDungeonRoute(dungeonState.id)
       const isBloodMoon = dungeonState.bloodMoon
+      const styleBonusMult = 1 + getStyleRankInfo(styleRank).rewardBonusPct / 100
       updateRewards(gameState, rewardState, profile, randomSource, handleRewardEvent, {
-        xpMultiplier: route.xpMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.xpMultiplier : 1),
-        goldMultiplier: route.xpMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.goldMultiplier : 1),
+        xpMultiplier: route.xpMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.xpMultiplier : 1) * styleBonusMult,
+        goldMultiplier: route.xpMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.goldMultiplier : 1) * styleBonusMult,
         bonusItemLevel: route.bonusItemLevel + (isBloodMoon ? 1 : 0),
         bossGuaranteedRares: route.bossGuaranteedRares,
         bossGuaranteedLegendaries: route.bossGuaranteedLegendaries ?? 0,
@@ -2903,6 +3068,58 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       streakLabelEl.textContent = getKillStreakTierLabel(killStreak.count) || 'STREAK'
       streakFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, killStreak.timerRemaining / killStreak.maxTimer))})`
     }
+
+    // Update Action Style Rank HUD (D -> SSS)
+    const styleInfo = getStyleRankInfo(styleRank)
+    styleRankHud.hidden = styleRank.score < 5
+    if (!styleRankHud.hidden) {
+      styleLetterEl.textContent = styleInfo.rank
+      styleLetterEl.style.color = styleInfo.colorHex
+      styleTitleEl.textContent = styleInfo.zhTitle
+      styleHitsEl.textContent = `${styleRank.comboHits} 连击`
+      styleFillEl.style.transform = `scaleX(${styleInfo.tierProgress})`
+      styleFillEl.style.background = styleInfo.colorHex
+      styleBonusEl.hidden = styleInfo.rewardBonusPct <= 0
+      styleBonusEl.textContent = `+${styleInfo.rewardBonusPct}% 收益`
+    }
+
+    // Update Ritual Beacon Capture HUD
+    beaconHud.hidden = !(ritualBeaconState.active && !ritualBeaconState.completed)
+    if (!beaconHud.hidden) {
+      const pct = Math.round(ritualBeaconState.progress * 100)
+      beaconLabelEl.textContent = pct > 0
+        ? `◆ 圣火燃灯结界 · 充能 ${pct}%`
+        : '◆ 圣火燃灯结界 · 站入左侧金圈充能赢取圣物!'
+      beaconFillEl.style.transform = `scaleX(${ritualBeaconState.progress})`
+    }
+
+    // Update Active Run Build Bar (shows owned Blessings, Oath & Elixir tooltips)
+    const buildBadges: HTMLElement[] = []
+    for (const id of runBlessings) {
+      const def = getBlessingDefinition(id)
+      const pill = document.createElement('span')
+      pill.className = `build-badge is-${def.rarity}`
+      pill.textContent = def.zhName
+      pill.title = `${def.zhName}：${def.summary}`
+      buildBadges.push(pill)
+    }
+    if (activeChamberOath) {
+      const oath = getChamberOath(activeChamberOath)
+      const pill = document.createElement('span')
+      pill.className = 'build-badge is-epic'
+      pill.textContent = oath.zhName.split(' · ')[0]
+      pill.title = `${oath.zhName}：${oath.rewardText}`
+      buildBadges.push(pill)
+    }
+    if ((merchantState.purchased.crimsonElixir ?? 0) > 0) {
+      const pill = document.createElement('span')
+      pill.className = 'build-badge is-legendary'
+      pill.textContent = '淬火战药'
+      pill.title = '淬火战药：本局永久 +18% 伤害 · +10% 暴击率'
+      buildBadges.push(pill)
+    }
+    activeBuildBar.hidden = buildBadges.length === 0
+    activeBuildBar.replaceChildren(...buildBadges)
 
     minimap.update(gameState, dungeonState, rewardState.drops)
     dungeonHud.update(gameState, dungeonState, runElapsedSeconds)

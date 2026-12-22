@@ -20,6 +20,17 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
     </div>
     <strong class="dungeon-hud-room" data-dungeon-room>沉没圣门</strong>
     <span class="dungeon-hud-objective" data-dungeon-objective>前往灰烬庭院</span>
+    <div class="expedition-map" data-expedition-map aria-label="秘境进度">
+      <span class="exp-node" data-exp-step="0" title="沉没圣门"><i></i><em>圣门</em></span>
+      <span class="exp-line"></span>
+      <span class="exp-node" data-exp-step="1" title="灰烬庭院"><i></i><em>庭院</em></span>
+      <span class="exp-line"></span>
+      <span class="exp-node" data-exp-step="2" title="守望者长廊"><i></i><em>精英</em></span>
+      <span class="exp-line"></span>
+      <span class="exp-node" data-exp-step="3" title="秘境行商"><i></i><em>营地</em></span>
+      <span class="exp-line"></span>
+      <span class="exp-node" data-exp-step="4" title="守望者圣殿"><i></i><em>首领</em></span>
+    </div>
     <div class="dungeon-boss-hud" data-boss-hud hidden>
       <div class="dungeon-boss-heading">
         <span data-boss-name>灰烬守望者</span>
@@ -40,6 +51,7 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   const timer = requireElement<HTMLElement>(element, '[data-dungeon-timer]')
   const room = requireElement<HTMLElement>(element, '[data-dungeon-room]')
   const objective = requireElement<HTMLElement>(element, '[data-dungeon-objective]')
+  const expNodes = Array.from(element.querySelectorAll<HTMLElement>('[data-exp-step]'))
   const bossHud = requireElement<HTMLElement>(element, '[data-boss-hud]')
   const bossName = requireElement<HTMLElement>(element, '[data-boss-name]')
   const bossHealth = requireElement<HTMLElement>(element, '[data-boss-health]')
@@ -58,6 +70,10 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
       timer.textContent = formatRunTime(runElapsedSeconds)
       room.textContent = route.zhRooms[dungeon.phase]
       objective.textContent = getObjective(game, dungeon)
+      const currentStep = phaseToStepIndex(dungeon.phase)
+      for (let i = 0; i < expNodes.length; i += 1) {
+        expNodes[i].dataset.state = i < currentStep ? 'done' : i === currentStep ? 'active' : 'upcoming'
+      }
       const boss = dungeon.bossEntityId === null
         ? null
         : game.entities.get(dungeon.bossEntityId)
@@ -124,6 +140,19 @@ function getBossObjective(
   return boss?.kind === 'boss' && boss.combat.enraged
     ? `${bossLabel} · 狂暴形态`
     : `讨伐首领 · ${bossLabel}`
+}
+
+function phaseToStepIndex(phase: DungeonState['phase']): number {
+  switch (phase) {
+    case 'entrance': return 0
+    case 'combat':
+    case 'combatCleared': return 1
+    case 'elite': return 2
+    case 'eliteCleared': return 3
+    case 'boss': return 4
+    case 'complete': return 5
+    case 'defeat': return 4
+  }
 }
 
 function formatRunTime(seconds: number): string {
