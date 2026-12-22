@@ -38,8 +38,10 @@ export interface BossPresentation {
   lastHealth: number
   heavyTelegraph: Mesh
   slamTelegraph: Mesh
+  dashTelegraph: Mesh
   heavyMaterial: MeshBasicMaterial
   slamMaterial: MeshBasicMaterial
+  dashMaterial: MeshBasicMaterial
   bodyMaterial: MeshStandardMaterial
   furnaceMaterial: MeshStandardMaterial
 }
@@ -259,6 +261,22 @@ export function createBossPresentation(): BossPresentation {
   slamTelegraph.position.y = 0.045
   root.add(slamTelegraph)
 
+  // Dash Cleave / Flame Wave forward crimson lane telegraph
+  const dashMaterial = new MeshBasicMaterial({
+    color: 0xff4638,
+    transparent: true,
+    opacity: 0.56,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const dashGeo = new BoxGeometry(1.55, 0.025, 5.2)
+  dashGeo.translate(0, 0, 2.6)
+  const dashTelegraph = new Mesh(dashGeo, dashMaterial)
+  dashTelegraph.name = 'boss-dash-telegraph'
+  dashTelegraph.position.y = 0.044
+  dashTelegraph.visible = false
+  root.add(dashTelegraph)
+
   return {
     root,
     body,
@@ -276,8 +294,10 @@ export function createBossPresentation(): BossPresentation {
     lastHealth: -1,
     heavyTelegraph,
     slamTelegraph,
+    dashTelegraph,
     heavyMaterial,
     slamMaterial,
+    dashMaterial,
     bodyMaterial,
     furnaceMaterial,
   }
@@ -336,6 +356,7 @@ export function updateBossPresentation(
 
   presentation.heavyMaterial.opacity = 0.52 + Math.sin(combat.timer * 18) * 0.13
   presentation.slamMaterial.opacity = 0.42 + Math.sin(combat.timer * 15) * 0.16
+  presentation.dashMaterial.opacity = 0.5 + Math.sin(combat.timer * 20) * 0.16
   presentation.heavyTelegraph.visible = alive
     && combat.state === 'attack'
     && combat.attackPhase === 'windup'
@@ -344,6 +365,15 @@ export function updateBossPresentation(
     && combat.state === 'attack'
     && combat.attackPhase === 'windup'
     && combat.attackType === 'groundSlam'
+  presentation.dashTelegraph.visible = alive
+    && combat.state === 'attack'
+    && combat.attackPhase === 'windup'
+    && (combat.attackType === 'dashCleave' || combat.attackType === 'flameWave')
+  if (presentation.dashTelegraph.visible) {
+    const isWave = combat.attackType === 'flameWave'
+    presentation.dashMaterial.color.setHex(isWave ? 0xff9438 : 0xff3b3b)
+    presentation.dashTelegraph.scale.set(isWave ? 2.1 : 1, 1, isWave ? 1.25 : 1)
+  }
 
   if (!alive) {
     const progress = Math.min(1, combat.deathElapsed / 1)
@@ -352,6 +382,7 @@ export function updateBossPresentation(
     presentation.body.position.y = Math.max(0.12, (1 - progress) * 0.2)
     presentation.heavyTelegraph.visible = false
     presentation.slamTelegraph.visible = false
+    presentation.dashTelegraph.visible = false
     return
   }
 
@@ -410,6 +441,22 @@ export function updateBossPresentation(
     presentation.torso.rotation.x = 0.34 * settle
     presentation.rightArm.rotation.x = 1.05 * settle
     presentation.leftArm.rotation.x = 0.55 * settle
+  } else if (combat.state === 'attack' && (combat.attackType === 'dashCleave' || combat.attackType === 'flameWave')) {
+    const dur = combat.attackType === 'dashCleave'
+      ? ASHEN_WARDEN_DEFINITION.dashCleave.windup
+      : ASHEN_WARDEN_DEFINITION.flameWave.windup
+    const p = Math.min(1, combat.timer / dur)
+    presentation.torso.rotation.x = 0.22 * p
+    presentation.torso.rotation.y = -0.78 * p
+    presentation.rightArm.rotation.x = -1.65 * p
+    presentation.weapon.rotation.z = -0.65 * p
+  } else if (combat.state === 'recovery' && (combat.attackType === 'dashCleave' || combat.attackType === 'flameWave')) {
+    const dur = combat.attackType === 'dashCleave'
+      ? ASHEN_WARDEN_DEFINITION.dashCleave.recovery
+      : ASHEN_WARDEN_DEFINITION.flameWave.recovery
+    const settle = Math.max(0, 1 - combat.timer / dur)
+    presentation.torso.rotation.y = 0.85 * settle
+    presentation.rightArm.rotation.x = 0.8 * settle
   }
 }
 

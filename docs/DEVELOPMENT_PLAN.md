@@ -522,6 +522,23 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **64/64** automated unit tests across all 14 test files (`tests/styleAndBeacon.test.ts` adds 2 new tests covering D→SSS rank progression/decay/damage penalty and Ritual Beacon capture/decay/one-time trigger).
 - Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
 
+## Wave 13 — 4-Move Boss AI (Dash Cleave + Phase II Flame Wave Fan), Seamless Multi-Act Victory Ascension & Per-Dungeon Dynamic Visual Themes — implemented and build/unit-tested
+
+**Deliverables**
+
+- **4-Move Boss AI with Dedicated 3D Telegraphs & HUD Callouts (`ashenWarden.ts`, `bossSystem.ts`, `createBossPresentation.ts`, `createDungeonHud.ts`):**
+  - Added **`dashCleave` (`暗蚀突斩`)**: mid-range crimson floor dash-lane telegraph (`0.78s` windup) followed by a `4.4m` parryable lunge (`◆ 暗蚀突斩 · 迎面按 [F] 完美弹反!`).
+  - Added Phase II **`flameWave` (`血烬剑气扇`)**: golden-crimson fan telegraph firing 3 staggered `hostileBolt` shockwave projectiles (`-22° / 0° / +22°`) that can be dodged or Perfect Parried (`◆ 血烬剑气扇 · 闪避或按 [F] 弹反剑气!`).
+- **Seamless Multi-Act Ascension on Victory (`runResultOverlay.ts`, `createGame.ts`):**
+  - Victory screen now displays the run's **Peak Style Rank (`D`–`SSS`)** and a golden primary **Next-Tier Ascension CTA**: `幽暗圣所` → `跃迁二阶 · 余烬地窖` → `跃迁三阶 · 暗蚀尖塔 (必掉传奇)` → `开启血月巅峰试炼 (+60% 收益)`.
+- **Per-Dungeon Dynamic Environment Themes (`createEnvironment.ts`):** Switching between Gloam Sanctum, Cinder Vault, Eclipse Spire, and Blood Moon now dynamically re-themes the royal runner carpet, all 4 rotating floor rune sigils, and all 10 animated cathedral brazier flames & light halos.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **65/65** automated unit tests across all 14 test files (added Boss `dashCleave` lunge & Phase II 3-bolt `flameWave` verification).
+- Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

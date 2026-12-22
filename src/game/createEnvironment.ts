@@ -55,6 +55,8 @@ interface AnimatedFlame {
   outer: Mesh
   inner: Mesh
   halo: Mesh
+  outerMat: MeshBasicMaterial
+  haloMat: MeshBasicMaterial
   phase: number
   baseY: number
 }
@@ -388,6 +390,31 @@ export function createEnvironment(scene: Scene, world: ArenaWorld): EnvironmentC
       mainFloorMat.color.setHex(
         bloodMoon ? 0xa8868c : dungeonId === 'cinderVault' ? 0xb49688 : dungeonId === 'eclipseSpire' ? 0x9c96ba : 0xa6b2c6,
       )
+      // Dynamically theme runner carpet, floor sigils, and all 10 brazier flames per Dungeon Tier!
+      runnerMat.color.setHex(
+        bloodMoon ? 0xff7888 : dungeonId === 'cinderVault' ? 0xd9926c : dungeonId === 'eclipseSpire' ? 0xb68cff : 0xffffff,
+      )
+      const flameHex = bloodMoon
+        ? 0xff2c48
+        : dungeonId === 'cinderVault'
+          ? 0xff5a18
+          : dungeonId === 'eclipseSpire'
+            ? 0xa864ff
+            : 0xff7824
+      for (const f of animatedFlames) {
+        f.outerMat.color.setHex(flameHex)
+        f.haloMat.color.setHex(flameHex)
+      }
+      for (let i = 0; i < rotatingSigils.length; i += 1) {
+        const sigilHex = bloodMoon
+          ? 0xff3b52
+          : dungeonId === 'cinderVault'
+            ? 0xff7c34
+            : dungeonId === 'eclipseSpire'
+              ? 0xb47aff
+              : i === 3 ? 0xff5a42 : i === 0 ? 0x8cc8ff : 0xf4b25e
+        rotatingSigils[i].mat.color.setHex(sigilHex)
+      }
     },
     update(elapsedSeconds: number) {
       // Organic warm firelight flicker across all 6 cathedral light pools
@@ -840,23 +867,21 @@ function createBrazier(
   brazier.add(inner)
 
   // Warm ambient firelight glow pool projected on the stone around the brazier
-  const halo = new Mesh(
-    new RingGeometry(0.15, radius * 4.4, 24),
-    new MeshBasicMaterial({
-      color: 0xff8c38,
-      transparent: true,
-      opacity: 0.14,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-    }),
-  )
+  const haloMat = new MeshBasicMaterial({
+    color: 0xff8c38,
+    transparent: true,
+    opacity: 0.14,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const halo = new Mesh(new RingGeometry(0.15, radius * 4.4, 24), haloMat)
   halo.rotation.x = -Math.PI / 2
   halo.position.y = 0.02
   brazier.add(halo)
 
   scene.add(brazier)
-  return { outer, inner, halo, phase: index * 1.17, baseY }
+  return { outer, inner, halo, outerMat: outerFlameMat, haloMat, phase: index * 1.17, baseY }
 }
 
 function createFloorMarkings(): LineSegments {

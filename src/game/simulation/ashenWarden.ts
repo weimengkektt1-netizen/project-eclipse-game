@@ -23,6 +23,22 @@ export const ASHEN_WARDEN_DEFINITION = {
     recovery: 0.78,
     cooldown: 1.42,
   },
+  dashCleave: {
+    range: 6.2,
+    dashDistance: 4.4,
+    damage: 26,
+    windup: 0.78,
+    recovery: 0.68,
+    cooldown: 1.35,
+  },
+  flameWave: {
+    range: 8.5,
+    damage: 18,
+    windup: 0.72,
+    recovery: 0.64,
+    cooldown: 1.3,
+    projectileSpeed: 11.2,
+  },
 } as const
 
 export function createAshenWardenEntity(

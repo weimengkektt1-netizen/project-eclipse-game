@@ -2200,6 +2200,19 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     },
   })
 
+  const ascendToNextTier = (): void => {
+    audioEngine.play('level-up')
+    if (roster.selectedDungeon === 'gloamSanctum') {
+      switchDungeon('cinderVault')
+    } else if (roster.selectedDungeon === 'cinderVault') {
+      switchDungeon('eclipseSpire')
+    } else if (!roster.bloodMoon) {
+      toggleBloodMoon(true)
+    } else {
+      restartRun()
+    }
+  }
+
   const runResultOverlay = createRunResultOverlay(
     shell,
     restartRun,
@@ -2207,6 +2220,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       runResultOverlay.hide()
       classSelectPanel.open()
     },
+    ascendToNextTier,
   )
 
   const handleBagToggle = (): void => {
@@ -2832,6 +2846,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         if (inventoryPanel.isOpen) inventoryPanel.close()
         if (classSelectPanel.isOpen) classSelectPanel.close()
         if (pauseMenu.isOpen) pauseMenu.close()
+        const nextTierLabel = gameState.mode === 'victory'
+          ? roster.selectedDungeon === 'gloamSanctum'
+            ? '跃迁二阶 · 余烬地窖 →'
+            : roster.selectedDungeon === 'cinderVault'
+              ? '跃迁三阶 · 暗蚀尖塔 (必掉传奇) →'
+              : !roster.bloodMoon
+                ? '开启血月巅峰试炼 (+60% 收益) →'
+                : null
+          : null
         runResultOverlay.show({
           outcome: gameState.mode,
           xpGained: runXpGained,
@@ -2842,6 +2865,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           clears: profile.dungeon.clears,
           durationSeconds: runElapsedSeconds,
           bestSeconds: profile.dungeon.fastestClearSeconds,
+          peakStyleRank: styleRank.peakRank,
+          nextTierLabel,
         })
       }
     }

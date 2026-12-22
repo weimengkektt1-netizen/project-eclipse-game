@@ -147,6 +147,6 @@ export type CombatEvent =
   | {
     type: 'bossTelegraph'
     bossId: EntityId
-    attackType: 'heavyStrike' | 'groundSlam'
+    attackType: 'heavyStrike' | 'groundSlam' | 'dashCleave' | 'flameWave'
     audioCue: 'boss-telegraph'
   }

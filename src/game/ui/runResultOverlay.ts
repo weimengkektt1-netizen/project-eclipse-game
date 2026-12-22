@@ -10,6 +10,8 @@ export interface RunSummary {
   clears: number
   durationSeconds?: number
   bestSeconds?: number | null
+  peakStyleRank?: string
+  nextTierLabel?: string | null
 }
 
 export interface RunResultOverlay {
@@ -23,6 +25,7 @@ export function createRunResultOverlay(
   container: HTMLElement,
   onRestart: () => void,
   onChangeClass?: () => void,
+  onAscendNext?: () => void,
 ): RunResultOverlay {
   const element = document.createElement('div')
   element.className = 'run-result'
@@ -42,6 +45,7 @@ export function createRunResultOverlay(
         <div><dt>耗时 / 通关</dt><dd data-clears>0</dd></div>
       </dl>
       <div class="run-result-actions">
+        <button class="diablo-gold-btn" type="button" data-ascend hidden>跃迁下一重天 →</button>
         <button class="diablo-gold-btn" type="button" data-restart>再战秘境 <kbd>R</kbd></button>
         <button class="inventory-button inventory-button-quiet run-result-class" type="button" data-change-class>切换职业</button>
       </div>
@@ -62,12 +66,15 @@ export function createRunResultOverlay(
   const level = query('[data-level]')
   const clears = query('[data-clears]')
   const button = query<HTMLButtonElement>('[data-restart]')
+  const ascendButton = query<HTMLButtonElement>('[data-ascend]')
   const changeClassButton = query<HTMLButtonElement>('[data-change-class]')
   changeClassButton.hidden = !onChangeClass
 
   const handleClick = (): void => onRestart()
+  const handleAscend = (): void => { onAscendNext?.() }
   const handleChangeClass = (): void => { onChangeClass?.() }
   button.addEventListener('click', handleClick)
+  ascendButton.addEventListener('click', handleAscend)
   changeClassButton.addEventListener('click', handleChangeClass)
 
   let visible = false
@@ -90,10 +97,20 @@ export function createRunResultOverlay(
       const timePart = typeof summary.durationSeconds === 'number'
         ? `${summary.durationSeconds.toFixed(1)}s · `
         : ''
-      clears.textContent = `${timePart}${summary.clears}`
+      const stylePart = summary.peakStyleRank ? ` · 评级 ${summary.peakStyleRank}` : ''
+      clears.textContent = `${timePart}${summary.clears} 次${stylePart}`
+      if (summary.outcome === 'victory' && summary.nextTierLabel && onAscendNext) {
+        ascendButton.textContent = summary.nextTierLabel
+        ascendButton.hidden = false
+        button.className = 'inventory-button inventory-button-quiet'
+        ascendButton.focus({ preventScroll: true })
+      } else {
+        ascendButton.hidden = true
+        button.className = 'diablo-gold-btn'
+        button.focus({ preventScroll: true })
+      }
       element.hidden = false
       visible = true
-      button.focus({ preventScroll: true })
     },
     hide() {
       element.hidden = true
@@ -101,6 +118,7 @@ export function createRunResultOverlay(
     },
     dispose() {
       button.removeEventListener('click', handleClick)
+      ascendButton.removeEventListener('click', handleAscend)
       changeClassButton.removeEventListener('click', handleChangeClass)
       element.remove()
     },

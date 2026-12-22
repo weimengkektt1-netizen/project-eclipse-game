@@ -95,9 +95,13 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
             ? '◆ 暗蚀震击 · 按 [Space] 闪避!'
             : boss.combat.attackPhase === 'windup' && boss.combat.attackType === 'heavyStrike'
               ? '◆ 裂地重劈 · 可按 [F] 完美弹反!'
-              : boss.combat.enraged
-                ? '◆ 血烬追猎 · 远离红圈阵法!'
-                : ''
+              : boss.combat.attackPhase === 'windup' && boss.combat.attackType === 'dashCleave'
+                ? '◆ 暗蚀突斩 · 迎面按 [F] 完美弹反!'
+                : boss.combat.attackPhase === 'windup' && boss.combat.attackType === 'flameWave'
+                  ? '◆ 血烬剑气扇 · 闪避或按 [F] 弹反剑气!'
+                  : boss.combat.enraged
+                    ? '◆ 血烬追猎 · 远离红圈阵法!'
+                    : ''
         bossCallout.textContent = calloutText
         bossCallout.hidden = calloutText.length === 0
         bossEnrage.hidden = !boss.combat.enraged

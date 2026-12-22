@@ -132,7 +132,7 @@ export type EnemyType = 'ashenReaver' | 'ashenArcher' | 'ashenStalker' | 'ashenS
 export type EnemyAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'return' | 'dead'
 export type EnemyAttackPhase = 'none' | 'windup' | 'recovery'
 export type BossAIState = 'idle' | 'detect' | 'chase' | 'attack' | 'recovery' | 'enraged' | 'dead'
-export type BossAttackType = 'heavyStrike' | 'groundSlam'
+export type BossAttackType = 'heavyStrike' | 'groundSlam' | 'dashCleave' | 'flameWave'
 export type BossAttackPhase = 'none' | 'windup' | 'recovery'
 
 export interface EnemyEntityState {

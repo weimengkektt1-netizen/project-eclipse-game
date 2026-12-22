@@ -164,10 +164,48 @@ export function updateBoss(
     if (combat.attackPhase === 'windup' && combat.timer >= definition[attack].windup) {
       if (!combat.strikeResolved) {
         combat.strikeResolved = true
-        if (canBossHitPlayer(boss, player, attack)) {
+        const scaledDmg = Math.round(definition[attack].damage * damageMultiplier)
+        if (attack === 'dashCleave') {
+          const steps = 8
+          const stepDist = definition.dashCleave.dashDistance / steps
+          world.playerRadius = boss.components.collider.radius
+          let hitConnected = false
+          for (let s = 0; s < steps; s += 1) {
+            movePlayerWithinArena(bossPosition, combat.attackDirection, stepDist, world)
+            if (!hitConnected && !player.components.health.isDead) {
+              const pdx = playerPosition.x - bossPosition.x
+              const pdz = playerPosition.z - bossPosition.z
+              const hitRad = boss.components.collider.radius + player.components.collider.radius + 0.72
+              if (pdx * pdx + pdz * pdz <= hitRad * hitRad) {
+                hitConnected = true
+                resolveHostileStrike(boss, player, scaledDmg, true, emit)
+              }
+            }
+          }
+        } else if (attack === 'flameWave') {
+          const baseAngle = Math.atan2(combat.attackDirection.x, combat.attackDirection.z)
+          const spreadRad = (22 * Math.PI) / 180
+          for (const offset of [-spreadRad, 0, spreadRad]) {
+            const a = baseAngle + offset
+            const dirX = Math.sin(a)
+            const dirZ = Math.cos(a)
+            emit({
+              type: 'enemyProjectileCast',
+              enemyId: boss.id,
+              x: bossPosition.x + dirX * 1.05,
+              z: bossPosition.z + dirZ * 1.05,
+              dirX,
+              dirZ,
+              speed: definition.flameWave.projectileSpeed,
+              damage: scaledDmg,
+              range: definition.flameWave.range + 2.5,
+              audioCue: 'bolt-cast',
+            })
+          }
+        } else if (canBossHitPlayer(boss, player, attack)) {
           // Ground Slam is an unblockable AoE (must dodge!); Heavy Strike is parryable!
           const blockable = attack === 'heavyStrike'
-          resolveHostileStrike(boss, player, Math.round(definition[attack].damage * damageMultiplier), blockable, emit)
+          resolveHostileStrike(boss, player, scaledDmg, blockable, emit)
         }
       }
 
@@ -240,7 +278,21 @@ function startBossAttack(
     combat.attackDirection.x,
     combat.attackDirection.z,
   )
-  combat.nextAttack = attackType === 'heavyStrike' ? 'groundSlam' : 'heavyStrike'
+  if (combat.enraged) {
+    combat.nextAttack = attackType === 'heavyStrike'
+      ? 'flameWave'
+      : attackType === 'flameWave'
+        ? 'groundSlam'
+        : attackType === 'groundSlam'
+          ? 'dashCleave'
+          : 'heavyStrike'
+  } else {
+    combat.nextAttack = attackType === 'heavyStrike'
+      ? 'groundSlam'
+      : attackType === 'groundSlam'
+        ? 'dashCleave'
+        : 'heavyStrike'
+  }
   emit({
     type: 'bossTelegraph',
     bossId: boss.id,
