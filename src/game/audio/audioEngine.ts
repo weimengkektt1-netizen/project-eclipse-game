@@ -12,6 +12,9 @@ export type GameAudioCue =
   | 'crit-hit'
   | 'reliquary-open'
   | 'reliquary-legendary'
+  | 'boss-telegraph-molten'
+  | 'boss-telegraph-astral'
+  | 'boss-enrage-sting'
 
 export interface AudioSettings {
   muted: boolean
@@ -266,6 +269,25 @@ export class AudioEngine implements CombatAudioSink {
         this.playTone(t + 0.18, 'triangle', 880.0, 880.0, 0.58, 0.17)
         this.playTone(t + 0.26, 'sine', 1174.7, 1174.7, 0.68, 0.18)
         this.playTone(t + 0.34, 'triangle', 1480.0, 1480.0, 0.72, 0.13)
+        return
+      case 'boss-telegraph-molten':
+        // Deep volcanic furnace rumble for Molten Colossus slams/fissures
+        this.playNoise(t, 0.32, 280, 0.22)
+        this.playTone(t, 'sawtooth', 88, 36, 0.36, 0.24)
+        this.playTone(t + 0.05, 'sine', 64, 28, 0.34, 0.22)
+        return
+      case 'boss-telegraph-astral':
+        // Crystalline void resonance for Astral Hierophant beams/volleys
+        this.playTone(t, 'sine', 620, 1180, 0.28, 0.14)
+        this.playTone(t + 0.04, 'triangle', 930, 1520, 0.24, 0.11)
+        this.playNoise(t + 0.02, 0.18, 2800, 0.08)
+        return
+      case 'boss-enrage-sting':
+        // Dramatic Phase II Boss Enrage brass/organ swell
+        this.playNoise(t, 0.42, 420, 0.2)
+        this.playTone(t, 'sawtooth', 110, 73.42, 0.62, 0.2)
+        this.playTone(t + 0.06, 'sawtooth', 164.81, 146.83, 0.58, 0.16)
+        this.playTone(t + 0.12, 'triangle', 440, 293.66, 0.54, 0.14)
         return
     }
   }

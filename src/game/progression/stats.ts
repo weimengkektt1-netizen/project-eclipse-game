@@ -160,3 +160,29 @@ export function applyDerivedStats(
   player.components.stats.lightningCoreRank = stats.lightningCoreRank
   player.components.stats.seepingFangRank = stats.seepingFangRank
 }
+
+/** Estimates sustained sheet DPS incorporating class cadence, Attack Power, %Damage, Crit, CDR & gem procs. */
+export function computeEstimatedDps(classId: PlayerClassId, stats: Readonly<DerivedStats>): number {
+  const baseHitByClass: Readonly<Record<PlayerClassId, number>> = {
+    barbarian: 24,
+    wizard: 21,
+    demonHunter: 18,
+  }
+  const swingsPerSecByClass: Readonly<Record<PlayerClassId, number>> = {
+    barbarian: 1.55,
+    wizard: 1.75,
+    demonHunter: 2.15,
+  }
+  const baseHit = (baseHitByClass[classId] + stats.attackPower) * stats.damageMultiplier
+  const critFactor = 1 + (stats.critChance / 100) * (CRIT_DAMAGE_MULTIPLIER - 1)
+  const cdrFactor = 1 + (stats.cooldownReduction / 100) * 0.55
+  const gemProcBonus = stats.lightningCoreRank * 14 + stats.seepingFangRank * 11
+  return Math.round(baseHit * swingsPerSecByClass[classId] * critFactor * cdrFactor + gemProcBonus)
+}
+
+/** Estimates Effective Health (EHP) reflecting Max Vitality + sustain from Life on Kill & mobility kiting factor. */
+export function computeEffectiveHealth(stats: Readonly<DerivedStats>): number {
+  const sustainBonus = stats.lifeOnKill * 4
+  const mobilityFactor = 1 + Math.min(0.35, stats.moveSpeedPercent / 200)
+  return Math.round((stats.maxHealth + sustainBonus) * mobilityFactor)
+}

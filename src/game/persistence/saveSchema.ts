@@ -330,6 +330,7 @@ export function validateItem(raw: unknown): ItemInstance | string {
     rarity,
     itemLevel,
     ...(upgradeLevel > 0 ? { upgradeLevel } : {}),
+    ...(raw.locked === true ? { locked: true } : {}),
     name: raw.name,
     implicit,
     affixes,

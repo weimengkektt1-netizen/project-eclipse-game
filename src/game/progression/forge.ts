@@ -24,7 +24,7 @@ export type UpgradeResult =
 
 export type SalvageResult =
   | { ok: true; goldEarned: number; itemName: string }
-  | { ok: false; reason: 'missing' | 'equipped' }
+  | { ok: false; reason: 'missing' | 'equipped' | 'locked' }
 
 export interface BatchSalvageResult {
   count: number
@@ -48,24 +48,36 @@ export function upgradeCharacterItem(profile: CharacterProfile, itemId: string):
   return { ok: true, newLevel: item.upgradeLevel, goldSpent: cost }
 }
 
-/** Salvages an unequipped bag item into Gold. Equipped items must be unequipped first. */
+/** Toggles favorite lock protection on an item so it cannot be salvaged accidentally. */
+export function toggleItemLock(profile: CharacterProfile, itemId: string): boolean | null {
+  const item = findItem(profile.inventory, itemId)
+  if (!item) return null
+  item.locked = !item.locked
+  if (!item.locked) delete item.locked
+  return Boolean(item.locked)
+}
+
+/** Salvages an unequipped, unlocked bag item into Gold. Equipped items must be unequipped first. */
 export function salvageBagItem(profile: CharacterProfile, itemId: string): SalvageResult {
+  const existing = findItem(profile.inventory, itemId)
+  if (!existing) return { ok: false, reason: 'missing' }
+  if (existing.locked) return { ok: false, reason: 'locked' }
   const removed = removeItem(profile.inventory, itemId)
   if (!removed) {
-    const equipped = findItem(profile.inventory, itemId)
-    return { ok: false, reason: equipped ? 'equipped' : 'missing' }
+    return { ok: false, reason: 'equipped' }
   }
   const goldEarned = getSalvageGoldValue(removed)
   profile.gold += goldEarned
   return { ok: true, goldEarned, itemName: removed.name }
 }
 
-/** Diablo Immortal style Blacksmith QoL: salvages all unequipped Common & Magic bag items at once. */
+/** Diablo Immortal style Blacksmith QoL: salvages all unequipped, unlocked Common & Magic bag items at once. */
 export function salvageLowRarityBagItems(profile: CharacterProfile): BatchSalvageResult {
   let count = 0
   let goldEarned = 0
   for (let i = profile.inventory.items.length - 1; i >= 0; i -= 1) {
     const item = profile.inventory.items[i]
+    if (item.locked) continue
     if (item.rarity !== 'common' && item.rarity !== 'magic') continue
     goldEarned += getSalvageGoldValue(item)
     profile.inventory.items.splice(i, 1)
@@ -116,6 +128,8 @@ export function computeHeroPowerScore(profile: Readonly<CharacterProfile>): numb
     profile.classId,
     profile.talents,
     profile.gems,
+    undefined,
+    profile.skillRune,
   )
   return stats.maxHealth
     + stats.attackPower * 6

@@ -47,7 +47,7 @@ import {
   countClaimableCodexTiers,
   getCodexRank,
 } from '../progression/codex'
-import { compareWithEquipped } from '../progression/stats'
+import { compareWithEquipped, computeEffectiveHealth, computeEstimatedDps } from '../progression/stats'
 import type { DerivedStats } from '../progression/stats'
 import { computeEquipmentSetBonuses } from '../progression/setBonus'
 import { SKILL_SLOTS, getClassDefinition } from '../simulation/classes'
@@ -66,6 +66,7 @@ export interface InventoryPanelCallbacks {
   onUpgrade(id: string): void
   onReforge(id: string): void
   onSalvage(id: string): void
+  onToggleLock?(id: string): void
   onBatchSalvageLow(): void
   onAutoEquipBest?(): void
   onSelectTransmog?(id: HeroTransmogId): void
@@ -445,6 +446,12 @@ export function createInventoryPanel(
         }
         break
       }
+      case 'toggleLock':
+        if (id) {
+          pendingDiscardId = null
+          callbacks.onToggleLock?.(id)
+        }
+        break
       case 'salvage':
         if (!id) break
         if (pendingDiscardId === id) {
@@ -820,7 +827,11 @@ export function createInventoryPanel(
       return card
     }))
 
+    const estDps = computeEstimatedDps(profile.classId, stats)
+    const ehp = computeEffectiveHealth(stats)
     statsRoot.replaceChildren(
+      statRow('预估秒伤', `${estDps.toLocaleString()} DPS`),
+      statRow('有效生命', `${ehp.toLocaleString()} EHP`),
       statRow('最大生命', String(stats.maxHealth)),
       statRow('攻击力', `+${stats.attackPower}`),
       statRow('伤害加成', `+${stats.damagePercent}%`),
@@ -852,7 +863,7 @@ export function createInventoryPanel(
     const relKeys = profile.reliquary?.keys ?? 0
     bagReliquaryBtn.textContent = relKeys > 0 ? `✦ 秘匣 (${relKeys}钥)` : '✦ 暗蚀秘匣'
     bagReliquaryBtn.classList.toggle('has-keys', relKeys > 0)
-    const lowCount = inventory.items.filter((it) => it.rarity === 'common' || it.rarity === 'magic').length
+    const lowCount = inventory.items.filter((it) => !it.locked && (it.rarity === 'common' || it.rarity === 'magic')).length
     batchSalvageBtn.hidden = lowCount === 0
     batchSalvageBtn.textContent = `一键分解低阶 (${lowCount})`
     const cells: HTMLElement[] = []
@@ -866,6 +877,7 @@ export function createInventoryPanel(
         cell.dataset.itemId = item.id
         cell.dataset.rarity = item.rarity
         cell.classList.toggle('is-selected', item.id === selectedId)
+        cell.classList.toggle('is-locked', Boolean(item.locked))
         cell.classList.add('has-art')
         const artWrap = document.createElement('span')
         artWrap.className = 'inventory-cell-art'
@@ -877,6 +889,13 @@ export function createInventoryPanel(
         const upg = getItemUpgradeLevel(item)
         level.textContent = upg > 0 ? `+${upg} · ${item.itemLevel}` : `Lv.${item.itemLevel}`
         cell.append(artWrap, slot, level)
+        if (item.locked) {
+          const lockMark = document.createElement('span')
+          lockMark.className = 'item-lock-badge'
+          lockMark.textContent = '🔒'
+          lockMark.setAttribute('aria-hidden', 'true')
+          cell.append(lockMark)
+        }
         const delta = compareWithEquipped(item, inventory.equipment[item.slot])
         const score = delta.attackPower * 2
           + delta.maxHealth * 0.5
@@ -1031,6 +1050,14 @@ export function createInventoryPanel(
       actions.append(reforgeBtn)
     }
 
+    const lockBtn = document.createElement('button')
+    lockBtn.type = 'button'
+    lockBtn.className = `inventory-button inventory-button-lock${item.locked ? ' is-locked' : ''}`
+    lockBtn.dataset.action = 'toggleLock'
+    lockBtn.dataset.itemId = item.id
+    lockBtn.textContent = item.locked ? '🔓 已锁定' : '🔒 锁定保护'
+    actions.append(lockBtn)
+
     if (!isEquipped) {
       const salvageValue = getSalvageGoldValue(item)
       const salvage = document.createElement('button')
@@ -1038,7 +1065,13 @@ export function createInventoryPanel(
       salvage.className = 'inventory-button inventory-button-quiet'
       salvage.dataset.action = 'salvage'
       salvage.dataset.itemId = item.id
-      salvage.textContent = pendingDiscardId === item.id ? `确认分解 (+${salvageValue} 金币)` : `分解 +${salvageValue} 金币`
+      if (item.locked) {
+        salvage.disabled = true
+        salvage.textContent = '已锁定保护'
+        salvage.title = '解除锁定后方可分解'
+      } else {
+        salvage.textContent = pendingDiscardId === item.id ? `确认分解 (+${salvageValue} 金币)` : `分解 +${salvageValue} 金币`
+      }
       actions.append(salvage)
     }
     nodes.push(actions)

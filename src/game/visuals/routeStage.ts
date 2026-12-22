@@ -176,6 +176,33 @@ export function createRouteStage(
       }
     }
   }
+  // Volumetric atmosphere shafts: rising molten heat columns (Tier II) or diagonal starlight god-rays (Tier III)
+  const stageBeamGeo = new CylinderGeometry(lava ? 0.55 : 0.42, lava ? 1.55 : 1.75, 15.5, 10, 1, true)
+  const stageBeamMat = new MeshBasicMaterial({
+    color: lava ? 0xff9448 : 0xb8a8ff,
+    transparent: true,
+    opacity: lava ? 0.068 : 0.062,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  })
+  const stageBeams: Mesh[] = []
+  const beamAnchors: ReadonlyArray<readonly [number, number]> = [
+    [-3.6, 8.8],
+    [3.8, 2.2],
+    [-3.4, -3.4],
+    [3.2, -9.2],
+  ]
+  for (let i = 0; i < beamAnchors.length; i += 1) {
+    const [bx, bz] = beamAnchors[i]
+    const beam = new Mesh(stageBeamGeo, stageBeamMat)
+    beam.name = 'volumetric-stage-beam'
+    beam.position.set(bx, 6.2, bz)
+    beam.rotation.z = lava ? (i % 2 === 0 ? 0.08 : -0.08) : (i % 2 === 0 ? -0.24 : 0.22)
+    beam.rotation.x = lava ? 0.04 : 0.1
+    root.add(beam)
+    stageBeams.push(beam)
+  }
+
   return {
     moonlight,
     setAtmosphere(dungeonId: DungeonId, bloodMoon = false) {
@@ -188,10 +215,15 @@ export function createRouteStage(
       moonlight.color.setHex(palette.keyLight)
       rune.color.setHex(bloodMoon ? 0xff5555 : ember)
       fire.emissive.setHex(bloodMoon ? 0xff4038 : ember)
+      stageBeamMat.color.setHex(bloodMoon ? 0xff5268 : (lava ? 0xff9448 : 0xb8a8ff))
     },
     update(t: number) {
       abyss.material.uniforms.time.value = t
       fire.emissiveIntensity = 1.45 + Math.sin(t * (lava ? 4 : 1.8)) * 0.25
+      stageBeamMat.opacity = (lava ? 0.064 : 0.058) + Math.sin(t * (lava ? 1.6 : 0.85)) * 0.018
+      for (let i = 0; i < stageBeams.length; i += 1) {
+        stageBeams[i].scale.x = 0.94 + Math.sin(t * 0.9 + i * 1.3) * 0.08
+      }
       for (let i = 0; i < seals.length; i++) seals[i].rotation.z = t * (i % 2 ? 0.16 : -0.12)
       if (!lava) {
         rubble.position.y = 0.38 * Math.sin(t * 0.5)

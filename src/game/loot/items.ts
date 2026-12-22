@@ -100,6 +100,8 @@ export interface ItemInstance {
   itemLevel: number
   /** Blacksmith enhancement tier (0..5). Each tier adds +15% to item stats. */
   upgradeLevel?: number
+  /** Player-toggled favorite lock preventing accidental individual or batch salvage. */
+  locked?: boolean
   name: string
   implicit: ItemStatRoll
   affixes: ItemStatRoll[]

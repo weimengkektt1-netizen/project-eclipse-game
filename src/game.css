@@ -6766,6 +6766,7 @@ body {
 
 .game-shell[data-ui-mode="touch"] .kill-streak-hud {
   top: calc(108px + env(safe-area-inset-top, 0px)) !important;
+  left: auto !important;
   right: calc(10px + env(safe-area-inset-right, 0px)) !important;
   transform: scale(0.8);
   transform-origin: top right;
@@ -8230,4 +8231,229 @@ body {
   .waystone-mode-buttons {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ============================================================================
+   WAVE 28 — RESPONSIVE HARDENING (PORTRAIT / SHORT LANDSCAPE / RUN RESULT)
+   ============================================================================ */
+
+/* Run Result Panel: widen for 6 telemetry cells + wrapping multi-CTA bar */
+.run-result-panel {
+  width: min(540px, 94vw);
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+}
+
+.run-result-actions {
+  flex-wrap: wrap;
+}
+
+.run-result-actions > button {
+  flex: 1 1 148px;
+  min-height: 40px;
+}
+
+/* Desktop Quick Guide Pill: anchor cleanly above bottom skill bar (never hits Boss/Rift top-center) */
+.game-shell[data-ui-mode="desktop"] .quick-guide-pill {
+  top: auto;
+  bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Touch Landscape (wide enough for top-center slot between left objective & right icons) */
+@media (min-width: 560px) {
+  .game-shell[data-ui-mode="touch"] .quick-guide-pill {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    max-width: min(286px, 34vw);
+  }
+}
+
+/* Narrow Touch Portrait (<= 559px): zero top-bar crowding or bottom touch-wheel collisions */
+@media (max-width: 559px) {
+  .game-shell[data-ui-mode="touch"] .cinema-top-right {
+    gap: 4px !important;
+  }
+
+  .game-shell[data-ui-mode="touch"] .cinema-circle-btn {
+    width: 31px !important;
+    height: 31px !important;
+  }
+
+  .game-shell[data-ui-mode="touch"] .cinema-portrait-ring {
+    width: 25px !important;
+    height: 25px !important;
+  }
+
+  .game-shell[data-ui-mode="touch"] .reliquary-btn-sigil {
+    font-size: 16px;
+  }
+
+  .game-shell[data-ui-mode="touch"] .dungeon-hud {
+    max-width: min(168px, 41vw) !important;
+  }
+
+  .game-shell[data-ui-mode="touch"] .dungeon-boss-hud,
+  .game-shell[data-ui-mode="touch"] .rift-floor-hud {
+    top: calc(122px + env(safe-area-inset-top, 0px)) !important;
+    width: min(320px, 86vw) !important;
+  }
+
+  .game-shell[data-ui-mode="touch"] .quick-guide-pill {
+    top: auto !important;
+    bottom: calc(222px + env(safe-area-inset-bottom, 0px)) !important;
+    max-width: min(320px, 88vw) !important;
+  }
+
+  .game-shell[data-ui-mode="touch"] .merchant-prompt-btn {
+    bottom: calc(214px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* Short Mobile Landscape (e.g. 844x390): fit Reliquary & Waystone cleanly in 1 screen */
+@media (max-height: 460px) {
+  .reliquary-panel,
+  .waystone-panel {
+    padding: 10px 14px;
+    gap: 7px;
+  }
+
+  .reliquary-header h2 {
+    font-size: 16px;
+  }
+
+  .reliquary-stage {
+    min-height: 120px;
+    padding: 8px;
+  }
+
+  .reliquary-chest-sigil {
+    width: 48px;
+    height: 48px;
+    font-size: 22px;
+  }
+
+  .reliquary-sunburst {
+    width: 150px;
+    height: 150px;
+  }
+
+  .reliquary-btn {
+    min-height: 40px;
+    padding: 5px 6px;
+  }
+
+  .waystone-card {
+    padding: 8px 10px;
+    gap: 3px;
+  }
+
+  .waystone-name {
+    font-size: 14px;
+  }
+}
+
+/* ============================================================================
+   WAVE 29 — ITEM LOCK PROTECTION, BOSS ENRAGE VIGNETTE & ELITE AFFIX BADGES
+   ============================================================================ */
+
+.inventory-cell.is-locked {
+  box-shadow: inset 0 0 0 1px rgba(255, 212, 108, 0.55);
+}
+
+.item-lock-badge {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 10px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+  pointer-events: none;
+}
+
+.inventory-button-lock {
+  border-color: rgba(232, 198, 122, 0.45);
+  background: rgba(34, 28, 18, 0.85);
+  color: #f3dfa8;
+}
+
+.inventory-button-lock.is-locked {
+  border-color: #ffd666;
+  background: linear-gradient(180deg, rgba(84, 58, 22, 0.92), rgba(38, 26, 12, 0.95));
+  color: #fff2be;
+  box-shadow: 0 0 10px rgba(255, 206, 82, 0.28);
+}
+
+.boss-enrage-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(190, 24, 34, 0.34) 100%);
+  animation: boss-enrage-breathe 1.6s ease-in-out infinite alternate;
+}
+
+.boss-enrage-vignette[data-boss-type="moltenColossus"] {
+  background: radial-gradient(ellipse at center, transparent 56%, rgba(232, 86, 18, 0.36) 100%);
+}
+
+.boss-enrage-vignette[data-boss-type="astralHierophant"] {
+  background: radial-gradient(ellipse at center, transparent 56%, rgba(138, 52, 232, 0.36) 100%);
+}
+
+.boss-enrage-vignette[hidden] {
+  display: none !important;
+}
+
+@keyframes boss-enrage-breathe {
+  from { opacity: 0.58; }
+  to { opacity: 1; }
+}
+
+.elite-affix-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.elite-affix-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 204, 112, 0.72);
+  background: rgba(12, 10, 18, 0.86);
+  color: #ffe39c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+  will-change: transform;
+}
+
+.elite-affix-pill[hidden] {
+  display: none !important;
+}
+
+.elite-affix-pill[data-affix="molten"] {
+  border-color: rgba(255, 116, 48, 0.88);
+  color: #ffb07a;
+}
+
+.elite-affix-pill[data-affix="haste"] {
+  border-color: rgba(88, 224, 255, 0.88);
+  color: #a6f2ff;
+}
+
+.elite-affix-pill[data-affix="vampiric"] {
+  border-color: rgba(255, 76, 112, 0.88);
+  color: #ff9cb0;
+}
+
+.elite-affix-pill[data-affix="arcaneShield"] {
+  border-color: rgba(186, 118, 255, 0.9);
+  color: #dfb8ff;
 }

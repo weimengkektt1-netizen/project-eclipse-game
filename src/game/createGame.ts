@@ -150,6 +150,7 @@ import {
   reforgeCharacterItem,
   salvageBagItem,
   salvageLowRarityBagItems,
+  toggleItemLock,
   autoEquipBestGear,
   upgradeCharacterItem,
 } from './progression/forge'
@@ -758,6 +759,28 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   shell.append(bossIntroBanner)
   const bossIntroTitle = bossIntroBanner.querySelector<HTMLElement>('[data-boss-intro-title]')!
   const bossIntroSub = bossIntroBanner.querySelector<HTMLElement>('[data-boss-intro-sub]')!
+
+  // Boss Phase II Enrage screen-edge atmospheric vignette (pointer-events: none)
+  const bossEnrageVignette = document.createElement('div')
+  bossEnrageVignette.className = 'boss-enrage-vignette'
+  bossEnrageVignette.hidden = true
+  bossEnrageVignette.setAttribute('aria-hidden', 'true')
+  shell.append(bossEnrageVignette)
+
+  // Pooled world-projected Elite Affix overhead badges (zero allocation per frame)
+  const eliteAffixLayer = document.createElement('div')
+  eliteAffixLayer.className = 'elite-affix-layer'
+  eliteAffixLayer.setAttribute('aria-hidden', 'true')
+  const eliteAffixPool: HTMLSpanElement[] = []
+  for (let i = 0; i < 4; i += 1) {
+    const pill = document.createElement('span')
+    pill.className = 'elite-affix-pill'
+    pill.hidden = true
+    eliteAffixLayer.append(pill)
+    eliteAffixPool.push(pill)
+  }
+  const eliteProjectVec = new Vector3()
+  shell.append(eliteAffixLayer)
 
   const styleRankHud = document.createElement('aside')
   styleRankHud.className = 'style-rank-hud'
@@ -1428,17 +1451,39 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       return
     }
     if (event.type === 'bossPhaseTwo') {
+      audioEngine.play('boss-enrage-sting')
       hitStopRemaining = Math.max(hitStopRemaining, 0.065)
       cameraShake = Math.max(cameraShake, 0.36)
       fovKick = Math.max(fovKick, 2.6)
-      combatVfx.spawnRuneArray(event.x, event.z, 0xff3b47, 4.4, 1.1)
-      combatVfx.spawnShockwave(event.x, event.z, 0xff5a38, 4.8, 0.5)
+      let activeBossType: string = 'ashenWarden'
+      for (const entity of gameState.entities.values()) {
+        if (entity.kind === 'boss' && !entity.components.health.isDead) {
+          activeBossType = entity.bossType
+          break
+        }
+      }
+      const phaseTint = activeBossType === 'astralHierophant'
+        ? 0xb866ff
+        : activeBossType === 'moltenColossus'
+          ? 0xff7c24
+          : 0xff3b47
+      combatVfx.spawnRuneArray(event.x, event.z, phaseTint, 4.4, 1.1)
+      combatVfx.spawnShockwave(event.x, event.z, phaseTint, 4.8, 0.5)
       floatingText.spawn({ x: event.x, y: 1.2, z: event.z }, '狂暴觉醒 · 暗蚀禁卫降临!', 'banner')
-      notifications.notify('首领二阶段狂暴', 'warning', '暗蚀禁卫已降临战场 · 注意追踪红圈!')
+      notifications.notify('首领二阶段狂暴', 'warning', '暗蚀禁卫已降临战场 · 注意追踪预警!')
       return
     }
     if (event.type === 'bossTrackingCast') {
-      combatVfx.spawnShockwave(event.x, event.z, 0xff3b47, 2.4, 0.45)
+      let activeBossType: string = 'ashenWarden'
+      for (const entity of gameState.entities.values()) {
+        if (entity.kind === 'boss' && !entity.components.health.isDead) {
+          activeBossType = entity.bossType
+          break
+        }
+      }
+      if (activeBossType === 'moltenColossus') audioEngine.play('boss-telegraph-molten')
+      else if (activeBossType === 'astralHierophant') audioEngine.play('boss-telegraph-astral')
+      combatVfx.spawnShockwave(event.x, event.z, activeBossType === 'astralHierophant' ? 0xc47cff : 0xff3b47, 2.4, 0.45)
       return
     }
     if (event.type === 'dodgeStarted') {
@@ -2514,6 +2559,19 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       audioEngine.play('pickup')
       notifications.notify('ITEM SALVAGED', 'info', `${result.itemName} → +${result.goldEarned} Gold`)
       requestSave('discard')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onToggleLock(id) {
+      const nextLocked = toggleItemLock(profile, id)
+      if (nextLocked === null) return
+      audioEngine.play('ui-click')
+      notifications.notify(
+        nextLocked ? '装备已锁定' : '已解除锁定',
+        'info',
+        nextLocked ? '该装备已受保护，不会被单件或批量分解' : '现在可以正常分解该装备',
+      )
+      requestSave('checkpoint')
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
@@ -3642,6 +3700,41 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     camera.lookAt(cameraTarget)
     camera.updateMatrixWorld()
     floatingText.update(camera, window.innerWidth, window.innerHeight, delta)
+
+    // Sync Boss Phase II Enrage vignette & World-Projected Elite Affix Badges
+    let enragedBossType: string | null = null
+    let affixSlotIdx = 0
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    for (const entity of gameState.entities.values()) {
+      if (entity.components.health.isDead) continue
+      if (entity.kind === 'boss' && entity.combat.enraged) {
+        enragedBossType = entity.bossType
+      } else if (entity.kind === 'enemy' && entity.combat.eliteAffix && affixSlotIdx < eliteAffixPool.length) {
+        const pill = eliteAffixPool[affixSlotIdx]
+        const def = getEliteAffixDef(entity)
+        const pos = entity.components.transform.position
+        eliteProjectVec.set(pos.x, pos.y + 2.38, pos.z).project(camera)
+        if (def && eliteProjectVec.z >= -1 && eliteProjectVec.z <= 1) {
+          const sx = (eliteProjectVec.x * 0.5 + 0.5) * vw
+          const sy = (-eliteProjectVec.y * 0.5 + 0.5) * vh
+          pill.hidden = false
+          pill.dataset.affix = entity.combat.eliteAffix
+          pill.textContent = `✦ ${def.zhName}`
+          pill.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`
+          affixSlotIdx += 1
+        }
+      }
+    }
+    for (let i = affixSlotIdx; i < eliteAffixPool.length; i += 1) {
+      eliteAffixPool[i].hidden = true
+    }
+    if (enragedBossType) {
+      bossEnrageVignette.hidden = false
+      bossEnrageVignette.dataset.bossType = enragedBossType
+    } else {
+      bossEnrageVignette.hidden = true
+    }
   }
 
   const updatePanel = (now: number): void => {
@@ -3976,6 +4069,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
     const showQuickGuide = !quickGuideDismissed
       && !endlessRift.active
+      && !bossRush.active
       && profile.dungeon.clears === 0
       && dungeonState.phase === 'entrance'
       && gameState.mode === 'playing'
