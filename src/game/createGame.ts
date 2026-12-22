@@ -1070,7 +1070,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   renderer.setSize(window.innerWidth, window.innerHeight, false)
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.12
+  renderer.toneMappingExposure = 0.96
   renderer.info.autoReset = false
 
   const scene = new Scene()
@@ -2008,9 +2008,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     composer.addPass(new RenderPass(scene, camera))
     bloomPass = new UnrealBloomPass(
       new Vector2(window.innerWidth, window.innerHeight),
-      0.42,
-      0.52,
-      0.72,
+      0.24,
+      0.36,
+      0.94,
     )
     composer.addPass(bloomPass)
     composer.addPass(new OutputPass())

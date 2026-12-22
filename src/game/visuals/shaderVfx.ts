@@ -70,17 +70,17 @@ export function createPortalVortexMaterial(primaryHex: number, secondaryHex: num
         float cloudA = fbm(warped + vec2(uTime * 0.24, -uTime * 0.18));
         float cloudB = fbm(warped * 1.85 - vec2(uTime * 0.35, uTime * 0.22) + cloudA * 1.15);
 
-        // Luminous ethereal core fading into deep ink-nebula depth
-        float coreGlow = smoothstep(0.68, 0.0, r) * (0.45 + 0.55 * cloudB);
-        float outerRim = smoothstep(0.66, 0.96, r) * (1.0 - smoothstep(0.95, 1.0, r));
-        float mistPattern = smoothstep(0.22, 0.84, cloudA * 0.55 + cloudB * 0.55);
+        // Rich dark moody swirling clouds with crisp luminous rim (no milky white blowout!)
+        float coreGlow = smoothstep(0.62, 0.0, r) * (0.28 + 0.52 * cloudB);
+        float outerRim = smoothstep(0.74, 0.96, r) * (1.0 - smoothstep(0.95, 1.0, r));
+        float mistPattern = smoothstep(0.2, 0.85, cloudA * 0.55 + cloudB * 0.55);
 
-        vec3 deepBg = mix(vec3(0.04, 0.06, 0.1), uSecondary * 0.45, mistPattern);
-        vec3 col = mix(deepBg, uPrimary * 1.35, mistPattern * 0.78);
-        col += mix(uPrimary, vec3(1.0, 0.98, 0.92), 0.65) * coreGlow * 0.9;
-        col += mix(uPrimary, vec3(1.0), 0.45) * outerRim * 2.1;
+        vec3 deepBg = mix(vec3(0.025, 0.04, 0.07), uSecondary * 0.52, mistPattern);
+        vec3 col = mix(deepBg, uPrimary * 0.88, mistPattern * 0.72);
+        col += mix(uPrimary, vec3(0.96, 0.98, 1.0), 0.42) * coreGlow * 0.48;
+        col += mix(uPrimary, vec3(1.0), 0.35) * outerRim * 1.18;
 
-        float alpha = (0.76 + 0.24 * mistPattern + outerRim * 0.5) * (1.0 - smoothstep(0.94, 1.0, r)) * uOpacity;
+        float alpha = (0.86 + 0.14 * mistPattern) * (1.0 - smoothstep(0.94, 1.0, r)) * uOpacity;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
       }
     `,
@@ -226,6 +226,52 @@ export function createShockwaveShaderMaterial(colorHex: number): ShaderMaterial 
         float alpha = intensity * (1.0 - uProgress) * uOpacity;
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+      }
+    `,
+  })
+}
+
+/**
+ * Soft Fresnel-faded Volumetric God-Ray shader: eliminates hard geometric cylinder edges
+ * by smoothly fading opacity at grazing side angles and top/bottom caps.
+ */
+export function createGodRayShaderMaterial(colorHex: number, baseOpacity = 0.075): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uColor: { value: new Color(colorHex) },
+      uOpacity: { value: baseOpacity },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = -mvPos.xyz;
+        vNormalView = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      uniform float uTime;
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      void main() {
+        float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 2.2);
+        float verticalFade = smoothstep(0.0, 0.34, vUv.y) * smoothstep(1.0, 0.52, vUv.y);
+        float shimmer = 0.85 + 0.15 * sin(vUv.x * 18.0 + uTime * 0.9);
+        float alpha = fresnel * verticalFade * shimmer * uOpacity;
+        if (alpha < 0.003) discard;
+        gl_FragColor = vec4(uColor, alpha);
       }
     `,
   })

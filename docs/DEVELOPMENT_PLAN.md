@@ -659,6 +659,25 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **88/88** automated unit tests across all 22 test files (`tests/lockDpsAndPolish.test.ts`, `tests/dailyTrialAndBestiary.test.ts`, `tests/transmuteAndHudPolish.test.ts`).
 - Live Chrome MCP inspection was unavailable in this session because Chrome remote debugging was not active on the host; visual & physical Android hardware verification remains open for the user on GitHub Pages / localhost.
 
+## Gate of Mists Visual & Gameplay Parity Overhaul — implemented, visually screenshot-audited & verified
+
+**Deliverables**
+
+- **High-Contrast Moonlit Architecture, PMREM IBL & Dramatic Shadows (`proceduralTextures.ts`, `sceneResources.ts`, `createEnvironment.ts`, `routeStage.ts`, `createGame.ts`):**
+  - Replaced flat grid flagstones with running-bond chiseled moonlit masonry with deep dark mortar, frost bevels, and wet specular puddles; attached procedural `PMREMGenerator + RoomEnvironment` IBL so armor, brass, and weapons gleam physically.
+  - Lowered ambient fill (`hemiLight 0.76`) paired with low-angle diagonal moonlight (`[-17.5, 13.8, -5.2]`, `3.15` intensity), shadow-casting Gothic buttresses, flying arch ribs, North Twin-Spire Arch, and 16 drifting Sanctuary Sky Lanterns, plus restrained HDR bloom (`threshold 0.94`, `strength 0.24`, `exposure 0.96`).
+- **Custom GLSL Shaders & 3D In-World Swirling Portals (`shaderVfx.ts`, `worldPortals.ts`, `afterimageTrail.ts`, `combatVfx.ts`):**
+  - Built 5 custom GLSL shaders: FBM swirling nebula portal cores, curved flowing floor leading energy trails, painterly noise-dissolved crescent weapon slash ribbons, crackling plasma shockwaves, and soft Fresnel-faded volumetric god-rays (zero hard geometric cylinder edges).
+  - Replaced the flat Chamber Oath popup with two towering live 3D Swirling Shader Portals (`圣泉祈愿 · 翡翠圣门` vs `血斗试炼 · 猩红战门`) with curved glowing floor trails and floating frameless serif titles (walk in OR click to enter), plus a golden North Archway Ascension Portal after Boss defeat.
+- **Hero Companion Spirit Wisp, Destructible Relic Urns, Boss Parry Glints & Dynamic Camera (`createPlayer.ts`, `destructibles.ts`, `audioEngine.ts`, `createGame.ts`):**
+  - Added an animated orbiting Companion Spirit Wisp beside the hero, smashable 3D Relic Urns spilling Health Globes (+15% HP) / Gold / +12% Ultimate Charge, Sekiro-style Golden Parryable (`parry-glint`) & Crimson Unblockable Boss star-glint combat cues, and a dynamic combat camera with Boss look-ahead & dramatic Boss-intro swoop zoom.
+
+**Testing & Live Screenshot Audit Completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 chunk-size warnings, entry JS `104.28 kB` / gzip `34.02 kB`, lazy `createGame` `406 kB`).
+- `npm test` passes **90/90** automated unit tests across all 23 test files (`tests/gateOfMistsParity.test.ts` adds full coverage for 3D shader portals, GLSL shaders, painterly slash arcs, shockwaves, parry glints, Companion Wisp, and destructible urns).
+- Live headless Chromium 3D screenshot QA audited 8 rendered views (`1280×720` Desktop Entrance, Combat, Dual 3D Swirling Portals, Boss Arena, Tier II Cinder Vault, Tier III Eclipse Spire; `844×390` Mobile Landscape; `390×844` Mobile Portrait) with **0 console errors and 0 page errors**, catching and fixing bloom over-exposure, Fresnel god-ray edges, portal label framing, camp prop clearance, and mobile portrait spacing across a full before/after visual iteration. Physical Android hardware testing remains the only open hardware gate.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

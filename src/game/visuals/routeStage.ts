@@ -11,6 +11,7 @@ import type { ArenaWorld } from '../world'
 import { createAbyss } from './abyss'
 import { createGothicStoneTextures } from './proceduralTextures'
 import { getCombatVfxTextures } from './runeTextures'
+import { createGodRayShaderMaterial } from './shaderVfx'
 
 type Instance = [x: number, y: number, z: number, width: number, height: number, depth: number, yaw?: number]
 
@@ -176,15 +177,9 @@ export function createRouteStage(
       }
     }
   }
-  // Volumetric atmosphere shafts: rising molten heat columns (Tier II) or diagonal starlight god-rays (Tier III)
-  const stageBeamGeo = new CylinderGeometry(lava ? 0.55 : 0.42, lava ? 1.55 : 1.75, 15.5, 10, 1, true)
-  const stageBeamMat = new MeshBasicMaterial({
-    color: lava ? 0xff9448 : 0xb8a8ff,
-    transparent: true,
-    opacity: lava ? 0.068 : 0.062,
-    blending: AdditiveBlending,
-    depthWrite: false,
-  })
+  // Soft Fresnel-faded Volumetric atmosphere shafts (zero hard cone edges!)
+  const stageBeamGeo = new CylinderGeometry(lava ? 0.65 : 0.55, lava ? 1.75 : 1.95, 15.5, 18, 1, true)
+  const stageBeamMat = createGodRayShaderMaterial(lava ? 0xff9448 : 0xb8a8ff, lava ? 0.095 : 0.088)
   const stageBeams: Mesh[] = []
   const beamAnchors: ReadonlyArray<readonly [number, number]> = [
     [-3.6, 8.8],
@@ -215,12 +210,13 @@ export function createRouteStage(
       moonlight.color.setHex(palette.keyLight)
       rune.color.setHex(bloodMoon ? 0xff5555 : ember)
       fire.emissive.setHex(bloodMoon ? 0xff4038 : ember)
-      stageBeamMat.color.setHex(bloodMoon ? 0xff5268 : (lava ? 0xff9448 : 0xb8a8ff))
+      stageBeamMat.uniforms.uColor.value.setHex(bloodMoon ? 0xff5268 : (lava ? 0xff9448 : 0xb8a8ff))
     },
     update(t: number) {
       abyss.material.uniforms.time.value = t
       fire.emissiveIntensity = 1.45 + Math.sin(t * (lava ? 4 : 1.8)) * 0.25
-      stageBeamMat.opacity = (lava ? 0.064 : 0.058) + Math.sin(t * (lava ? 1.6 : 0.85)) * 0.018
+      stageBeamMat.uniforms.uTime.value = t
+      stageBeamMat.uniforms.uOpacity.value = (lava ? 0.09 : 0.082) + Math.sin(t * (lava ? 1.6 : 0.85)) * 0.02
       for (let i = 0; i < stageBeams.length; i += 1) {
         stageBeams[i].scale.x = 0.94 + Math.sin(t * 0.9 + i * 1.3) * 0.08
       }

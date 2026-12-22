@@ -114,7 +114,7 @@ function buildOrnatePortal(
   const accentMat = new MeshStandardMaterial({
     color: cfg.primaryHex,
     emissive: cfg.primaryHex,
-    emissiveIntensity: 1.35,
+    emissiveIntensity: 0.78,
     roughness: 0.25,
     metalness: 0.8,
   })
@@ -247,11 +247,11 @@ export class WorldPortalSystem {
 
     // Left Jade-Cyan Portal (Sanctum Oath) & Right Amber-Gold Portal (Blood Trial Oath)
     const leftPortal = buildOrnatePortal(
-      { id: 'sanctumOath', x: -2.65, z: 0.35, primaryHex: 0x3ef0cc, secondaryHex: 0x104c5a, scale: 0.96 },
+      { id: 'sanctumOath', x: -2.55, z: 0.25, primaryHex: 0x3ef0cc, secondaryHex: 0x0d3848, scale: 1.12 },
       { x: dialX, z: dialZ, bendX: -0.95 },
     )
     const rightPortal = buildOrnatePortal(
-      { id: 'bloodTrial', x: 2.65, z: 0.35, primaryHex: 0xffa642, secondaryHex: 0x6b2210, scale: 0.96 },
+      { id: 'bloodTrial', x: 2.55, z: 0.25, primaryHex: 0xffa642, secondaryHex: 0x521d0c, scale: 1.12 },
       { x: dialX, z: dialZ, bendX: 0.95 },
     )
     this.choicePortals.push(leftPortal, rightPortal)

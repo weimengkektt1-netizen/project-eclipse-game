@@ -34,6 +34,7 @@ import { BLOOD_MOON_MODIFIER, getDungeonRoute } from './dungeon/dungeonRoutes'
 import type { DungeonId } from './dungeon/types'
 import { createGothicStoneTextures } from './visuals/proceduralTextures'
 import { getCombatVfxTextures } from './visuals/runeTextures'
+import { createGodRayShaderMaterial } from './visuals/shaderVfx'
 
 export interface EnvironmentController {
   readonly moonlight: DirectionalLight
@@ -102,16 +103,16 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   host.background = backgroundColor
   host.fog = fog
 
-  // 1. Cinematic Three-Point Cathedral Lighting (Low-Angle Dramatic Moonlit Key + Rim + Warm Fire Fill)
-  const hemiLight = new HemisphereLight(0xcfe4ff, 0x1e2636, 1.38)
+  // 1. Cinematic Three-Point Cathedral Lighting (Deep Navy Shadow Fill + Crisp High-Contrast Moonlight Key)
+  const hemiLight = new HemisphereLight(0x9bc4f2, 0x0e1422, 0.76)
   scene.add(hemiLight)
 
-  // Low-angle diagonal moonlight casts long dramatic architectural shadows across the courtyard
-  const moonlight = new DirectionalLight(0xe4f0ff, 2.75)
+  // Low-angle diagonal moonlight casts razor-crisp architectural shadows across the moonlit plaza
+  const moonlight = new DirectionalLight(0xeef6ff, 3.15)
   moonlight.position.set(-17.5, 13.8, -5.2)
   scene.add(moonlight)
 
-  const rimLight = new DirectionalLight(0x88b4ff, 1.18)
+  const rimLight = new DirectionalLight(0x6c9ee8, 0.92)
   rimLight.position.set(13, 10, -13)
   scene.add(rimLight)
 
@@ -205,13 +206,13 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   runnerMesh.receiveShadow = true
   scene.add(runnerMesh)
 
-  // Burnished brass curb rails flanking the runner carpet
+  // Burnished antique bronze curb rails flanking the runner carpet (PBR IBL sheen, zero neon glare)
   const brassMat = new MeshStandardMaterial({
-    color: 0xc89a4e,
+    color: 0xa67e3e,
     roughness: 0.36,
-    metalness: 0.78,
-    emissive: 0x3a2408,
-    emissiveIntensity: 0.25,
+    metalness: 0.82,
+    emissive: 0x241504,
+    emissiveIntensity: 0.04,
   })
   for (const side of [-1, 1]) {
     const rail = new Mesh(new BoxGeometry(0.1, 0.035, 22.8), brassMat)
@@ -346,12 +347,12 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
     animatedFlames.push(createBrazier(scene, bx, bz, 0.36, 1.38, animatedFlames.length))
   }
 
-  // 10. Volumetric Drifting Mist Clouds around the Abyss & Cathedral Rim
+  // 10. Volumetric Drifting Mist Clouds around the Abyss & Cathedral Rim (restrained so stones stay razor-crisp)
   const mistMat = new MeshBasicMaterial({
-    color: 0x7098c4,
+    color: 0x5c82ae,
     map: stoneTex?.mistMap ?? null,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.16,
     depthWrite: false,
     side: DoubleSide,
   })
@@ -381,16 +382,9 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
 
   scene.add(createFloorMarkings())
 
-  // 4 Cinematic Volumetric Cathedral God-Ray Light Shafts (translucent slanted cones, ultra-low draw cost)
-  const godRayMat = new MeshBasicMaterial({
-    color: 0xb8d8ff,
-    transparent: true,
-    opacity: 0.055,
-    blending: AdditiveBlending,
-    depthWrite: false,
-    side: DoubleSide,
-  })
-  const godRayGeo = new CylinderGeometry(0.65, 2.85, 13.5, 14, 1, true)
+  // 4 Silky Fresnel-Faded Volumetric Cathedral God-Ray Light Shafts (zero hard cone edges!)
+  const godRayMat = createGodRayShaderMaterial(0xc6e2ff, 0.085)
+  const godRayGeo = new CylinderGeometry(0.75, 2.85, 14.0, 20, 1, true)
   const godRays: Array<{ mesh: Mesh; phase: number }> = []
   for (const [gx, gz, phase] of [
     [-4.5, 7.6, 0.2],
@@ -459,12 +453,13 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
               : i === 3 ? 0xff5a42 : i === 0 ? 0x8cc8ff : 0xf4b25e
         rotatingSigils[i].mat.color.setHex(sigilHex)
       }
-      godRayMat.color.setHex(
-        bloodMoon ? 0xff4c62 : dungeonId === 'cinderVault' ? 0xffa652 : dungeonId === 'eclipseSpire' ? 0xc494ff : 0xb8d8ff,
+      godRayMat.uniforms.uColor.value.setHex(
+        bloodMoon ? 0xff4c62 : dungeonId === 'cinderVault' ? 0xffa652 : dungeonId === 'eclipseSpire' ? 0xc494ff : 0xc6e2ff,
       )
     },
     update(elapsedSeconds: number) {
-      godRayMat.opacity = 0.048 + Math.sin(elapsedSeconds * 1.15) * 0.014
+      godRayMat.uniforms.uTime.value = elapsedSeconds
+      godRayMat.uniforms.uOpacity.value = 0.075 + Math.sin(elapsedSeconds * 1.15) * 0.018
       for (const ray of godRays) {
         ray.mesh.rotation.y = Math.sin(elapsedSeconds * 0.35 + ray.phase) * 0.12
       }
@@ -532,11 +527,11 @@ function createAccentTileInstances(world: ArenaWorld, random: () => number): Ins
       if (Math.abs(x) > world.bounds.maxX - 0.3 || Math.abs(z) > world.bounds.maxZ - 0.3) continue
       if ((row * 13 + column * 19) % 5 !== 0) continue
 
-      const tileHeight = TILE_THICKNESS * (0.65 + random() * 0.4)
+      const tileHeight = TILE_THICKNESS * 0.24
       instances.push({
-        position: [x, FLOOR_TOP - tileHeight / 2 + 0.012, z],
+        position: [x, FLOOR_TOP - tileHeight / 2 + 0.004, z],
         scale: [1.35 + random() * 0.25, tileHeight, 1.35 + random() * 0.25],
-        rotationY: (random() - 0.5) * 0.04,
+        rotationY: (random() - 0.5) * 0.02,
         color: TILE_COLORS[Math.floor(random() * TILE_COLORS.length)],
       })
     }

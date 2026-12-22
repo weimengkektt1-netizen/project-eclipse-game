@@ -18,9 +18,9 @@ import {
 export type CampInteractTarget = 'reliquary' | 'waystone' | null
 
 export const SANCTUM_CAMP_SPOTS = {
-  reliquary: { x: -2.85, z: 10.1, radius: 2.05 },
-  waystone: { x: 2.85, z: 10.1, radius: 2.05 },
-  campfire: { x: 0, z: 11.45 },
+  reliquary: { x: -3.25, z: 9.25, radius: 2.05 },
+  waystone: { x: 3.25, z: 9.25, radius: 2.05 },
+  campfire: { x: 0, z: 11.15 },
 } as const
 
 /**
