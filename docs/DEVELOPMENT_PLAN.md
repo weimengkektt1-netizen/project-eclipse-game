@@ -539,6 +539,25 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **65/65** automated unit tests across all 14 test files (added Boss `dashCleave` lunge & Phase II 3-bolt `flameWave` verification).
 - Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
 
+## Wave 14 — Diablo Immortal Legendary Unique Powers & Endless Eclipse Rift Escalating Arena Mode — implemented and build/unit-tested
+
+**Deliverables**
+
+- **6 Curated Legendary Unique Powers (`legendaryPowers.ts`, `inventoryPanel.ts`, `createGame.ts`):**
+  - Every Legendary Weapon, Armor, and Amulet deterministically unlocks a build-defining unique passive displayed in a golden card inside Inventory & the active HUD Build Bar (zero save-schema migration needed):
+    - **Weapon:** `烈焰断头台` (Crits/Executes detonate 2.8m fiery aftershock for 35% AoE dmg + poise) & `唤雷之锋` (Casting any skill arms next basic attack to call down Sky-Blade Chain Lightning).
+    - **Armor:** `荆棘圣盾` (Guard/Perfect Parry blasts a 3.6m 38-dmg golden shockwave + heals 8% Max HP) & `不朽血脉` (Dropping `<= 35%` HP auto-triggers 45% Max HP shield + 5s `+25%` DMG, 25s CD).
+    - **Amulet:** `暗蚀虹吸` (Poise Break or Perfect Dodge cuts all skill CDs by 1.5s + `+15%` Ultimate) & `圣所财冠` (`+35%` Gold + `+10%` Damage while Blessed/Elixired).
+- **Endless Eclipse Rift Mode (`endlessRift.ts`, `pauseMenu.ts`, `createGame.ts`, `game.css`):**
+  - Added a golden **「✦ 开启无尽暗蚀裂隙 · 无限爬塔模式」** launcher in the Pause Menu that unlocks the entire cathedral into an escalating floor-by-floor arena (`+20%` enemy HP & `+25%` XP/`+28%` Gold per floor).
+  - Spawns mixed multi-archetype packs with Elites from Floor 2 and a **Rift Guardian Boss every 3rd Floor**, restores `25%` HP on floor clear, offers a 3-choice Roguelike Blessing every 2 floors, and displays a live `无尽裂隙 · 第 N 层` HUD banner.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 new npm dependencies).
+- `npm test` passes **67/67** automated unit tests across all 15 test files (`tests/legendaryAndRift.test.ts` adds 2 new tests verifying Legendary Unique Power determinism/filtering and Endless Rift floor progression, Guardian Boss on Floor 3, and reward scaling).
+- Live browser visual testing delegated to user on active `http://localhost:5173/` session per user preference; physical Android device testing remains unverified.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

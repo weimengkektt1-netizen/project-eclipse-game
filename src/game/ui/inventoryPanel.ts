@@ -11,6 +11,7 @@ import {
   getUpgradeCost,
 } from '../loot/items'
 import type { EquipmentSlot, ItemInstance } from '../loot/items'
+import { getLegendaryPowerForItem } from '../loot/legendaryPowers'
 import { getXpProgress } from '../progression/progression'
 import { REFORGE_GOLD_COST, computeHeroPowerScore } from '../progression/forge'
 import {
@@ -797,6 +798,17 @@ export function createInventoryPanel(
       lines.append(summary)
     }
     nodes.push(lines)
+
+    const legPower = getLegendaryPowerForItem(item)
+    if (legPower) {
+      const powerBox = document.createElement('div')
+      powerBox.className = 'legendary-power-box'
+      powerBox.innerHTML = `
+        <strong>✦ 传奇异能 · ${legPower.zhName}</strong>
+        <p>${legPower.summary}</p>
+      `
+      nodes.push(powerBox)
+    }
 
     if (!isEquipped) {
       const equipped = inventory.equipment[item.slot]

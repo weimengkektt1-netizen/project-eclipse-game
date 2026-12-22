@@ -36,7 +36,7 @@ import { createGemRevealOverlay } from './ui/gemRevealOverlay'
 import { KeyboardInput } from './input'
 import { ARENA_WORLD } from './world'
 import { TouchControls } from './touchControls'
-import { allocateEntityId, createGameState, getPlayerEntity, resetGameState } from './simulation/gameState'
+import { allocateEffectId, allocateEntityId, createGameState, getPlayerEntity, resetGameState } from './simulation/gameState'
 import { createEnemyEntity } from './simulation/enemies'
 import { SKILL_SLOTS, getClassDefinition } from './simulation/classes'
 import { AudioEngine } from './audio/audioEngine'
@@ -59,6 +59,18 @@ import {
   resetRitualBeaconState,
   updateRitualBeacon,
 } from './dungeon/ritualBeacon'
+import {
+  createEndlessRiftState,
+  getRiftRewardMultipliers,
+  resetEndlessRiftState,
+  startEndlessRift,
+  updateEndlessRift,
+} from './dungeon/endlessRift'
+import {
+  LEGENDARY_POWERS,
+  getActiveLegendaryPowers,
+} from './loot/legendaryPowers'
+import type { LegendaryPowerId } from './loot/legendaryPowers'
 import {
   createKillStreakState,
   flushKillStreak,
@@ -680,6 +692,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   activeBuildBar.hidden = true
   shell.append(activeBuildBar)
 
+  const riftBannerHud = document.createElement('div')
+  riftBannerHud.className = 'rift-floor-hud'
+  riftBannerHud.hidden = true
+  riftBannerHud.innerHTML = `
+    <span class="rift-kicker">✦ 无尽暗蚀裂隙</span>
+    <strong data-rift-floor>第 1 层</strong>
+    <em data-rift-sub>剩余敌群 · 0</em>
+  `
+  shell.append(riftBannerHud)
+  const riftFloorEl = riftBannerHud.querySelector<HTMLElement>('[data-rift-floor]')!
+  const riftSubEl = riftBannerHud.querySelector<HTMLElement>('[data-rift-sub]')!
+
   const debugPanel = document.createElement('section')
   debugPanel.className = 'debug-panel'
   debugPanel.setAttribute('aria-label', 'Performance and player debug information')
@@ -1019,6 +1043,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const minimap = createTacticalMinimap(shell, ARENA_WORLD)
   const killStreak = createKillStreakState()
   const styleRank = createStyleRankState()
+  const endlessRift = createEndlessRiftState()
+  let activeLegendaryPowers = new Set<LegendaryPowerId>()
+  let stormreaverArmed = false
+  let undyingVigorCooldown = 0
   let runXpGained = 0
   let runGoldGained = 0
   let runItemsFound = 0
@@ -1083,11 +1111,16 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
 
   const syncDerivedStats = (healToFull = false): void => {
+    activeLegendaryPowers = getActiveLegendaryPowers(profile.inventory.equipment)
     const blessingTotals = computeRunBlessingTotals(runBlessings)
     const merchantBonuses = computeMerchantRunBonuses(merchantState)
+    const midasBonus = activeLegendaryPowers.has('midasCrown')
+      && (runBlessings.length > 0 || (merchantState.purchased.crimsonElixir ?? 0) > 0)
+      ? 10
+      : 0
     const combinedRunBonuses = {
       ...blessingTotals,
-      damagePercent: blessingTotals.damagePercent + merchantBonuses.damagePercent,
+      damagePercent: blessingTotals.damagePercent + merchantBonuses.damagePercent + midasBonus,
       critChance: blessingTotals.critChance + merchantBonuses.critChance,
     }
     derivedStats = computeDerivedStats(
@@ -1119,6 +1152,43 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const flushSave = async (): Promise<void> => {
     if (saveScheduler) await saveScheduler.flush()
+  }
+
+  const triggerAegisReflect = (pos: Readonly<{ x: number; y: number; z: number }>): void => {
+    gameState.areaEffects.push({
+      id: allocateEffectId(gameState),
+      ownerId: playerEntity.id,
+      kind: 'sunderCleave',
+      x: pos.x,
+      z: pos.z,
+      radius: 3.6,
+      damage: 38,
+      slowDuration: 0,
+      delayRemaining: 0,
+      totalDelay: 0,
+      resolved: false,
+      visualRemaining: 0.34,
+      totalVisual: 0.34,
+      isGemProc: true,
+    })
+    const healAmt = Math.round(playerEntity.components.health.maximum * 0.08)
+    playerEntity.components.health.current = Math.min(
+      playerEntity.components.health.maximum,
+      playerEntity.components.health.current + healAmt,
+    )
+    combatVfx.spawnShockwave(pos.x, pos.z, 0xffd85c, 3.6, 0.32)
+    floatingText.spawn(pos, `荆棘反震 +${healAmt}`, 'heal')
+  }
+
+  const triggerEclipseSiphon = (): void => {
+    for (const slot of SKILL_SLOTS) {
+      playerEntity.combat.skills[slot].cooldownRemaining = Math.max(
+        0,
+        playerEntity.combat.skills[slot].cooldownRemaining - 1.5,
+      )
+    }
+    addUltimateCharge(playerEntity, 15)
+    floatingText.spawn(playerEntity.components.transform.position, '暗蚀虹吸 · 急冷!', 'banner')
   }
 
   const clearHostilePresentations = (): void => {
@@ -1153,12 +1223,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       combatVfx.spawnShockwave(pPos.x, pPos.z, 0xffe066, 3.2, 0.36)
       combatVfx.spawnHitBurst(pPos.x, 1.1, pPos.z, 0xfff0a0, 14, 1.3)
       floatingText.spawn(pPos, '完美弹反 · 反击!', 'banner')
+      if (activeLegendaryPowers.has('aegisReflect')) {
+        triggerAegisReflect(pPos)
+      }
       return
     }
     if (event.type === 'guardBlocked') {
       cameraShake = Math.max(cameraShake, 0.12)
       combatVfx.spawnShockwave(pPos.x, pPos.z, 0x70b8ff, 1.7, 0.22)
       floatingText.spawn(pPos, `格挡 -${event.reducedDamage}`, 'normal')
+      if (activeLegendaryPowers.has('aegisReflect')) {
+        triggerAegisReflect(pPos)
+      }
       return
     }
     if (event.type === 'perfectDodge') {
@@ -1169,11 +1245,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       addStyleScore(styleRank, 22, true)
       combatVfx.spawnShockwave(pPos.x, pPos.z, 0x7ef2ff, 2.5, 0.28)
       floatingText.spawn(pPos, '极限闪避!', 'banner')
+      if (activeLegendaryPowers.has('eclipseSiphon')) {
+        triggerEclipseSiphon()
+      }
       return
     }
     if (event.type === 'poiseBroken') {
       const brokenTarget = gameState.entities.get(event.targetId)
       addStyleScore(styleRank, 24, false)
+      if (activeLegendaryPowers.has('eclipseSiphon')) {
+        triggerEclipseSiphon()
+      }
       if (brokenTarget) {
         const bp = brokenTarget.components.transform.position
         combatVfx.spawnRuneArray(bp.x, bp.z, 0xffc845, 2.8, 0.72)
@@ -1269,6 +1351,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     if (event.type === 'skillUsed') {
       addStyleScore(styleRank, 14, false)
+      if (activeLegendaryPowers.has('stormreaverEdge')) stormreaverArmed = true
       cameraShake = Math.max(cameraShake, 0.18)
       fovKick = Math.max(fovKick, 1.35)
       const facingY = playerEntity.components.transform.rotationY
@@ -1321,17 +1404,81 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
     } else if (event.type === 'attackHit' && event.isCrit) {
       addStyleScore(styleRank, event.isCounterExecute ? 36 : 10, true)
+      if (activeLegendaryPowers.has('moltenExecutioner') && !event.isGemProc) {
+        const hitEntity = gameState.entities.get(event.targetId)
+        if (hitEntity) {
+          const hp = hitEntity.components.transform.position
+          gameState.areaEffects.push({
+            id: allocateEffectId(gameState),
+            ownerId: playerEntity.id,
+            kind: 'ruinSlam',
+            x: hp.x,
+            z: hp.z,
+            radius: 2.8,
+            damage: Math.max(12, Math.round(event.amount * 0.35)),
+            slowDuration: 0,
+            delayRemaining: 0,
+            totalDelay: 0,
+            resolved: false,
+            visualRemaining: 0.34,
+            totalVisual: 0.34,
+            isGemProc: true,
+          })
+          combatVfx.spawnShockwave(hp.x, hp.z, 0xff6e28, 2.9, 0.32)
+        }
+      }
       cameraShake = Math.max(cameraShake, 0.24)
       fovKick = Math.max(fovKick, 1.6)
       hitStopRemaining = Math.max(hitStopRemaining, 0.045)
     } else if (event.type === 'attackHit') {
       addStyleScore(styleRank, event.isHeavy ? 9 : 6, true)
+      if (stormreaverArmed && !event.isGemProc) {
+        stormreaverArmed = false
+        const hitEntity = gameState.entities.get(event.targetId)
+        if (hitEntity) {
+          const hp = hitEntity.components.transform.position
+          gameState.areaEffects.push({
+            id: allocateEffectId(gameState),
+            ownerId: playerEntity.id,
+            kind: 'eclipseNova',
+            x: hp.x,
+            z: hp.z,
+            radius: 3.1,
+            damage: Math.round(40 * playerEntity.components.stats.damageMultiplier),
+            slowDuration: 1.0,
+            delayRemaining: 0,
+            totalDelay: 0,
+            resolved: false,
+            visualRemaining: 0.36,
+            totalVisual: 0.36,
+            isGemProc: true,
+          })
+          combatVfx.spawnSkyBladeBarrage(hp.x, hp.z, 0x70e4ff, 0xffe272)
+          floatingText.spawn(hp, '唤雷之锋!', 'banner')
+        }
+      }
       if (event.isHeavy) cameraShake = Math.max(cameraShake, 0.16)
     } else if (event.type === 'playerDamaged') {
       penalizeStyleScore(styleRank, 28)
       cameraShake = Math.max(cameraShake, 0.24)
       damageFlashRemaining = 0.22
       combatVfx.spawnBloodDecal(pPos.x, pPos.z, 0xd92638, 1.35)
+      if (
+        activeLegendaryPowers.has('undyingVigor')
+        && undyingVigorCooldown <= 0
+        && !playerEntity.components.health.isDead
+        && playerEntity.components.health.current / playerEntity.components.health.maximum <= 0.35
+      ) {
+        undyingVigorCooldown = 25
+        const shieldAmt = Math.round(playerEntity.components.health.maximum * 0.45)
+        playerEntity.combat.buffs.shieldAmount = Math.max(playerEntity.combat.buffs.shieldAmount, shieldAmt)
+        playerEntity.combat.buffs.shieldRemaining = Math.max(playerEntity.combat.buffs.shieldRemaining, 7)
+        playerEntity.combat.buffs.damageBonusMultiplier = Math.max(playerEntity.combat.buffs.damageBonusMultiplier, 1.25)
+        playerEntity.combat.buffs.damageBonusRemaining = Math.max(playerEntity.combat.buffs.damageBonusRemaining, 5)
+        combatVfx.spawnAegisPillar(pPos.x, pPos.z, 0xffd25a, 0xff5a38)
+        audioEngine.play('level-up')
+        floatingText.spawn(pPos, '不朽血脉护佑!', 'banner')
+      }
     }
     if (event.type === 'playerHealed') {
       const target = gameState.entities.get(event.targetId)
@@ -1593,11 +1740,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     damageFlashRemaining = 0
     resetStyleRankState(styleRank)
     resetRitualBeaconState(ritualBeaconState)
+    resetEndlessRiftState(endlessRift)
+    stormreaverArmed = false
+    undyingVigorCooldown = 0
     ritualRingMesh.visible = false
     ritualFillMesh.visible = false
     styleRankHud.hidden = true
     beaconHud.hidden = true
     activeBuildBar.hidden = true
+    riftBannerHud.hidden = true
     cinemaVignette.classList.remove('is-hit-flash', 'is-low-hp')
     targetLockRing.visible = false
     guardAegisMesh.visible = false
@@ -1928,6 +2079,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     onSelectDungeon: (id) => {
       audioEngine.play('ui-click')
       switchDungeon(id)
+    },
+    onStartEndlessRift: () => {
+      audioEngine.play('boss-horn')
+      restartRun()
+      startEndlessRift(gameState, endlessRift, dungeonWorld, Boolean(roster.bloodMoon))
+      dungeonState.openedGates.combatGate = true
+      dungeonState.openedGates.bossGate = true
+      dungeonState.openedGates.exitGate = true
+      playerEntity.components.transform.position.x = 0
+      playerEntity.components.transform.position.z = 2.0
+      syncPlayerPresentation()
+      notifications.notify('无尽暗蚀裂隙开启', 'legendary', '全场地封印解除 · 第 1 层已刷新，每 3 层降临裂隙首领!')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
     },
     onToggleBloodMoon: (enabled) => {
       audioEngine.play('ui-click')
@@ -2656,6 +2821,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
     if (gameState.mode === 'playing') {
       runElapsedSeconds += delta
+      undyingVigorCooldown = Math.max(0, undyingVigorCooldown - delta)
       updateStyleRank(styleRank, delta)
       settleKillStreakPayout(updateKillStreak(killStreak, delta))
       shrinePresentation.update(dungeonShrines, elapsedTime)
@@ -2756,7 +2922,38 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (bossIntroRemaining === 0) bossIntroBanner.hidden = true
     }
     if (gameState.mode !== 'paused') {
-      updateDungeonFlow(gameState, dungeonState, dungeonWorld)
+      if (endlessRift.active) {
+        const riftTick = updateEndlessRift(gameState, endlessRift, delta, Boolean(roster.bloodMoon))
+        if (riftTick.floorCleared !== null) {
+          const healAmt = Math.round(playerEntity.components.health.maximum * 0.25)
+          playerEntity.components.health.current = Math.min(
+            playerEntity.components.health.maximum,
+            playerEntity.components.health.current + healAmt,
+          )
+          audioEngine.play('level-up')
+          floatingText.spawn(playerEntity.components.transform.position, `裂隙第 ${riftTick.floorCleared} 层肃清!`, 'banner')
+          if (riftTick.floorCleared % 2 === 0 && !blessingOverlay.isOpen) {
+            blessingOverlay.open(
+              `无尽裂隙 · 第 ${riftTick.floorCleared} 层赐福`,
+              '裂隙肃清 · 选择一项强化迎接更深层挑战',
+              rollBlessingChoices(runBlessings, randomSource, 3),
+              1,
+            )
+            syncModalPause()
+          }
+        }
+        if (riftTick.nextFloorSpawned !== null) {
+          const isGuardian = riftTick.nextFloorSpawned % 3 === 0
+          audioEngine.play(isGuardian ? 'boss-horn' : 'enemy-telegraph')
+          notifications.notify(
+            isGuardian ? `裂隙第 ${riftTick.nextFloorSpawned} 层 · 守望者降临!` : `无尽裂隙 · 第 ${riftTick.nextFloorSpawned} 层`,
+            isGuardian ? 'legendary' : 'info',
+            isGuardian ? '裂隙守护首领现身战场!' : '新一波强化敌群已刷出!',
+          )
+        }
+      } else {
+        updateDungeonFlow(gameState, dungeonState, dungeonWorld)
+      }
       if (dungeonState.phase === 'elite' && activeChamberOath === 'bloodTrial' && !bloodTrialEscortSpawned) {
         bloodTrialEscortSpawned = true
         const escortId = allocateEntityId(gameState)
@@ -2809,13 +3006,21 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const route = getDungeonRoute(dungeonState.id)
       const isBloodMoon = dungeonState.bloodMoon
       const styleBonusMult = 1 + getStyleRankInfo(styleRank).rewardBonusPct / 100
+      const riftMult = endlessRift.active ? getRiftRewardMultipliers(endlessRift.floor) : null
+      const midasGoldMult = activeLegendaryPowers.has('midasCrown') ? 1.35 : 1
       updateRewards(gameState, rewardState, profile, randomSource, handleRewardEvent, {
-        xpMultiplier: route.xpMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.xpMultiplier : 1) * styleBonusMult,
-        goldMultiplier: route.xpMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.goldMultiplier : 1) * styleBonusMult,
-        bonusItemLevel: route.bonusItemLevel + (isBloodMoon ? 1 : 0),
+        xpMultiplier: (riftMult?.xpMultiplier ?? route.xpMultiplier)
+          * (isBloodMoon ? BLOOD_MOON_MODIFIER.xpMultiplier : 1)
+          * styleBonusMult,
+        goldMultiplier: (riftMult?.goldMultiplier ?? route.xpMultiplier)
+          * (isBloodMoon ? BLOOD_MOON_MODIFIER.goldMultiplier : 1)
+          * styleBonusMult
+          * midasGoldMult,
+        bonusItemLevel: (riftMult?.bonusItemLevel ?? route.bonusItemLevel) + (isBloodMoon ? 1 : 0),
         bossGuaranteedRares: route.bossGuaranteedRares,
         bossGuaranteedLegendaries: route.bossGuaranteedLegendaries ?? 0,
-        legendaryBonusChance: isBloodMoon ? BLOOD_MOON_MODIFIER.legendaryBonusChance : 0,
+        legendaryBonusChance: (isBloodMoon ? BLOOD_MOON_MODIFIER.legendaryBonusChance : 0)
+          + (endlessRift.active ? Math.min(0.4, endlessRift.floor * 0.05) : 0),
       })
 
       if (!runEnded && (gameState.mode === 'victory' || gameState.mode === 'defeat')) {
@@ -3143,8 +3348,30 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       pill.title = '淬火战药：本局永久 +18% 伤害 · +10% 暴击率'
       buildBadges.push(pill)
     }
+    for (const powerId of activeLegendaryPowers) {
+      const pDef = LEGENDARY_POWERS[powerId]
+      const pill = document.createElement('span')
+      pill.className = 'build-badge is-legendary'
+      pill.textContent = `✦ ${pDef.zhName}`
+      pill.title = `传奇异能 · ${pDef.zhName}：${pDef.summary}`
+      buildBadges.push(pill)
+    }
     activeBuildBar.hidden = buildBadges.length === 0
     activeBuildBar.replaceChildren(...buildBadges)
+
+    riftBannerHud.hidden = !endlessRift.active
+    if (endlessRift.active) {
+      const aliveCount = endlessRift.waveEntityIds.filter((id) => {
+        const e = gameState.entities.get(id)
+        return e && !e.components.health.isDead
+      }).length
+      riftFloorEl.textContent = endlessRift.floor % 3 === 0
+        ? `第 ${endlessRift.floor} 层 · 裂隙首领`
+        : `第 ${endlessRift.floor} 层`
+      riftSubEl.textContent = endlessRift.intermissionRemaining > 0
+        ? '下层裂隙开启中…'
+        : `剩余敌群 · ${aliveCount}`
+    }
 
     minimap.update(gameState, dungeonState, rewardState.drops)
     dungeonHud.update(gameState, dungeonState, runElapsedSeconds)

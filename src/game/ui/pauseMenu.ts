@@ -23,6 +23,7 @@ export interface PauseMenuCallbacks {
   onOpenClassSelect(): void
   onReturnToLobby?: () => void
   onSelectDungeon(id: DungeonId): void
+  onStartEndlessRift?(): void
   onToggleBloodMoon(enabled: boolean): void
   onToggleFullscreen(): void
   onRenderQualityChange(preset: RenderQualityPreset): void
@@ -97,6 +98,7 @@ export function createPauseMenu(
           <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">余烬地窖 · 二阶 (+50%)</button>
           <button class="pause-pill" type="button" data-dungeon-choice="eclipseSpire">暗蚀尖塔 · 三阶 (必掉传奇)</button>
         </div>
+        <button class="diablo-gold-btn pause-rift-btn" type="button" data-start-rift>✦ 开启无尽暗蚀裂隙 · 无限爬塔模式</button>
         <label class="pause-toggle pause-bloodmoon-toggle">
           <input type="checkbox" data-blood-moon />
           <span>血月降临难度（怪物生命 +40% · 经验/金币 +60% · 传奇掉率 +25%）</span>
@@ -178,6 +180,11 @@ export function createPauseMenu(
     if (target.dataset.dungeonChoice) {
       setOpen(false)
       callbacks.onSelectDungeon(target.dataset.dungeonChoice as DungeonId)
+      return
+    }
+    if (target.hasAttribute('data-start-rift')) {
+      setOpen(false)
+      callbacks.onStartEndlessRift?.()
       return
     }
     if (target.dataset.qualityChoice) {
