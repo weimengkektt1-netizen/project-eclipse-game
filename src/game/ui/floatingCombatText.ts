@@ -62,14 +62,14 @@ export class FloatingCombatText {
     const item = this.pool[this.cursor]
     this.cursor = (this.cursor + 1) % this.pool.length
 
-    const jitter = ((this.cursor % 5) - 2) * 0.14
-    item.worldX = position.x + jitter
-    item.worldY = position.y + (kind === 'crit' ? 2.0 : kind === 'banner' ? 2.3 : 1.72)
+    const spread = ((this.cursor % 7) - 3) * 0.2
+    item.worldX = position.x + spread * 0.65
+    item.worldY = position.y + (kind === 'crit' ? 2.05 : kind === 'banner' ? 2.42 : 1.72)
     item.worldZ = position.z
-    item.driftX = jitter * 0.45
-    item.riseSpeed = kind === 'crit' ? 1.45 : kind === 'banner' ? 1.05 : 1.12
+    item.driftX = spread * 0.95
+    item.riseSpeed = kind === 'crit' ? 2.15 : kind === 'banner' ? 1.35 : 1.65
     item.age = 0
-    item.duration = kind === 'crit' ? 1.05 : kind === 'banner' ? 1.35 : 0.85
+    item.duration = kind === 'crit' ? 1.08 : kind === 'banner' ? 1.42 : 0.86
     item.kind = kind
     item.active = true
     item.el.textContent = text
@@ -92,8 +92,10 @@ export class FloatingCombatText {
         continue
       }
 
-      item.worldY += item.riseSpeed * delta * (1 - progress * 0.45)
-      item.worldX += item.driftX * delta
+      // Parabolic pop arc: brisk initial upward burst that decelerates gracefully
+      const verticalCurve = Math.max(0.15, 1 - progress * 0.82)
+      item.worldY += item.riseSpeed * delta * verticalCurve
+      item.worldX += item.driftX * delta * (1 - progress * 0.45)
 
       this.projected.set(item.worldX, item.worldY, item.worldZ).project(camera)
       if (this.projected.z > 1) {
@@ -104,9 +106,11 @@ export class FloatingCombatText {
       const sx = (this.projected.x * halfW) + halfW
       const sy = (-this.projected.y * halfH) + halfH
       const pop = item.kind === 'crit'
-        ? (progress < 0.18 ? 1 + (0.18 - progress) * 2.2 : 1)
-        : (progress < 0.14 ? 1 + (0.14 - progress) * 0.9 : 1)
-      const alpha = progress > 0.65 ? Math.max(0, 1 - (progress - 0.65) / 0.35) : 1
+        ? (progress < 0.16 ? 1.06 + (0.16 - progress) * 3.1 : 1.04)
+        : item.kind === 'banner'
+          ? (progress < 0.15 ? 1 + (0.15 - progress) * 2.1 : 1)
+          : (progress < 0.12 ? 1 + (0.12 - progress) * 1.2 : 1)
+      const alpha = progress > 0.68 ? Math.max(0, 1 - (progress - 0.68) / 0.32) : 1
 
       item.el.hidden = false
       item.el.style.opacity = alpha.toFixed(2)

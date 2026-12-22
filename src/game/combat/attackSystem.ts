@@ -223,7 +223,7 @@ function advanceAttack(
               audioCue: 'attack-hit',
             })
             if (poiseBroke) {
-              emit({ type: 'poiseBroken', targetId: target.id, audioCue: 'skill-cleave' })
+              emit({ type: 'poiseBroken', targetId: target.id, audioCue: 'poise-break' })
             }
             if (target.components.health.isDead) {
               const healed = applyLifeOnKill(player)

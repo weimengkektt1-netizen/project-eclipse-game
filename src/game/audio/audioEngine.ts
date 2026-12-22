@@ -166,6 +166,25 @@ export class AudioEngine implements CombatAudioSink {
         this.playNoise(t, 0.11, 1450, 0.14)
         this.playTone(t, 'sine', 310, 180, 0.1, 0.08)
         return
+      case 'parry-clang':
+        // Visceral Sekiro / Gate of Mists metallic steel-clash chime
+        this.playNoise(t, 0.06, 3600, 0.22)
+        this.playTone(t, 'triangle', 1680, 1520, 0.26, 0.22)
+        this.playTone(t, 'sine', 2540, 2410, 0.34, 0.18)
+        this.playTone(t + 0.02, 'sine', 3380, 3180, 0.38, 0.11)
+        return
+      case 'poise-break':
+        // Heavy sub-bass guard shatter + resonant crystalline bell
+        this.playNoise(t, 0.18, 920, 0.26)
+        this.playTone(t, 'sine', 112, 34, 0.34, 0.32)
+        this.playTone(t + 0.03, 'triangle', 640, 960, 0.28, 0.16)
+        return
+      case 'boss-horn':
+        // Ominous dark-fantasy gothic war horn chord (D2 + A2 + F3)
+        this.playTone(t, 'sawtooth', 73.4, 71.8, 0.95, 0.18)
+        this.playTone(t + 0.04, 'sawtooth', 110.0, 108.4, 0.9, 0.14)
+        this.playTone(t + 0.08, 'triangle', 174.6, 169.0, 0.85, 0.12)
+        return
       case 'enemy-telegraph':
         this.playTone(t, 'sawtooth', 165, 195, 0.14, 0.11)
         return

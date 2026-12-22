@@ -1,12 +1,17 @@
 import {
   ACESFilmicToneMapping,
+  AdditiveBlending,
   BufferGeometry,
+  CylinderGeometry,
+  DoubleSide,
   InstancedMesh,
   LineSegments,
   Material,
   Mesh,
+  MeshBasicMaterial,
   Object3D,
   PerspectiveCamera,
+  RingGeometry,
   Scene,
   SRGBColorSpace,
   Vector2,
@@ -852,6 +857,37 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const effectPresentation = new EffectPresentation(scene)
   const combatVfx = new CombatVfxSystem(scene)
   const ambientWeather = new AmbientWeatherSystem(scene)
+
+  // 3D Target Lock Ground Reticle (highlights nearest alive hostile within 9m)
+  const targetLockMat = new MeshBasicMaterial({
+    color: 0xffc84a,
+    transparent: true,
+    opacity: 0.78,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const targetLockRing = new Mesh(new RingGeometry(0.68, 0.84, 6, 1), targetLockMat)
+  targetLockRing.rotation.x = -Math.PI / 2
+  targetLockRing.position.y = 0.04
+  targetLockRing.visible = false
+  scene.add(targetLockRing)
+
+  // 3D Translucent Aegis Shield Arc displayed in front of Hero while Guarding or Counter-Ready
+  const guardAegisMat = new MeshBasicMaterial({
+    color: 0x70c8ff,
+    transparent: true,
+    opacity: 0.42,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const guardAegisMesh = new Mesh(
+    new CylinderGeometry(0.95, 0.82, 1.35, 16, 1, true, -Math.PI * 0.36, Math.PI * 0.72),
+    guardAegisMat,
+  )
+  guardAegisMesh.visible = false
+  scene.add(guardAegisMesh)
   let player = createPlayer(roster.selectedClass)
   applyWeaponVisualTier(player, profile.inventory.equipment.weapon)
   applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
@@ -908,6 +944,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let baseResponsiveFov = BASE_CAMERA_FOV
   let delayedHealthFraction = 1
   let hitStopRemaining = 0
+  let damageFlashRemaining = 0
   let pendingFlaskClick = false
   let pendingUltimateClick = false
   let guardButtonHeld = false
@@ -1134,6 +1171,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       cameraShake = Math.max(cameraShake, 0.16)
     } else if (event.type === 'playerDamaged') {
       cameraShake = Math.max(cameraShake, 0.24)
+      damageFlashRemaining = 0.22
       combatVfx.spawnBloodDecal(pPos.x, pPos.z, 0xd92638, 1.35)
     }
     if (event.type === 'playerHealed') {
@@ -1391,6 +1429,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     runElapsedSeconds = 0
     cameraShake = 0
     hitStopRemaining = 0
+    damageFlashRemaining = 0
+    cinemaVignette.classList.remove('is-hit-flash', 'is-low-hp')
+    targetLockRing.visible = false
+    guardAegisMesh.visible = false
     pendingFlaskClick = false
     pendingUltimateClick = false
     resetKillStreakState(killStreak)
@@ -2271,6 +2313,50 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     updateDungeonPresentation(dungeonPresentation, dungeonState, deltaSeconds)
     dropPresentation.update(rewardState.drops, deltaSeconds)
     effectPresentation.update(gameState.projectiles, gameState.areaEffects, elapsedTime)
+
+    // Update 3D Target Lock Ground Reticle under nearest alive hostile within 9m
+    const px = playerEntity.components.transform.position.x
+    const pz = playerEntity.components.transform.position.z
+    let lockTarget: { x: number; z: number; radius: number; isBoss: boolean } | null = null
+    let bestDistSq = 81
+    for (const entity of gameState.entities.values()) {
+      if ((entity.kind !== 'enemy' && entity.kind !== 'boss') || entity.components.health.isDead) continue
+      const ex = entity.components.transform.position.x
+      const ez = entity.components.transform.position.z
+      const dSq = (ex - px) * (ex - px) + (ez - pz) * (ez - pz)
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq
+        lockTarget = { x: ex, z: ez, radius: entity.components.collider.radius, isBoss: entity.kind === 'boss' }
+      }
+    }
+    if (lockTarget && !playerEntity.components.health.isDead) {
+      targetLockRing.visible = true
+      targetLockRing.position.set(lockTarget.x, 0.042, lockTarget.z)
+      targetLockRing.rotation.z = elapsedTime * 1.4
+      const pulse = 1 + Math.sin(elapsedTime * 6.5) * 0.07
+      const scale = (lockTarget.radius + 0.34) * pulse
+      targetLockRing.scale.setScalar(scale)
+      targetLockMat.color.setHex(lockTarget.isBoss ? 0xff4e42 : 0xffc84a)
+    } else {
+      targetLockRing.visible = false
+    }
+
+    // Update 3D Translucent Aegis Guard Shield Arc in front of Hero
+    const guardState = playerEntity.combat.guard
+    const showAegis = !playerEntity.components.health.isDead
+      && Boolean(guardState && (guardState.active || guardState.counterWindowRemaining > 0))
+    guardAegisMesh.visible = showAegis
+    if (showAegis && guardState) {
+      const counter = guardState.counterWindowRemaining > 0
+      guardAegisMesh.position.set(px, 1.0, pz)
+      guardAegisMesh.rotation.y = playerEntity.components.transform.rotationY
+      guardAegisMat.color.setHex(counter ? 0xffd85c : guardState.parryWindowRemaining > 0 ? 0xfff0a8 : 0x70c8ff)
+      guardAegisMat.opacity = counter
+        ? 0.45 + Math.sin(elapsedTime * 16) * 0.14
+        : guardState.parryWindowRemaining > 0
+          ? 0.65
+          : 0.38
+    }
   }
 
   const update = (deltaSeconds: number): void => {
@@ -2293,6 +2379,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       delayedHealthFraction = Math.max(hpRatio, delayedHealthFraction - delta * 0.42)
     }
     if (healthDrain) healthDrain.style.transform = `scaleX(${delayedHealthFraction})`
+    if (damageFlashRemaining > 0) {
+      damageFlashRemaining = Math.max(0, damageFlashRemaining - delta)
+      cinemaVignette.classList.toggle('is-hit-flash', damageFlashRemaining > 0)
+    }
+    cinemaVignette.classList.toggle(
+      'is-low-hp',
+      !playerEntity.components.health.isDead && hpRatio > 0 && hpRatio <= 0.32,
+    )
 
     const inputState = input.getMovement()
     const touchMovement = touchControls.getMovement()
@@ -2326,7 +2420,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         dodgePressed: keyboardPresses.dodge
           || touchPresses.dodge
           || debugActionPresses.dodge,
-        guardHeld: input.isGuardHeld() || guardButtonHeld,
+        guardHeld: input.isGuardHeld() || guardButtonHeld || touchControls.isGuardHeld(),
         flaskPressed,
         ultimatePressed,
         skill1Pressed: keyboardPresses.skill1
@@ -2455,7 +2549,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         bossIntroBanner.hidden = false
         fovKick = Math.max(fovKick, 3.0)
         cameraShake = Math.max(cameraShake, 0.26)
-        audioEngine.play('boss-telegraph')
+        audioEngine.play('boss-horn')
       }
       if (gameState.mode === 'playing' && !blessingOverlay.isOpen) {
         if (!grantedCombatBlessing && dungeonState.phase === 'combatCleared') {
@@ -2668,6 +2762,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       touchControls.setActionIcon('attack', getSkillIcon('basic', 26))
       touchControls.setActionIcon('dodge', getSkillIcon('dodge', 20))
       touchControls.setActionIcon('ultimate', getSkillIcon('ultimate', 20))
+      touchControls.setActionIcon('guard', getSkillIcon('ironRoar', 18))
     }
     for (const slot of SKILL_SLOTS) {
       const spec = classDef.skills[slot]
@@ -2713,6 +2808,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       guardQuickButton.dataset.active = String(Boolean(guardState?.active))
       guardQuickButton.classList.toggle('is-counter-ready', counterReady)
       if (counterTag) counterTag.hidden = !counterReady
+      touchControls.setGuardState(Boolean(guardState?.active), counterReady)
     }
 
     hudGold.textContent = `${profile.gold.toLocaleString()} 金币`

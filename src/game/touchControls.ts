@@ -30,7 +30,10 @@ export class TouchControls {
   private readonly ultimateButton: HTMLButtonElement
   private readonly ultimateLabel: HTMLElement
   private readonly ultimateMeta: HTMLElement
+  private readonly guardButton: HTMLButtonElement
   private pendingUltimatePress = false
+  private readonly guardPointers = new Set<number>()
+  private guardHeld = false
   private readonly pointersByAction = new Map<GameActionSlot, Set<number>>()
   private readonly actionByPointer = new Map<number, GameActionSlot>()
   private readonly movement: TouchMovement = { x: 0, forward: 0 }
@@ -72,6 +75,10 @@ export class TouchControls {
           <span class="touch-action-label" data-ultimate-label>ULT</span>
           <em class="touch-ultimate-pct" data-ultimate-pct>0%</em>
         </button>
+        <button class="touch-action-button touch-guard" type="button" data-touch-guard aria-label="格挡与完美弹反" data-active="false">
+          <span class="touch-icon-wrap" data-touch-icon="guard"></span>
+          <span class="touch-action-label" data-guard-label>弹反</span>
+        </button>
         <button class="touch-action-button touch-skill touch-skill-1" type="button" data-action="skill1" aria-label="Skill 1" aria-pressed="false">
           <span class="touch-icon-wrap" data-touch-icon="skill1"></span>
           <span class="touch-action-label" data-skill-label="skill1">S1</span><span class="touch-cooldown-overlay" aria-hidden="true"></span>
@@ -105,7 +112,8 @@ export class TouchControls {
     const ultimateButton = this.root.querySelector<HTMLButtonElement>('[data-touch-ultimate]')
     const ultimateLabel = this.root.querySelector<HTMLElement>('[data-ultimate-label]')
     const ultimateMeta = this.root.querySelector<HTMLElement>('[data-ultimate-pct]')
-    if (!joystick || !joystickBase || !joystickKnob || !ultimateButton || !ultimateLabel || !ultimateMeta) {
+    const guardButton = this.root.querySelector<HTMLButtonElement>('[data-touch-guard]')
+    if (!joystick || !joystickBase || !joystickKnob || !ultimateButton || !ultimateLabel || !ultimateMeta || !guardButton) {
       throw new Error('The touch movement control is missing a required element.')
     }
 
@@ -115,6 +123,7 @@ export class TouchControls {
     this.ultimateButton = ultimateButton
     this.ultimateLabel = ultimateLabel
     this.ultimateMeta = ultimateMeta
+    this.guardButton = guardButton
 
     for (const slot of ACTION_SLOTS) {
       const button = this.root.querySelector<HTMLButtonElement>(`[data-action="${slot}"]`)
@@ -164,6 +173,17 @@ export class TouchControls {
     return pressed
   }
 
+  isGuardHeld(): boolean {
+    return this.guardHeld
+  }
+
+  setGuardState(active: boolean, counterReady: boolean): void {
+    this.guardButton.dataset.active = String(active)
+    this.guardButton.classList.toggle('is-counter-ready', counterReady)
+    const lbl = this.guardButton.querySelector<HTMLElement>('[data-guard-label]')
+    if (lbl) lbl.textContent = counterReady ? '反击!' : '弹反'
+  }
+
   setUltimateState(
     label: string,
     chargeFraction: number,
@@ -209,7 +229,7 @@ export class TouchControls {
     if (el) el.textContent = note
   }
 
-  setActionIcon(key: SkillActionSlot | 'attack' | 'dodge' | 'ultimate', svgHtml: string): void {
+  setActionIcon(key: SkillActionSlot | 'attack' | 'dodge' | 'ultimate' | 'guard', svgHtml: string): void {
     const el = this.root.querySelector<HTMLElement>(`[data-touch-icon="${key}"]`)
     if (el) el.innerHTML = svgHtml
   }
@@ -266,6 +286,14 @@ export class TouchControls {
       return
     }
 
+    if (target.hasAttribute('data-touch-guard')) {
+      this.guardButton.setPointerCapture(event.pointerId)
+      this.guardPointers.add(event.pointerId)
+      this.guardHeld = true
+      this.guardButton.classList.add('is-pressed')
+      return
+    }
+
     const slot = target.dataset.action
     if (!isActionSlot(slot)) return
     this.startAction(event, slot)
@@ -293,6 +321,10 @@ export class TouchControls {
     if (this.joystickPointerId === event.pointerId) {
       this.resetJoystick()
     }
+    if (this.guardPointers.delete(event.pointerId)) {
+      this.guardHeld = this.guardPointers.size > 0
+      this.guardButton.classList.toggle('is-pressed', this.guardHeld)
+    }
     this.releaseAction(event.pointerId, event.type !== 'pointerup')
   }
 
@@ -306,7 +338,7 @@ export class TouchControls {
 
   private findControlTarget(target: EventTarget | null): HTMLElement | null {
     if (!(target instanceof Element)) return null
-    return target.closest<HTMLElement>('[data-control="joystick"], [data-action], [data-touch-ultimate]')
+    return target.closest<HTMLElement>('[data-control="joystick"], [data-action], [data-touch-ultimate], [data-touch-guard]')
   }
 
   private startJoystick(event: PointerEvent): void {
@@ -396,6 +428,9 @@ export class TouchControls {
   clear = (): void => {
     this.resetJoystick(true)
     this.actionByPointer.clear()
+    this.guardPointers.clear()
+    this.guardHeld = false
+    this.guardButton.classList.remove('is-pressed')
     this.clearPendingActionPresses()
 
     for (const slot of ACTION_SLOTS) {

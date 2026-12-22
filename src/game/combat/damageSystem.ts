@@ -126,10 +126,10 @@ export function resolveHostileStrike(
         type: 'perfectParry',
         attackerId: attacker.id,
         playerId: player.id,
-        audioCue: 'skill-buff',
+        audioCue: 'parry-clang',
       })
       if (broke) {
-        emit({ type: 'poiseBroken', targetId: attacker.id, audioCue: 'skill-cleave' })
+        emit({ type: 'poiseBroken', targetId: attacker.id, audioCue: 'poise-break' })
       }
       return 0
     }

@@ -20,6 +20,9 @@ export type CombatAudioCue =
   | 'player-hit'
   | 'player-death'
   | 'dodge'
+  | 'parry-clang'
+  | 'poise-break'
+  | 'boss-horn'
 
 export interface CombatAudioSink {
   play(cue: CombatAudioCue): void
@@ -58,7 +61,7 @@ export type CombatEvent =
     type: 'perfectParry'
     attackerId: EntityId
     playerId: EntityId
-    audioCue: 'equip' | 'skill-buff'
+    audioCue: 'parry-clang' | 'equip' | 'skill-buff'
   }
   | {
     type: 'guardBlocked'
@@ -76,7 +79,7 @@ export type CombatEvent =
   | {
     type: 'poiseBroken'
     targetId: EntityId
-    audioCue: 'skill-cleave'
+    audioCue: 'poise-break' | 'skill-cleave'
   }
   | {
     type: 'bossTrackingCast'
@@ -90,7 +93,7 @@ export type CombatEvent =
     bossId: EntityId
     x: number
     z: number
-    audioCue: 'boss-telegraph'
+    audioCue: 'boss-horn' | 'boss-telegraph'
   }
   | {
     type: 'playerDamaged'

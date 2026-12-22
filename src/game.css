@@ -6142,3 +6142,71 @@ body {
     letter-spacing: 0.16em;
   }
 }
+
+/* ============================================================================
+   WAVE 10 — LOW-HP VIGNETTE, HIT FLASH, AAA COMBAT TEXT & MOBILE TOUCH PARRY
+   ============================================================================ */
+
+.cinema-vignette.is-low-hp {
+  box-shadow: inset 0 0 110px rgba(175, 16, 26, 0.62), inset 0 0 42px rgba(220, 26, 38, 0.45);
+  animation: low-hp-heartbeat 1.15s ease-in-out infinite alternate;
+}
+
+.cinema-vignette.is-hit-flash {
+  box-shadow: inset 0 0 140px rgba(235, 32, 40, 0.72) !important;
+}
+
+@keyframes low-hp-heartbeat {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+.fct-item {
+  font-family: var(--font-display) !important;
+  -webkit-text-stroke: 0.7px rgba(6, 6, 10, 0.88);
+  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.96);
+}
+
+.fct-crit {
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  color: #ffe270 !important;
+  text-shadow: 0 0 14px rgba(255, 166, 36, 0.9), 0 3px 10px rgba(0, 0, 0, 0.98) !important;
+}
+
+.fct-banner {
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em;
+  color: #fff2be !important;
+  text-shadow: 0 0 18px rgba(255, 194, 58, 0.92), 0 3px 10px rgba(0, 0, 0, 0.98) !important;
+}
+
+/* Mobile Landscape Touch Guard / Parry Button tucked cleanly beside Ultimate */
+.touch-guard {
+  position: absolute;
+  right: 76px;
+  bottom: 130px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(242, 198, 108, 0.82);
+  background: radial-gradient(circle at 38% 30%, rgba(44, 34, 24, 0.92), rgba(10, 12, 18, 0.95));
+  color: #ffe49c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72);
+}
+
+.touch-guard[data-active="true"] {
+  border-color: #7ee2ff;
+  box-shadow: 0 0 18px rgba(104, 212, 255, 0.85);
+}
+
+.touch-guard.is-counter-ready {
+  border-color: #ffe270;
+  box-shadow: 0 0 22px rgba(255, 204, 62, 0.95);
+}

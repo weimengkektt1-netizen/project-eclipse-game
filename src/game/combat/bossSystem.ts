@@ -54,7 +54,7 @@ export function updateBoss(
         bossId: boss.id,
         x: boss.components.transform.position.x,
         z: boss.components.transform.position.z,
-        audioCue: 'boss-telegraph',
+        audioCue: 'boss-horn',
       })
     }
   }
