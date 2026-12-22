@@ -2,11 +2,12 @@ import { createRegalia } from './visuals/equipment'
 import type { InventoryState } from './loot/inventory'
 import { markShadowCasters } from './visuals/sceneResources'
 import { Mantle } from './visuals/mantle'
-import { GlbCharacterController } from './visuals/glbCharacterRuntime'
+import { applyWangLinClassTint, GlbCharacterController } from './visuals/glbCharacterRuntime'
 import type { GlbAnimState } from './visuals/glbCharacterRuntime'
 import {
   getCustomHeroGlbOverride,
   getHeroGlbUrl,
+  getSharedDefaultHeroGlbUrl,
   loadGlbFromArrayBuffer,
   loadOptionalGlbModel,
   subscribeHeroGlbOverride,
@@ -275,9 +276,24 @@ export async function refreshHeroGlbModel(
 ): Promise<GlbCharacterController | null> {
   const { rig, root, body, classId } = proxy
   const override = getCustomHeroGlbOverride(classId)
-  const asset = override
-    ? await loadGlbFromArrayBuffer(override.buffer, 2.08)
-    : await loadOptionalGlbModel(getHeroGlbUrl(classId), 2.08)
+  let sourceLabel: string | null = null
+  let isSharedWangLin = false
+  let asset = override
+    ? await loadGlbFromArrayBuffer(override.buffer, 2.15)
+    : await loadOptionalGlbModel(getHeroGlbUrl(classId), 2.15)
+
+  if (override && asset) {
+    sourceLabel = override.name
+  } else if (asset) {
+    sourceLabel = getHeroGlbUrl(classId).split('/').pop() ?? 'hero.glb'
+  } else if (!override) {
+    // Fall back to shared studio-grade 52-bone WangLin.glb across all hero forms!
+    asset = await loadOptionalGlbModel(getSharedDefaultHeroGlbUrl(), 2.15)
+    if (asset) {
+      isSharedWangLin = true
+      sourceLabel = 'WangLin.glb'
+    }
+  }
 
   // Clean up any previously mounted GLB instance
   if (rig.glbController) {
@@ -295,31 +311,43 @@ export async function refreshHeroGlbModel(
 
   const glbRoot = asset.scene
   glbRoot.name = `hero-glb-${classId}`
+  if (isSharedWangLin) {
+    applyWangLinClassTint(glbRoot, classId)
+  }
   const controller = new GlbCharacterController(glbRoot, asset.animations)
 
-  // Attach glowing Xianxia weapon cleanly to right-hand bone socket if the GLB has a humanoid rig
+  // Attach glowing Xianxia signature weapon cleanly inside Wang Lin's real rightHand bone!
+  const invScale = glbRoot.scale.y > 1e-4 ? 1 / glbRoot.scale.y : 1
   if (controller.handBone && classId !== 'demonHunter') {
     const socketWeapon = new Group()
     socketWeapon.name = 'glb-hand-weapon-socket'
     const palette = WANG_LIN_PALETTES[classId]
     if (classId === 'barbarian') {
       buildImmortalSword(socketWeapon, palette, rig.weaponGlowMaterial)
-      socketWeapon.rotation.set(Math.PI / 2, 0, 0)
+      socketWeapon.position.set(0.0, -0.075, 0.025)
+      socketWeapon.rotation.set(Math.PI * 0.42, 0.08, -0.14)
     } else if (classId === 'wizard') {
       buildRestrictionBanner(socketWeapon, palette, rig.weaponGlowMaterial)
-      socketWeapon.rotation.set(Math.PI / 2, 0, 0)
+      socketWeapon.position.set(-0.04, -0.075, 0.02)
+      socketWeapon.rotation.set(Math.PI * 0.22, 0.35, 0.24)
     }
-    // Compensate for GLB root normalization scale so weapon remains true real-world size
-    const invScale = glbRoot.scale.y > 1e-4 ? 1 / glbRoot.scale.y : 1
-    socketWeapon.scale.setScalar(invScale)
+    socketWeapon.scale.setScalar(invScale * 0.96)
     controller.handBone.add(socketWeapon)
+  }
+
+  // Attach floating Xianxia Flying Spirit Swords behind Wang Lin's shoulders!
+  if (controller.chestBone && (classId === 'barbarian' || classId === 'demonHunter')) {
+    const floatingSwords = createOrbitingFlyingSwords(WANG_LIN_PALETTES[classId], rig.weaponGlowMaterial)
+    floatingSwords.position.set(0, 0.14 * invScale, -0.22 * invScale)
+    floatingSwords.scale.setScalar(invScale)
+    controller.chestBone.add(floatingSwords)
   }
 
   root.add(glbRoot)
   body.visible = false
   rig.glbController = controller
-  rig.glbSourceLabel = override ? override.name : getHeroGlbUrl(classId).split('/').pop() ?? 'hero.glb'
-  onReady?.(controller, rig.glbSourceLabel)
+  rig.glbSourceLabel = sourceLabel
+  onReady?.(controller, sourceLabel)
   return controller
 }
 
@@ -374,7 +402,7 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   const stride = Math.sin(stridePhase) * moveFactor
   const breathe = Math.sin(elapsedTime * 2.8) * 0.018
 
-  // Drive loaded high-poly .glb AnimationMixer if active (smooth cross-fade across all combat states!)
+  // Drive loaded high-poly .glb AnimationMixer / 52-Bone Humanoid Rig if active!
   if (rig.glbController) {
     const dt = rig.glbLastElapsed !== undefined
       ? Math.max(0, Math.min(0.1, elapsedTime - rig.glbLastElapsed))
@@ -393,7 +421,18 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
               : moveFactor > 0.08
                 ? 'run'
                 : 'idle'
-    rig.glbController.update(dt, desiredState, moveFactor)
+    const attackProgress = attackPhaseDuration > 1e-4 ? Math.min(1, attack.phaseElapsed / attackPhaseDuration) : 0
+    rig.glbController.update(dt, desiredState, moveFactor, {
+      elapsedTime,
+      speedFactor: moveFactor,
+      classId,
+      attackStage,
+      attackPhase: attack.phase,
+      attackProgress,
+      anySkillTimer,
+      deathElapsed: combat.deathElapsed,
+      hitFlashRemaining: combat.hitFlashRemaining,
+    })
   }
 
   // Body bob, lean, dodge squash & Awakened Ultimate heroic scale

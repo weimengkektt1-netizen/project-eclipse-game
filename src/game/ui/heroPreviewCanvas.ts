@@ -84,7 +84,7 @@ export function createHeroShowcase(): HeroShowcase {
   const syncGlbToolbar = (label: string | null, clipCount = 0): void => {
     const hasCustom = Boolean(currentClass && getCustomHeroGlbOverride(currentClass))
     glbResetBtn.hidden = !hasCustom
-    if (label) {
+    if (hasCustom && label) {
       glbStatus.hidden = false
       glbStatus.textContent = clipCount > 0 ? `${label} (${clipCount}动作)` : `${label}`
     } else {
@@ -221,7 +221,11 @@ export function createHeroShowcase(): HeroShowcase {
     if (proxy) {
       proxy.root.rotation.y = yaw
       if (proxy.rig.glbController) {
-        proxy.rig.glbController.update(dt, 'idle', 0)
+        proxy.rig.glbController.update(dt, 'idle', 0, {
+          elapsedTime: elapsed,
+          speedFactor: 0,
+          classId: currentClass ?? 'barbarian',
+        })
       } else {
         proxy.rig.cape.animate(elapsed, 0)
         proxy.rig.flowingHair?.animate(elapsed, 0)

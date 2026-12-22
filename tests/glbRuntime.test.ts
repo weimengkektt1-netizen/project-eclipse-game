@@ -107,3 +107,47 @@ test('GLB override store notifies subscribers and headless loaders fail safely',
   assert.equal(await loadOptionalGlbModel('/models/missing.glb'), null)
   assert.equal(await loadGlbFromArrayBuffer(dummy), null)
 })
+
+test('GlbCharacterController procedurally animates 52-bone Humanoid GLBs (like WangLin.glb) without baked clips', () => {
+  const root = new Group()
+  const makeBone = (name: string, y = 0) => {
+    const b = new Bone()
+    b.name = name
+    b.position.y = y
+    return b
+  }
+  const hips = makeBone('hips', 1.16)
+  const spine = makeBone('spine', 0.12)
+  const chest = makeBone('chest', 0.14)
+  const rightUpperArm = makeBone('rightUpperArm')
+  const rightLowerArm = makeBone('rightLowerArm')
+  const rightHand = makeBone('rightHand')
+  const leftUpperArm = makeBone('leftUpperArm')
+  const rightUpperLeg = makeBone('rightUpperLeg')
+  const leftUpperLeg = makeBone('leftUpperLeg')
+  hips.add(spine, rightUpperLeg, leftUpperLeg)
+  spine.add(chest)
+  chest.add(rightUpperArm, leftUpperArm)
+  rightUpperArm.add(rightLowerArm)
+  rightLowerArm.add(rightHand)
+  root.add(hips)
+
+  const ctrl = new GlbCharacterController(root, [])
+  assert.equal(ctrl.hasHumanoidRig, true)
+  assert.equal(ctrl.handBone, rightHand)
+  assert.equal(ctrl.chestBone, chest)
+
+  // Idle -> Run -> Attack -> Guard -> Death all drive humanoid bones cleanly
+  ctrl.update(0.05, 'run', 1.0, { elapsedTime: 0.4, speedFactor: 1.0 })
+  assert.ok(Math.abs(rightUpperLeg.rotation.x) > 0.05, 'Expected leg stride during run')
+
+  ctrl.update(0.05, 'attack', 0, { elapsedTime: 0.6, attackPhase: 'active', attackProgress: 0.7, attackStage: 1 })
+  assert.ok(Math.abs(spine.rotation.y) > 0.05, 'Expected torso twist during sword attack')
+
+  ctrl.update(0.05, 'guard', 0, { elapsedTime: 0.8 })
+  assert.ok(rightUpperArm.rotation.x < -0.2, 'Expected raised guard arm')
+
+  ctrl.update(0.1, 'death', 0, { elapsedTime: 1.2, deathElapsed: 0.55 })
+  assert.ok(hips.rotation.x > 0.2, 'Expected death collapse pitch')
+  ctrl.dispose()
+})

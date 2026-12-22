@@ -16,11 +16,19 @@ const HERO_GLB_FILENAMES: Record<PlayerClassId, string> = {
 
 const customHeroGlbOverrides = new Map<PlayerClassId, { name: string; buffer: ArrayBuffer }>()
 const overrideListeners = new Set<(classId: PlayerClassId) => void>()
+const fetchedBufferCache = new Map<string, Promise<ArrayBuffer | null>>()
+
+function getBasePrefix(): string {
+  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'
+  return base.endsWith('/') ? base : `${base}/`
+}
 
 export function getHeroGlbUrl(classId: PlayerClassId): string {
-  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'
-  const prefix = base.endsWith('/') ? base : `${base}/`
-  return `${prefix}models/${HERO_GLB_FILENAMES[classId]}`
+  return `${getBasePrefix()}models/${HERO_GLB_FILENAMES[classId]}`
+}
+
+export function getSharedDefaultHeroGlbUrl(): string {
+  return `${getBasePrefix()}models/wanglin.glb`
 }
 
 export function setCustomHeroGlbOverride(
@@ -71,10 +79,12 @@ async function normalizeGlbScene(root: Group, targetHeight?: number): Promise<Gr
     if (obj instanceof Mesh) {
       obj.castShadow = true
       obj.receiveShadow = true
+      // Keep large skinned characters visible even during wide sword swings
+      obj.frustumCulled = false
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
       for (const m of mats) {
         if (m instanceof MeshStandardMaterial) {
-          m.envMapIntensity = Math.max(m.envMapIntensity || 1, 1.1)
+          m.envMapIntensity = Math.max(m.envMapIntensity || 1, 1.15)
           m.needsUpdate = true
         }
       }
@@ -84,41 +94,54 @@ async function normalizeGlbScene(root: Group, targetHeight?: number): Promise<Gr
   return root
 }
 
-/**
- * Optional lazy GLB/glTF 3D model loader from URL (public/models/*.glb).
- * Zero initial bundle overhead (GLTFLoader is dynamically imported only when a valid GLB exists).
- * Safely guards against SPA HTML 200 fallback responses so missing files produce zero errors.
- */
-export async function loadOptionalGlbModel(url: string, targetHeight = 2.08): Promise<LoadedGlbAsset | null> {
+async function fetchGlbBufferCached(url: string): Promise<ArrayBuffer | null> {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return null
-  try {
-    const head = await fetch(url, { method: 'HEAD' })
-    if (!head.ok) return null
-    const contentType = (head.headers.get('content-type') || '').toLowerCase()
-    if (contentType.includes('text/html') || contentType.includes('text/plain')) return null
-    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
-    const loader = new GLTFLoader()
-    const gltf = await loader.loadAsync(url)
-    const scene = await normalizeGlbScene(gltf.scene, targetHeight)
-    return { scene, animations: gltf.animations ?? [] }
-  } catch {
-    return null
-  }
+  const existing = fetchedBufferCache.get(url)
+  if (existing) return existing
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(url)
+      if (!res.ok) return null
+      const contentType = (res.headers.get('content-type') || '').toLowerCase()
+      if (contentType.includes('text/html') || contentType.includes('text/plain')) return null
+      const buf = await res.arrayBuffer()
+      // Verify glTF binary magic header "glTF" (0x46546C67)
+      if (buf.byteLength < 12) return null
+      const view = new DataView(buf)
+      if (view.getUint32(0, true) !== 0x46546c67) return null
+      return buf
+    } catch {
+      return null
+    }
+  })()
+
+  fetchedBufferCache.set(url, promise)
+  return promise
 }
 
 /**
- * Parse a locally uploaded .glb ArrayBuffer directly in browser memory for instant live preview
- * & gameplay testing (Tripo3D / Meshy / Rodin / Mixamo / Blender exports).
+ * Optional lazy GLB/glTF 3D model loader from URL (with in-memory ArrayBuffer cache so switching
+ * classes or opening the 3D Hero Showcase never re-downloads the model).
+ * Zero initial bundle overhead (GLTFLoader is dynamically imported only when a valid GLB exists).
+ */
+export async function loadOptionalGlbModel(url: string, targetHeight = 2.15): Promise<LoadedGlbAsset | null> {
+  const buffer = await fetchGlbBufferCached(url)
+  if (!buffer) return null
+  return loadGlbFromArrayBuffer(buffer, targetHeight)
+}
+
+/**
+ * Parse a .glb ArrayBuffer directly in browser memory for instant live preview & gameplay.
  */
 export async function loadGlbFromArrayBuffer(
   buffer: ArrayBuffer,
-  targetHeight = 2.08,
+  targetHeight = 2.15,
 ): Promise<LoadedGlbAsset | null> {
   if (typeof window === 'undefined') return null
   try {
     const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
     const loader = new GLTFLoader()
-    // Clone buffer so cached overrides can be parsed cleanly across both Showcase & Gameplay scenes
     const copy = buffer.slice(0)
     const gltf = await loader.parseAsync(copy, '')
     const scene = await normalizeGlbScene(gltf.scene, targetHeight)
