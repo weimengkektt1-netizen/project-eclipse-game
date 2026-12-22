@@ -38,6 +38,7 @@ export interface EnemyPresentation {
   healthBarMesh: InstancedMesh
   healthBarTransform: Object3D
   lastHealth: number
+  lastPoise: number
   telegraph: Mesh
   bodyMaterial: MeshStandardMaterial
   baseEmissiveHex: number
@@ -248,18 +249,21 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     root.add(eliteAura)
   }
 
-  // Health bar
+  // Health bar + 0-draw-call overhead golden Poise / Arcane Shield bar (3rd instance)
   const healthBar = new Group()
   healthBar.name = 'enemy-health-bar'
   const healthBarGeometry = new BoxGeometry(1, 1, 1)
-  const healthBarMesh = new InstancedMesh(healthBarGeometry, healthBarMaterial, 2)
+  const healthBarMesh = new InstancedMesh(healthBarGeometry, healthBarMaterial, 3)
   const healthBarTransform = new Object3D()
   healthBarMesh.setColorAt(0, new Color(0x171719))
   healthBarMesh.setColorAt(1, new Color(elite ? 0xd97336 : 0xa33a33))
-  setBoxTransform(healthBarTransform, 0, 0, 0, 1.06, 0.11, 0.035)
+  healthBarMesh.setColorAt(2, new Color(0xf5c84c))
+  setBoxTransform(healthBarTransform, 0, 0, 0, 1.06, 0.14, 0.035)
   healthBarMesh.setMatrixAt(0, healthBarTransform.matrix)
-  setBoxTransform(healthBarTransform, 0, 0, 0.025, 0.96, 0.06, 0.04)
+  setBoxTransform(healthBarTransform, 0, 0.022, 0.025, 0.96, 0.058, 0.04)
   healthBarMesh.setMatrixAt(1, healthBarTransform.matrix)
+  setBoxTransform(healthBarTransform, 0, -0.036, 0.025, 0.001, 0.028, 0.04)
+  healthBarMesh.setMatrixAt(2, healthBarTransform.matrix)
   healthBarMesh.instanceMatrix.needsUpdate = true
   if (healthBarMesh.instanceColor) healthBarMesh.instanceColor.needsUpdate = true
   healthBar.add(healthBarMesh)
@@ -330,6 +334,7 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     healthBarMesh,
     healthBarTransform,
     lastHealth: -1,
+    lastPoise: -1,
     telegraph,
     bodyMaterial,
     baseEmissiveHex,
@@ -360,15 +365,43 @@ export function updateEnemyPresentation(
     setBoxTransform(
       presentation.healthBarTransform,
       -(1 - healthFraction) * 0.48,
-      0,
+      0.022,
       0.025,
-      0.96 * healthFraction,
-      0.06,
+      Math.max(0.001, 0.96 * healthFraction),
+      0.058,
       0.04,
     )
     presentation.healthBarMesh.setMatrixAt(1, presentation.healthBarTransform.matrix)
     presentation.healthBarMesh.instanceMatrix.needsUpdate = true
     presentation.lastHealth = health.current
+  }
+  const hasArcaneShield = Boolean(combat.eliteShield && combat.eliteShieldMax && combat.eliteShield > 0)
+  const poiseFrac = hasArcaneShield
+    ? Math.max(0, Math.min(1, (combat.eliteShield ?? 0) / Math.max(1, combat.eliteShieldMax ?? 1)))
+    : combat.poise?.staggeredRemaining > 0
+      ? 1
+      : combat.poise
+        ? Math.max(0, Math.min(1, combat.poise.current / Math.max(1, combat.poise.maximum)))
+        : 0
+  const poiseKey = Math.round(poiseFrac * 100) + (hasArcaneShield ? 1000 : combat.poise?.staggeredRemaining > 0 ? 2000 : 0)
+  if (poiseKey !== presentation.lastPoise) {
+    setBoxTransform(
+      presentation.healthBarTransform,
+      -(1 - poiseFrac) * 0.48,
+      -0.036,
+      0.025,
+      Math.max(0.001, 0.96 * poiseFrac),
+      0.028,
+      0.04,
+    )
+    presentation.healthBarMesh.setMatrixAt(2, presentation.healthBarTransform.matrix)
+    presentation.healthBarMesh.setColorAt(
+      2,
+      new Color(hasArcaneShield ? 0x6ec0ff : combat.poise?.staggeredRemaining > 0 ? 0xff5a38 : 0xf5c84c),
+    )
+    presentation.healthBarMesh.instanceMatrix.needsUpdate = true
+    if (presentation.healthBarMesh.instanceColor) presentation.healthBarMesh.instanceColor.needsUpdate = true
+    presentation.lastPoise = poiseKey
   }
   presentation.healthBar.visible = alive
 

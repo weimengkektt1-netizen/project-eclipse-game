@@ -600,6 +600,28 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **69/69** automated unit tests across all 16 test files.
 - Live mobile/desktop browser verification delegated to user on `http://localhost:5173/`; physical Android device testing remains open for user confirmation.
 
+## Waves 17–23 — Eclipse Reliquary 10× Gacha & Pity, 3D Hero Transmog Halos, Sanctuary Campfire Hub, Waystone Compass, Live Room Hazards, One-Tap Best Equip, Achievements & Hero Titles, and 0-Draw-Call Enemy Poise Bars — implemented and build/unit-tested
+
+**Deliverables**
+
+- **Eclipse Reliquary Chest & 1×/10× Gacha Ceremony (`reliquary.ts`, `reliquaryOverlay.ts`, `saveSchema.ts`, `audioEngine.ts`):**
+  - Added gameplay-earned **Eclipse Keys (`暗蚀秘钥`)** (1 welcome key + drops from Bosses, Rift Guardians, Codex tiers, Bounty cycles, and Achievements) plus Gold summon options (`180G` / `1600G` 10× bundle) with a persisted **10-pull Legendary Pity** guarantee and celebratory reveal cards + harmonic Web Audio fanfare.
+  - Rewards include high-level Rare/Legendary gear (auto-salvaging for gold if bag is full), Legendary Gems, Gold Jackpots, and **3 Premium 3D Hero Transmog Themes** (`圣焰金辉` / `虚空星蚀` / `血月君王`).
+- **3D Hero Transmog Halos & Class-Wide Combat Polish (`createPlayer.ts`, `heroPreviewCanvas.ts`, `createGame.ts`, `createEnemyPresentation.ts`):**
+  - Added rotating 3D Divine Halo Crowns + 3 orbiting elemental runestones + tinted hero light, resonance wings, cape, and melee/dodge trails synchronized across both live 3D combat and the Inventory 3D preview turntable.
+  - Added **0-draw-call overhead 3D Poise & Elite Arcane Shield bars** inside enemies' existing `InstancedMesh` health bar, Wizard/Demon Hunter basic-cast muzzle bursts, layered `'crit-hit'` SFX, and Boss-kill golden celebration bursts.
+- **3D Entrance Sanctuary Camp & Waystone Expedition Compass (`sanctumCamp.ts`, `waystoneOverlay.ts`, `minimap.ts`, `createGame.ts`):**
+  - Built an entrance-deck 3D Sanctuary Campfire (flickering firelight + rising embers), left Reliquary Chest Pedestal, and right Dungeon Waystone Obelisk (opens the **秘境远征罗盘** route/Blood Moon/Endless Rift portal modal via `[E]` or touch tap).
+  - Wired Tier II Magma Vents & Tier III Sweeping Astral Beams (`roomHazard.ts` + `roomHazardVisual.ts`) into live dungeon combat and Tactical Radar 2.0, plus persisted `bestRiftFloor` records and Guardian Floor Legendary+Key rewards.
+- **Prestige Achievements, Equipable Titles, One-Tap Best Equip & Adaptive Quick Guide (`achievements.ts`, `forge.ts`, `inventoryPanel.ts`, `createGame.ts`):**
+  - Added 8 milestone Achievements with Gold + Key payouts and equipable Hero Titles displayed live in HUD & Hero Sheet, Diablo-style **一键最强** auto-equip in Bag, and a dismissible first-run adaptive desktop/mobile quick-guide pill.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 chunk-size warnings, entry JS ~95 kB / ~30 kB gzipped).
+- `npm test` passes **78/78** automated unit tests across all 19 test files (`tests/reliquaryAndCamp.test.ts` and `tests/achievementsAndWaystone.test.ts` add 5 new tests covering Reliquary 10× pity, save persistence, `autoEquipBestGear`, Sanctuary Camp 3D hub, Transmog Halo, Room Hazard eruption, Achievements/Titles, and 3-instance enemy Poise/Shield bars).
+- Physical Android device testing remains open for user confirmation on live GitHub Pages deployment.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

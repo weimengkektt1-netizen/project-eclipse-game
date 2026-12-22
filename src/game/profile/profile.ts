@@ -14,6 +14,8 @@ import { createCodexPassState } from '../progression/codex'
 import type { CodexPassState } from '../progression/codex'
 import { createReliquaryState } from '../progression/reliquary'
 import type { ReliquaryState } from '../progression/reliquary'
+import { createAchievementState } from '../progression/achievements'
+import type { AchievementProgressState } from '../progression/achievements'
 import type { DungeonId, DungeonPhase } from '../dungeon/types'
 import type { PlayerClassId } from '../simulation/types'
 
@@ -60,6 +62,8 @@ export interface CharacterProfile {
   codex: CodexPassState
   /** Eclipse Reliquary chest keys, pity counter & unlocked Hero Transmogs. */
   reliquary?: ReliquaryState
+  /** Prestige Achievements & equipable Hero Titles. */
+  achievements?: AchievementProgressState
   dungeon: {
     clears: number
     defeats: number
@@ -90,6 +94,7 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     bounties: createBountyBoard(1),
     codex: createCodexPassState(),
     reliquary: createReliquaryState(),
+    achievements: createAchievementState(),
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null, bestRiftFloor: 0 },
     settings: { showTelemetry: false, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }

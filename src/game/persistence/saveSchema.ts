@@ -27,6 +27,8 @@ import { CODEX_POINTS_PER_TIER, MAX_CODEX_TIER, createCodexPassState } from '../
 import type { CodexPassState } from '../progression/codex'
 import { HERO_TRANSMOG_IDS, RELIQUARY_PITY_CAP, createReliquaryState } from '../progression/reliquary'
 import type { HeroTransmogId, ReliquaryState } from '../progression/reliquary'
+import { ACHIEVEMENT_IDS, createAchievementState } from '../progression/achievements'
+import type { AchievementId, AchievementProgressState } from '../progression/achievements'
 import {
   DUNGEON_CHECKPOINT_ORDER,
   createCharacterProfile,
@@ -256,6 +258,7 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
     bounties: parseBountyBoard(raw.bounties),
     codex: parseCodexPass(raw.codex),
     reliquary: parseReliquary(raw.reliquary),
+    achievements: parseAchievements(raw.achievements),
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,
@@ -446,6 +449,37 @@ function parseReliquary(raw: unknown): ReliquaryState {
     totalOpened,
     unlockedTransmogs: [...unlockedSet],
     activeTransmog,
+  }
+}
+
+function parseAchievements(raw: unknown): AchievementProgressState {
+  const defaults = createAchievementState()
+  if (!isRecord(raw)) return defaults
+  const unlockedSet = new Set<AchievementId>()
+  if (Array.isArray(raw.unlocked)) {
+    for (const id of raw.unlocked) {
+      if (typeof id === 'string' && ACHIEVEMENT_IDS.includes(id as AchievementId)) {
+        unlockedSet.add(id as AchievementId)
+      }
+    }
+  }
+  const claimedSet = new Set<AchievementId>()
+  if (Array.isArray(raw.claimed)) {
+    for (const id of raw.claimed) {
+      if (typeof id === 'string' && unlockedSet.has(id as AchievementId)) {
+        claimedSet.add(id as AchievementId)
+      }
+    }
+  }
+  const activeRaw = typeof raw.activeTitle === 'string' ? raw.activeTitle as AchievementId : null
+  const activeTitle = activeRaw && unlockedSet.has(activeRaw) ? activeRaw : null
+  return {
+    unlocked: [...unlockedSet],
+    claimed: [...claimedSet],
+    activeTitle,
+    totalParries: isNonNegativeInteger(raw.totalParries) ? raw.totalParries : 0,
+    bloodMoonClears: isNonNegativeInteger(raw.bloodMoonClears) ? raw.bloodMoonClears : 0,
+    peakStyleReachedS: Boolean(raw.peakStyleReachedS),
   }
 }
 

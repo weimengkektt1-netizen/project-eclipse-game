@@ -38,6 +38,7 @@ import { createRoomHazard, resetRoomHazard, updateRoomHazard } from './dungeon/r
 import { getEliteAffixDef } from './combat/eliteAffixes'
 import { createGemRevealOverlay } from './ui/gemRevealOverlay'
 import { createReliquaryOverlay } from './ui/reliquaryOverlay'
+import { createWaystoneOverlay } from './ui/waystoneOverlay'
 import { KeyboardInput } from './input'
 import { worldForDungeon } from './dungeon/terrain'
 import { TouchControls } from './touchControls'
@@ -151,6 +152,14 @@ import {
   openReliquaryPulls,
   selectHeroTransmog,
 } from './progression/reliquary'
+import {
+  claimAchievementReward,
+  countClaimableAchievements,
+  ensureAchievementState,
+  equipHeroTitle,
+  evaluateAchievements,
+  getActiveHeroTitleText,
+} from './progression/achievements'
 import {
   TALENT_DEFINITIONS,
   allocateTalentPoint,
@@ -710,6 +719,24 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const campPromptLabel = campPromptBtn.querySelector<HTMLElement>('[data-camp-prompt-label]')!
   let nearbyCampTarget: CampInteractTarget = null
 
+  // Adaptive non-intrusive First-Run Quick Guide Pill (only at Entrance on first run, dismissible)
+  const quickGuidePill = document.createElement('div')
+  quickGuidePill.className = 'quick-guide-pill'
+  quickGuidePill.hidden = true
+  quickGuidePill.innerHTML = `
+    <span data-quick-guide-text></span>
+    <button type="button" data-quick-guide-close aria-label="关闭指引">✕</button>
+  `
+  shell.append(quickGuidePill)
+  const quickGuideText = quickGuidePill.querySelector<HTMLElement>('[data-quick-guide-text]')!
+  const quickGuideClose = quickGuidePill.querySelector<HTMLButtonElement>('[data-quick-guide-close]')!
+  let quickGuideDismissed = false
+  const handleDismissQuickGuide = (): void => {
+    quickGuideDismissed = true
+    quickGuidePill.hidden = true
+  }
+  quickGuideClose.addEventListener('click', handleDismissQuickGuide)
+
   const bossIntroBanner = document.createElement('div')
   bossIntroBanner.className = 'boss-intro-banner'
   bossIntroBanner.hidden = true
@@ -1206,6 +1233,19 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
   }
 
+  const checkAchievements = (): void => {
+    const unlocked = evaluateAchievements(profile)
+    for (const def of unlocked) {
+      audioEngine.play('reliquary-legendary')
+      notifications.notify(
+        `成就达成 · ${def.zhName}`,
+        'legendary',
+        `解锁称号「${def.titleReward}」· 悬赏页领取 +${def.rewardGold}G / +${def.rewardKeys}秘钥`,
+      )
+    }
+    if (unlocked.length > 0) requestSave('checkpoint')
+  }
+
   const syncDerivedStats = (healToFull = false): void => {
     activeLegendaryPowers = getActiveLegendaryPowers(profile.inventory.equipment)
     const blessingTotals = computeRunBlessingTotals(runBlessings)
@@ -1318,6 +1358,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       cameraShake = Math.max(cameraShake, 0.26)
       fovKick = Math.max(fovKick, 1.8)
       addStyleScore(styleRank, 28, true)
+      ensureAchievementState(profile).totalParries += 1
+      checkAchievements()
       combatVfx.spawnShockwave(pPos.x, pPos.z, 0xffe066, 3.2, 0.36)
       combatVfx.spawnHitBurst(pPos.x, 1.1, pPos.z, 0xfff0a0, 14, 1.3)
       floatingText.spawn(pPos, '完美弹反 · 反击!', 'banner')
@@ -1458,6 +1500,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           if (deadTarget.kind === 'boss') {
             slowMoRemaining = Math.max(slowMoRemaining, 0.58)
             slowMoScale = 0.24
+            combatVfx.spawnSkyBladeBarrage(dp.x, dp.z, 0xffe488, 0xff9a38)
+            fovKick = Math.max(fovKick, 3.2)
           }
           cameraShake = Math.max(cameraShake, 0.34)
           fovKick = Math.max(fovKick, 2.4)
@@ -1836,6 +1880,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     chamberChoiceOverlay.close()
     merchantOverlay.close()
     reliquaryOverlay.close()
+    waystoneOverlay.close()
     runResultOverlay.hide()
     clearHostilePresentations()
     resetRoomHazard(roomHazard)
@@ -2005,6 +2050,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       || chamberChoiceOverlay.isOpen
       || merchantOverlay.isOpen
       || reliquaryOverlay.isOpen
+      || waystoneOverlay.isOpen
     if (modalOpen) {
       input.clear()
       touchControls.clear()
@@ -2225,6 +2271,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         notifications.notify('解锁限定幻化！', 'legendary', `已自动穿戴「${HERO_TRANSMOGS[newTransmog.transmogId].zhName}」`)
       }
       syncDerivedStats(false)
+      checkAchievements()
       reliquaryOverlay.render({
         reliquary: ensureReliquaryState(profile),
         gold: profile.gold,
@@ -2240,6 +2287,43 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         if (inventoryPanel.isOpen) inventoryPanel.close()
         if (classSelectPanel.isOpen) classSelectPanel.close()
         if (pauseMenu.isOpen) pauseMenu.close()
+      }
+      syncModalPause()
+    },
+  })
+
+  const startEndlessRiftRun = (): void => {
+    audioEngine.play('boss-horn')
+    restartRun()
+    dungeonState.openedGates.combatGate = true
+    dungeonState.openedGates.bossGate = true
+    dungeonState.openedGates.exitGate = true
+    playerEntity.components.transform.position.x = 0
+    playerEntity.components.transform.position.z = 2.0
+    startEndlessRift(gameState, endlessRift, dungeonWorld, Boolean(roster.bloodMoon))
+    syncPlayerPresentation()
+    notifications.notify('无尽暗蚀裂隙开启', 'legendary', '全场地封印解除 · 第 1 层已刷新，每 3 层降临裂隙首领!')
+    lastPanelUpdate = 0
+    updatePanel(performance.now())
+  }
+
+  const waystoneOverlay = createWaystoneOverlay(shell, {
+    onSelectDungeon: (id) => {
+      audioEngine.play('ui-click')
+      switchDungeon(id)
+    },
+    onToggleBloodMoon: (enabled) => {
+      audioEngine.play('ui-click')
+      toggleBloodMoon(enabled)
+    },
+    onStartEndlessRift: startEndlessRiftRun,
+    onOpenChange(open) {
+      if (open) {
+        audioEngine.play('ui-click')
+        if (inventoryPanel.isOpen) inventoryPanel.close()
+        if (classSelectPanel.isOpen) classSelectPanel.close()
+        if (pauseMenu.isOpen) pauseMenu.close()
+        if (reliquaryOverlay.isOpen) reliquaryOverlay.close()
       }
       syncModalPause()
     },
@@ -2277,20 +2361,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       audioEngine.play('ui-click')
       switchDungeon(id)
     },
-    onStartEndlessRift: () => {
-      audioEngine.play('boss-horn')
-      restartRun()
-      dungeonState.openedGates.combatGate = true
-      dungeonState.openedGates.bossGate = true
-      dungeonState.openedGates.exitGate = true
-      playerEntity.components.transform.position.x = 0
-      playerEntity.components.transform.position.z = 2.0
-      startEndlessRift(gameState, endlessRift, dungeonWorld, Boolean(roster.bloodMoon))
-      syncPlayerPresentation()
-      notifications.notify('无尽暗蚀裂隙开启', 'legendary', '全场地封印解除 · 第 1 层已刷新，每 3 层降临裂隙首领!')
-      lastPanelUpdate = 0
-      updatePanel(performance.now())
-    },
+    onStartEndlessRift: startEndlessRiftRun,
     onToggleBloodMoon: (enabled) => {
       audioEngine.play('ui-click')
       toggleBloodMoon(enabled)
@@ -2347,6 +2418,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (!result.ok) return
       audioEngine.play('equip')
       syncDerivedStats(false)
+      checkAchievements()
       requestSave('equipment')
       lastPanelUpdate = 0
       updatePanel(performance.now())
@@ -2416,6 +2488,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (res.equippedCount === 0) return
       audioEngine.play('equip')
       syncDerivedStats(false)
+      checkAchievements()
       notifications.notify('一键换装完成', 'legendary', `已自动替换 ${res.equippedCount} 件更高战力装备`)
       requestSave('equipment')
       lastPanelUpdate = 0
@@ -2584,6 +2657,28 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
+    onClaimAchievement(achId) {
+      const res = claimAchievementReward(profile, achId)
+      if (!res.ok) return
+      audioEngine.play('reliquary-open')
+      notifications.notify(
+        `已领成就 · ${res.def.zhName}`,
+        'legendary',
+        `+${res.def.rewardGold} 金币 · +${res.def.rewardKeys} 暗蚀秘钥`,
+      )
+      requestSave('checkpoint')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onEquipTitle(achId) {
+      if (!equipHeroTitle(profile, achId)) return
+      audioEngine.play('equip')
+      const titleText = getActiveHeroTitleText(profile)
+      notifications.notify('荣誉称号已更换', 'level', titleText ? `已佩戴「${titleText}」` : '已隐藏称号')
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
     onToggleTelemetry: applyTelemetrySetting,
     onNewCharacter() {
       void startNewCharacter()
@@ -2697,7 +2792,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (nearbyCampTarget === 'reliquary') {
       openReliquaryModal()
     } else if (nearbyCampTarget === 'waystone') {
-      pauseMenu.open()
+      waystoneOverlay.open({
+        selectedDungeon: roster.selectedDungeon,
+        bloodMoon: Boolean(roster.bloodMoon),
+        bestRiftFloor: profile.dungeon.bestRiftFloor ?? 0,
+        clears: profile.dungeon.clears,
+      })
     }
   }
   const handleReliquaryToggle = (): void => {
@@ -2774,7 +2874,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
       if (runResultOverlay.isVisible) return
       event.preventDefault()
-      if (reliquaryOverlay.isOpen) reliquaryOverlay.close()
+      if (waystoneOverlay.isOpen) waystoneOverlay.close()
+      else if (reliquaryOverlay.isOpen) reliquaryOverlay.close()
       else if (merchantOverlay.isOpen) merchantOverlay.close()
       else if (inventoryPanel.isOpen) inventoryPanel.close()
       else if (classSelectPanel.isOpen) classSelectPanel.close()
@@ -3241,6 +3342,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
             handleRewardEvent({ type: 'lootDropped', drop })
             notifications.notify(`裂隙第 ${clearedFloor} 层首领凯旋！`, 'legendary', '+1 暗蚀秘钥 · 必掉高阶传奇装备!')
           }
+          checkAchievements()
           requestSave('checkpoint')
           if (clearedFloor % 2 === 0 && !blessingOverlay.isOpen) {
             blessingOverlay.open(
@@ -3357,6 +3459,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           recordCheckpoint(profile, 'cleared')
           const clearCodexPts = dungeonState.bloodMoon ? 120 : 80
           addCodexPoints(profile.codex, clearCodexPts)
+          if (dungeonState.bloodMoon) {
+            ensureAchievementState(profile).bloodMoonClears += 1
+          }
+          checkAchievements()
           audioEngine.play('victory')
         } else {
           profile.dungeon.defeats += 1
@@ -3448,9 +3554,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       focus: '专注',
     }
     levelValue.textContent = String(profile.progression.level)
-    classLabel.textContent = characterName
+    const activeTitle = getActiveHeroTitleText(profile)
+    const baseHeroName = characterName
       ? `${characterName} · ${classZhMap[playerEntity.classId]}`
       : classZhMap[playerEntity.classId]
+    classLabel.textContent = activeTitle ? `「${activeTitle}」${baseHeroName}` : baseHeroName
     combatHud.dataset.resourceKind = resource.kind
     healthValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.health.maximum}`
     healthFill.style.transform = `scaleX(${playerEntity.components.health.current / playerEntity.components.health.maximum})`
@@ -3580,7 +3688,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
     hudGold.textContent = `${profile.gold.toLocaleString()} 金币`
     const freeTalents = getAvailableTalentPoints(profile.progression.level, profile.talents)
-    const claimableBounties = countClaimableBounties(profile.bounties) + countClaimableCodexTiers(profile.codex)
+    const claimableBounties = countClaimableBounties(profile.bounties)
+      + countClaimableCodexTiers(profile.codex)
+      + countClaimableAchievements(profile)
     bagToggle.classList.toggle('has-talents', freeTalents > 0 || claimableBounties > 0)
     bagCount.textContent = claimableBounties > 0
       ? `!${claimableBounties}`
@@ -3631,6 +3741,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       styleFillEl.style.background = styleInfo.colorHex
       styleBonusEl.hidden = styleInfo.rewardBonusPct <= 0
       styleBonusEl.textContent = `+${styleInfo.rewardBonusPct}% 收益`
+      if (
+        (styleInfo.rank === 'S' || styleInfo.rank === 'SS' || styleInfo.rank === 'SSS')
+        && !ensureAchievementState(profile).peakStyleReachedS
+      ) {
+        ensureAchievementState(profile).peakStyleReachedS = true
+        checkAchievements()
+      }
     }
 
     // Update Ritual Beacon Capture HUD
@@ -3725,6 +3842,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         : '查看暗蚀秘匣 · 圣物宝库'
     } else if (nearbyCampTarget === 'waystone') {
       campPromptLabel.textContent = '秘境方尖碑 · 切换副本 / 无尽裂隙'
+    }
+
+    const showQuickGuide = !quickGuideDismissed
+      && !endlessRift.active
+      && profile.dungeon.clears === 0
+      && dungeonState.phase === 'entrance'
+      && gameState.mode === 'playing'
+    quickGuidePill.hidden = !showQuickGuide
+    if (showQuickGuide) {
+      quickGuideText.textContent = shell.dataset.uiMode === 'touch'
+        ? '左屏滑动移动 · 右下扇形施法/弹反 · 靠近圣所宝箱或方尖碑可一键交互'
+        : 'WASD 移动 · 左键连招 · F 完美弹反 · 空格闪避 · U 开暗蚀秘匣 · 靠近营地按 E 交互'
     }
 
     minimap.update(gameState, dungeonState, rewardState.drops, {
@@ -4138,6 +4267,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       bountiesQuickButton?.removeEventListener('click', handleBountiesQuickClick)
       merchantPromptBtn.removeEventListener('click', handleMerchantPromptClick)
       campPromptBtn.removeEventListener('click', handleCampPromptClick)
+      quickGuideClose.removeEventListener('click', handleDismissQuickGuide)
       ultimateButton.removeEventListener('click', handleUltimateClick)
       fullscreenBtn.removeEventListener('click', handleFullscreenToggle)
       canvas.removeEventListener('pointermove', handleCanvasPointerMove)
@@ -4152,6 +4282,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       chamberChoiceOverlay.dispose()
       merchantOverlay.dispose()
       reliquaryOverlay.dispose()
+      waystoneOverlay.dispose()
       inventoryPanel.dispose()
       classSelectPanel.dispose()
       runResultOverlay.dispose()

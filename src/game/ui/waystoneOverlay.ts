@@ -1,0 +1,167 @@
+import { DUNGEON_IDS, getDungeonRoute } from '../dungeon/dungeonRoutes'
+import type { DungeonId } from '../dungeon/types'
+
+export interface WaystoneOverlayView {
+  selectedDungeon: DungeonId
+  bloodMoon: boolean
+  bestRiftFloor: number
+  clears: number
+}
+
+export interface WaystoneOverlayCallbacks {
+  onSelectDungeon(id: DungeonId): void
+  onToggleBloodMoon(enabled: boolean): void
+  onStartEndlessRift(): void
+  onOpenChange(open: boolean): void
+}
+
+export interface WaystoneOverlay {
+  readonly isOpen: boolean
+  open(view: WaystoneOverlayView): void
+  close(): void
+  dispose(): void
+}
+
+const ROUTE_DETAILS: Readonly<Record<DungeonId, { boss: string; terrain: string; accent: string }>> = {
+  gloamSanctum: {
+    boss: '灰烬守望者 · 斩击 / 突斩 / 剑气扇',
+    terrain: '哥特圣堂长殿 · 圣火燃灯结界',
+    accent: '#e8c47a',
+  },
+  cinderVault: {
+    boss: '熔炉巨像 · 裂地火线 / 震地重拳',
+    terrain: '错位熔岩平台 · 间歇熔岩喷发裂隙',
+    accent: '#ff8a42',
+  },
+  eclipseSpire: {
+    boss: '星蚀大主教 · 星弹齐射 / 十字光束',
+    terrain: '星空窄桥浮台 · 旋转奥术激光束',
+    accent: '#b680ff',
+  },
+}
+
+/**
+ * Interactive 3D Sanctuary Camp Waystone Portal modal ("秘境远征罗盘"):
+ * Lets players switch between all 3 distinct dungeon routes, Blood Moon difficulty,
+ * and Endless Eclipse Rift directly from the entrance Waystone Obelisk.
+ */
+export function createWaystoneOverlay(
+  container: HTMLElement,
+  callbacks: WaystoneOverlayCallbacks,
+): WaystoneOverlay {
+  const overlay = document.createElement('div')
+  overlay.className = 'waystone-overlay'
+  overlay.hidden = true
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+  overlay.setAttribute('aria-labelledby', 'waystone-title')
+  overlay.innerHTML = `
+    <section class="waystone-panel diablo-ornate">
+      <header class="reliquary-header">
+        <div>
+          <span class="reliquary-kicker">EXPEDITION WAYSTONE · 秘境传送方尖碑</span>
+          <h2 id="waystone-title">秘境远征罗盘</h2>
+        </div>
+        <button class="inventory-close" type="button" data-way-close aria-label="关闭传送罗盘">✕</button>
+      </header>
+
+      <div class="waystone-grid" data-way-grid></div>
+
+      <div class="waystone-footer-row">
+        <label class="pause-toggle pause-bloodmoon-toggle waystone-bm">
+          <input type="checkbox" data-way-bm />
+          <span>血月降临试炼（敌人生命 +40% · 经验/金币 +60% · 传奇掉率 +25%）</span>
+        </label>
+        <button class="diablo-gold-btn waystone-rift-btn" type="button" data-way-rift>
+          ✦ 跃迁无尽暗蚀裂隙
+        </button>
+      </div>
+    </section>
+  `
+  container.append(overlay)
+
+  const gridEl = overlay.querySelector<HTMLElement>('[data-way-grid]')!
+  const bmInput = overlay.querySelector<HTMLInputElement>('[data-way-bm]')!
+  const riftBtn = overlay.querySelector<HTMLButtonElement>('[data-way-rift]')!
+  const closeBtn = overlay.querySelector<HTMLButtonElement>('[data-way-close]')!
+
+  let isOpen = false
+
+  const setOpen = (open: boolean): void => {
+    if (open === isOpen) return
+    isOpen = open
+    overlay.hidden = !open
+    callbacks.onOpenChange(open)
+  }
+
+  function render(view: WaystoneOverlayView): void {
+    bmInput.checked = view.bloodMoon
+    riftBtn.textContent = view.bestRiftFloor > 0
+      ? `✦ 开启无尽暗蚀裂隙（最高第 ${view.bestRiftFloor} 层）`
+      : '✦ 开启无尽暗蚀裂隙 · 每 3 层必掉传奇与秘钥'
+
+    gridEl.replaceChildren(...DUNGEON_IDS.map((id) => {
+      const route = getDungeonRoute(id)
+      const detail = ROUTE_DETAILS[id]
+      const active = id === view.selectedDungeon
+      const card = document.createElement('button')
+      card.type = 'button'
+      card.className = `waystone-card${active ? ' is-active' : ''}`
+      card.dataset.wayRoute = id
+      card.style.setProperty('--way-accent', detail.accent)
+      card.innerHTML = `
+        <span class="waystone-tier">${route.zhSubtitle}${active ? ' · 当前路线' : ''}</span>
+        <strong class="waystone-name">${route.zhName}</strong>
+        <p class="waystone-meta">首领：${detail.boss}</p>
+        <p class="waystone-meta">地形：${detail.terrain}</p>
+        <span class="waystone-reward">
+          经验 ×${route.xpMultiplier.toFixed(1)} · ${route.bossGuaranteedLegendaries ? '首领必掉传奇' : `首领保底 ${route.bossGuaranteedRares} 稀有`}
+        </span>
+      `
+      return card
+    }))
+  }
+
+  const handleClick = (event: MouseEvent): void => {
+    if (event.target === overlay) {
+      setOpen(false)
+      return
+    }
+    const routeBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-way-route]') : null
+    if (routeBtn && routeBtn.dataset.wayRoute) {
+      setOpen(false)
+      callbacks.onSelectDungeon(routeBtn.dataset.wayRoute as DungeonId)
+      return
+    }
+    if (event.target instanceof Element && event.target.closest('[data-way-rift]')) {
+      setOpen(false)
+      callbacks.onStartEndlessRift()
+    }
+  }
+  const handleBmChange = (): void => {
+    setOpen(false)
+    callbacks.onToggleBloodMoon(bmInput.checked)
+  }
+  const handleClose = (): void => setOpen(false)
+
+  overlay.addEventListener('click', handleClick)
+  bmInput.addEventListener('change', handleBmChange)
+  closeBtn.addEventListener('click', handleClose)
+
+  return {
+    get isOpen() {
+      return isOpen
+    },
+    open(view) {
+      render(view)
+      setOpen(true)
+    },
+    close: () => setOpen(false),
+    dispose() {
+      overlay.removeEventListener('click', handleClick)
+      bmInput.removeEventListener('change', handleBmChange)
+      closeBtn.removeEventListener('click', handleClose)
+      overlay.remove()
+    },
+  }
+}

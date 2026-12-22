@@ -7885,3 +7885,266 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* ============================================================================
+   WAVE 21-23 — ACHIEVEMENTS & TITLES, WAYSTONE PORTAL & ADAPTIVE QUICK GUIDE
+   ============================================================================ */
+
+.title-inline {
+  color: #ffe28a;
+  font-weight: 700;
+}
+
+.achievement-toolbar {
+  margin-top: 14px;
+}
+
+.achievement-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ach-card {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(214, 184, 126, 0.24);
+  background: rgba(14, 15, 22, 0.86);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  opacity: 0.72;
+}
+
+.ach-card.is-unlocked {
+  opacity: 1;
+  border-color: rgba(246, 202, 112, 0.56);
+  background: linear-gradient(180deg, rgba(34, 24, 16, 0.9), rgba(14, 14, 20, 0.94));
+}
+
+.ach-card.is-ready {
+  border-color: #ffd65c;
+  box-shadow: 0 0 14px rgba(255, 198, 66, 0.28);
+}
+
+.ach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ach-head strong {
+  color: #fff0cc;
+  font-size: 12.5px;
+}
+
+.ach-title-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 212, 108, 0.45);
+  background: rgba(44, 28, 14, 0.75);
+  color: #ffe08a;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.ach-desc {
+  margin: 0;
+  color: rgba(226, 214, 188, 0.82);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.ach-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ach-rewards {
+  color: #f4cc72;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.ach-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ach-btn {
+  padding: 3px 9px !important;
+  min-height: 28px !important;
+  font-size: 11px !important;
+}
+
+.ach-done {
+  color: #6ef0ae;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.ach-locked {
+  color: rgba(190, 182, 168, 0.6);
+  font-size: 10.5px;
+}
+
+.is-equipped-title {
+  border-color: rgba(110, 240, 174, 0.7) !important;
+  color: #9cffcc !important;
+}
+
+/* 3D Waystone Expedition Compass Modal */
+.waystone-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 43;
+  display: grid;
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+           max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 40%, rgba(20, 32, 54, 0.78), rgba(6, 8, 14, 0.94));
+  backdrop-filter: blur(6px);
+}
+
+.waystone-overlay[hidden] {
+  display: none !important;
+}
+
+.waystone-panel {
+  width: min(860px, 95vw);
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.waystone-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.waystone-card {
+  padding: 14px 12px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(226, 186, 112, 0.35);
+  background: linear-gradient(180deg, rgba(24, 22, 32, 0.92), rgba(10, 12, 18, 0.96));
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.waystone-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--way-accent, #ffe08a);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+}
+
+.waystone-card.is-active {
+  border-color: var(--way-accent, #ffe08a);
+  box-shadow: 0 0 18px rgba(255, 206, 92, 0.32), inset 0 0 18px rgba(255, 206, 92, 0.1);
+}
+
+.waystone-tier {
+  color: var(--way-accent, #ffe08a);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.waystone-name {
+  color: #fff3d6;
+  font-family: var(--font-display);
+  font-size: 16px;
+}
+
+.waystone-meta {
+  margin: 0;
+  color: rgba(226, 214, 190, 0.84);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.waystone-reward {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid rgba(226, 186, 112, 0.2);
+  color: #ffd875;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.waystone-footer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.waystone-rift-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+/* Adaptive First-Run Quick Guide Pill (zero overlap on desktop & mobile) */
+.quick-guide-pill {
+  position: absolute;
+  z-index: 14;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, 78vw);
+  padding: 5px 10px 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 202, 118, 0.58);
+  background: rgba(12, 14, 22, 0.86);
+  color: #f6e7c8;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+  pointer-events: auto;
+}
+
+.quick-guide-pill[hidden] {
+  display: none !important;
+}
+
+.quick-guide-pill button {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffe299;
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.game-shell[data-ui-mode="touch"] .quick-guide-pill {
+  top: calc(54px + env(safe-area-inset-top, 0px));
+  max-width: min(300px, 64vw);
+  font-size: 9.5px;
+  padding: 4px 6px 4px 10px;
+}
+
+@media (max-width: 720px) {
+  .achievement-grid,
+  .waystone-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

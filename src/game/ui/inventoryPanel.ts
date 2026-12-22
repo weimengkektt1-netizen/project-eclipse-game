@@ -17,6 +17,13 @@ import { REFORGE_GOLD_COST, computeHeroPowerScore, scoreItemPower } from '../pro
 import { HERO_TRANSMOGS, HERO_TRANSMOG_IDS } from '../progression/reliquary'
 import type { HeroTransmogId } from '../progression/reliquary'
 import {
+  ACHIEVEMENTS,
+  ACHIEVEMENT_IDS,
+  countClaimableAchievements,
+  getActiveHeroTitleText,
+} from '../progression/achievements'
+import type { AchievementId } from '../progression/achievements'
+import {
   TALENT_DEFINITIONS,
   getAvailableTalentPoints,
   getSpentTalentPoints,
@@ -69,6 +76,8 @@ export interface InventoryPanelCallbacks {
   onUpgradeGem(uid: string): void
   onClaimBounty(id: BountyId): void
   onClaimCodexTier(tier: number): void
+  onClaimAchievement?(id: AchievementId): void
+  onEquipTitle?(id: AchievementId | null): void
   onToggleTelemetry(show: boolean): void
   onNewCharacter(): void
   onOpenChange(open: boolean): void
@@ -215,6 +224,13 @@ export function createInventoryPanel(
           </div>
         </div>
         <div class="bounty-list" data-bounty-list></div>
+        <div class="talent-toolbar achievement-toolbar">
+          <div class="talent-points-info">
+            <strong data-ach-heading>圣所荣誉成就与称号 · 0 / 8</strong>
+            <span>达成里程碑领取暗蚀秘钥与金币，佩戴专属荣誉称号展示于战场 HUD</span>
+          </div>
+        </div>
+        <div class="achievement-grid" data-ach-list></div>
       </div>
       <footer class="inventory-footer">
         <span class="inventory-save" data-save>存档 · —</span>
@@ -260,6 +276,8 @@ export function createInventoryPanel(
   const codexPoints = query('[data-codex-points]')
   const codexFill = query('[data-codex-fill]')
   const codexTiersRoot = query('[data-codex-tiers]')
+  const achHeading = query('[data-ach-heading]')
+  const achListRoot = query('[data-ach-list]')
   const tabButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-tab]')]
   const showcaseHost = query('[data-hero-showcase-host]')
   const resonanceBadge = query('[data-resonance-badge]')
@@ -396,6 +414,16 @@ export function createInventoryPanel(
         setOpen(false)
         callbacks.onOpenReliquary?.()
         break
+      case 'claimAchievement': {
+        const achId = target.dataset.achId as AchievementId | undefined
+        if (achId) callbacks.onClaimAchievement?.(achId)
+        break
+      }
+      case 'equipTitle': {
+        const achId = target.dataset.achId as AchievementId | undefined
+        if (achId) callbacks.onEquipTitle?.(achId)
+        break
+      }
       case 'selectTransmog': {
         const tmId = target.dataset.transmogId as HeroTransmogId | undefined
         if (!tmId) break
@@ -452,7 +480,8 @@ export function createInventoryPanel(
     const classNameZh = CLASS_ZH[profile.classId]
     const totalGemRank = getTotalGemRank(profile.gems)
     classCrest.innerHTML = getHeroPortrait(profile.classId, 46)
-    levelLabel.innerHTML = `Lv.${profile.progression.level} · ${classNameZh} · <span class="power-inline">${getUiIcon('power', 14)} ${computeHeroPowerScore(profile)} 战力</span>`
+    const activeTitleText = getActiveHeroTitleText(profile)
+    levelLabel.innerHTML = `Lv.${profile.progression.level} · ${classNameZh}${activeTitleText ? ` · <span class="title-inline">「${activeTitleText}」</span>` : ''} · <span class="power-inline">${getUiIcon('power', 14)} ${computeHeroPowerScore(profile)} 战力</span>`
     xpLabel.textContent = progress.isMaxLevel ? '已达满级' : `${progress.current} / ${progress.required} 经验`
     xpFill.style.transform = `scaleX(${progress.fraction})`
     goldDisplay.innerHTML = `${getUiIcon('gold', 15)} ${profile.gold.toLocaleString()} 金币`
@@ -520,7 +549,8 @@ export function createInventoryPanel(
     const spentPoints = getSpentTalentPoints(profile.talents)
     const claimableBounties = countClaimableBounties(profile.bounties)
     const claimableCodex = countClaimableCodexTiers(profile.codex)
-    const totalBountyBadges = claimableBounties + claimableCodex
+    const claimableAch = countClaimableAchievements(profile)
+    const totalBountyBadges = claimableBounties + claimableCodex + claimableAch
     talentTabButton.innerHTML = availablePoints > 0
       ? `天赋 <em class="talent-tab-badge">+${availablePoints}</em> <kbd>T</kbd>`
       : `天赋 <kbd>T</kbd>`
@@ -656,6 +686,42 @@ export function createInventoryPanel(
         </button>
       `
       return row
+    }))
+
+    // Render Prestige Achievements & Equipable Hero Titles
+    const achState = profile.achievements
+    const unlockedIds = achState?.unlocked ?? []
+    const claimedIds = achState?.claimed ?? []
+    const equippedTitleId = achState?.activeTitle ?? null
+    achHeading.textContent = `圣所荣誉成就与称号 · ${unlockedIds.length} / ${ACHIEVEMENT_IDS.length}`
+    achListRoot.replaceChildren(...ACHIEVEMENT_IDS.map((achId) => {
+      const def = ACHIEVEMENTS[achId]
+      const unlocked = unlockedIds.includes(achId)
+      const claimed = claimedIds.includes(achId)
+      const equipped = equippedTitleId === achId
+      const card = document.createElement('article')
+      card.className = `ach-card${unlocked ? ' is-unlocked' : ''}${unlocked && !claimed ? ' is-ready' : ''}`
+      card.innerHTML = `
+        <div class="ach-head">
+          <strong>${unlocked ? '✦ ' : ''}${def.zhName}</strong>
+          <span class="ach-title-tag">称号「${def.titleReward}」</span>
+        </div>
+        <p class="ach-desc">${def.desc}</p>
+        <div class="ach-foot">
+          <span class="ach-rewards">+${def.rewardGold} 金币 · +${def.rewardKeys} 秘钥</span>
+          <div class="ach-actions">
+            ${unlocked && !claimed
+              ? `<button class="diablo-gold-btn ach-btn" type="button" data-action="claimAchievement" data-ach-id="${achId}">领奖</button>`
+              : claimed
+                ? '<span class="ach-done">已领</span>'
+                : '<span class="ach-locked">未达成</span>'}
+            ${unlocked
+              ? `<button class="inventory-button ${equipped ? 'is-equipped-title' : 'inventory-button-quiet'} ach-btn" type="button" data-action="equipTitle" data-ach-id="${achId}" ${equipped ? 'disabled' : ''}>${equipped ? '佩戴中' : '佩戴称号'}</button>`
+              : ''}
+          </div>
+        </div>
+      `
+      return card
     }))
 
     // Render Skills Loadout Showcase tab with live scaled damage & CDR-adjusted cooldowns
