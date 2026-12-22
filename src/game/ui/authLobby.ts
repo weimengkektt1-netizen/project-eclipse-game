@@ -16,15 +16,15 @@ export interface AuthLobby {
 }
 
 const CLASS_CN: Readonly<Record<PlayerClassId, string>> = {
-  barbarian: '野蛮人',
-  wizard: '法师',
-  demonHunter: '恶魔猎手',
+  barbarian: '古神剑尊',
+  wizard: '禁幡仙尊',
+  demonHunter: '血煞修罗',
 }
 
 const CLASS_PLAYSTYLE: Record<PlayerClassId, string> = {
-  barbarian: '近身连斩 · 怒气',
-  wizard: '范围控场 · 法力',
-  demonHunter: '远程速射 · 专注',
+  barbarian: '近身剑弧 · 剑意',
+  wizard: '禁制阵法 · 灵力',
+  demonHunter: '血刃速射 · 杀意',
 }
 
 export function mountAuthLobby(
@@ -175,7 +175,7 @@ export function mountAuthLobby(
       return `
         <div class="lobby-empty">
           <h3>还没有英雄角色</h3>
-          <p>创建你的第一位暗黑地牢英雄，选择野蛮人、法师或恶魔猎手开启征程。</p>
+          <p>创建你的第一位修仙秘境道尊，选择古神剑尊、禁幡仙尊或血煞修罗踏上逆仙征程。</p>
           <button class="run-result-button lobby-empty-cta" type="button" data-open-create>+ 创建第一位角色</button>
         </div>
       `

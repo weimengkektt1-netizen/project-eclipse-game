@@ -56,29 +56,29 @@ export interface AffixDefinition extends StatRange {
 }
 
 export const ITEM_BASES: readonly ItemBaseDefinition[] = [
-  { id: 'notchedCleaver', name: 'Notched Cleaver', slot: 'weapon', minItemLevel: 1, implicit: { stat: 'attackPower', min: 3, max: 6 } },
-  { id: 'emberAxe', name: 'Ember Axe', slot: 'weapon', minItemLevel: 2, implicit: { stat: 'attackPower', min: 5, max: 9 } },
-  { id: 'ashenHauberk', name: 'Ashen Hauberk', slot: 'armor', minItemLevel: 1, implicit: { stat: 'maxHealth', min: 12, max: 20 } },
-  { id: 'gloamPlate', name: 'Gloam Plate', slot: 'armor', minItemLevel: 2, implicit: { stat: 'maxHealth', min: 20, max: 32 } },
-  { id: 'cinderCharm', name: 'Cinder Charm', slot: 'amulet', minItemLevel: 1, implicit: { stat: 'damagePercent', min: 3, max: 6 } },
-  { id: 'sanctumSigil', name: 'Sanctum Sigil', slot: 'amulet', minItemLevel: 3, implicit: { stat: 'damagePercent', min: 5, max: 9 } },
+  { id: 'notchedCleaver', name: '玄铁古剑', slot: 'weapon', minItemLevel: 1, implicit: { stat: 'attackPower', min: 3, max: 6 } },
+  { id: 'emberAxe', name: '赤炎神剑', slot: 'weapon', minItemLevel: 2, implicit: { stat: 'attackPower', min: 5, max: 9 } },
+  { id: 'ashenHauberk', name: '玄墨仙袍', slot: 'armor', minItemLevel: 1, implicit: { stat: 'maxHealth', min: 12, max: 20 } },
+  { id: 'gloamPlate', name: '暗蚀古神甲', slot: 'armor', minItemLevel: 2, implicit: { stat: 'maxHealth', min: 20, max: 32 } },
+  { id: 'cinderCharm', name: '聚灵古玉', slot: 'amulet', minItemLevel: 1, implicit: { stat: 'damagePercent', min: 3, max: 6 } },
+  { id: 'sanctumSigil', name: '太虚天逆印', slot: 'amulet', minItemLevel: 3, implicit: { stat: 'damagePercent', min: 5, max: 9 } },
 ]
 
 export const AFFIXES: readonly AffixDefinition[] = [
-  { id: 'brutal', prefix: 'Brutal', stat: 'attackPower', min: 2, max: 5, slots: ['weapon', 'amulet'] },
-  { id: 'hale', prefix: 'Hale', stat: 'maxHealth', min: 8, max: 16, slots: ['weapon', 'armor', 'amulet'] },
-  { id: 'savage', prefix: 'Savage', stat: 'damagePercent', min: 3, max: 7, slots: ['weapon', 'armor', 'amulet'] },
-  { id: 'keen', prefix: 'Keen', stat: 'critChance', min: 3, max: 7, slots: ['weapon', 'amulet'] },
-  { id: 'vampiric', prefix: 'Leeching', stat: 'lifeOnKill', min: 4, max: 9, slots: ['weapon', 'armor', 'amulet'] },
+  { id: 'brutal', prefix: '破军', stat: 'attackPower', min: 2, max: 5, slots: ['weapon', 'amulet'] },
+  { id: 'hale', prefix: '固元', stat: 'maxHealth', min: 8, max: 16, slots: ['weapon', 'armor', 'amulet'] },
+  { id: 'savage', prefix: '戮仙', stat: 'damagePercent', min: 3, max: 7, slots: ['weapon', 'armor', 'amulet'] },
+  { id: 'keen', prefix: '洞察', stat: 'critChance', min: 3, max: 7, slots: ['weapon', 'amulet'] },
+  { id: 'vampiric', prefix: '噬魂', stat: 'lifeOnKill', min: 4, max: 9, slots: ['weapon', 'armor', 'amulet'] },
 ]
 
-export const RARE_NAME_FIRST: readonly string[] = ['Dusk', 'Grave', 'Ember', 'Hollow', 'Iron', 'Cinder', 'Gloam', 'Ash']
-export const RARE_NAME_SECOND: readonly string[] = ['Bite', 'Oath', 'Thorn', 'Ward', 'Howl', 'Brand', 'Veil', 'Fang']
+export const RARE_NAME_FIRST: readonly string[] = ['玄冥', '苍穹', '赤霄', '太虚', '斩仙', '古魔', '星陨', '血月']
+export const RARE_NAME_SECOND: readonly string[] = ['剑', '印', '诀', '甲', '魄', '刃', '魂', '玺']
 
 export const LEGENDARY_NAMES: Readonly<Record<EquipmentSlot, readonly string[]>> = {
-  weapon: ['Eclipse Sovereign', 'Ashen Reckoning', 'Cinderheart Fang', 'Duskbringer'],
-  armor: ['Soulfire Bulwark', "Warden's Aegis", 'Hollow Crownplate', 'Obsidian Shroud'],
-  amulet: ['Heart of the Eclipse', 'Nightfall Crest', 'Bloodmoon Sigil', 'Ashen Reliquary'],
+  weapon: ['斩神古剑', '天逆青锋', '古神裂天刃', '星蚀无双剑'],
+  armor: ['太虚古神袍', '玄穹镇狱甲', '化神云纹衣', '暗蚀帝君袍'],
+  amulet: ['古神三星印', '天逆聚灵珠', '血月修罗佩', '星穹本源玺'],
 }
 
 export interface ItemStatRoll {

@@ -155,6 +155,10 @@ export function applyHeroTransmogVisual(
   rig.activeTransmog = transmogId
   const def = HERO_TRANSMOGS[transmogId]
 
+  if (rig.glbController && rig.glbSourceLabel === 'WangLin.glb') {
+    applyWangLinClassTint(rig.glbController.root, proxy.classId, transmogId)
+  }
+
   if (transmogId === 'default') {
     if (rig.transmogHalo) rig.transmogHalo.visible = false
     return
@@ -312,7 +316,7 @@ export async function refreshHeroGlbModel(
   const glbRoot = asset.scene
   glbRoot.name = `hero-glb-${classId}`
   if (isSharedWangLin) {
-    applyWangLinClassTint(glbRoot, classId)
+    applyWangLinClassTint(glbRoot, classId, rig.activeTransmog ?? 'default')
   }
   const controller = new GlbCharacterController(glbRoot, asset.animations)
 

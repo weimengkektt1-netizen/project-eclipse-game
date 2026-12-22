@@ -18,6 +18,7 @@ import {
   OctahedronGeometry,
   RingGeometry,
   TorusGeometry,
+  Vector2,
 } from 'three'
 import { BossLanes } from '../visuals/bossLanes'
 import { buildColossus, buildHierophant } from '../visuals/bossRigs'
@@ -59,29 +60,29 @@ export function createBossPresentation(type: BossType = 'ashenWarden'): BossPres
   const body = new Group()
   root.add(body)
 
-  const metalBump = getArmorMetalTextures()?.metalBump ?? null
+  const metalNorm = getArmorMetalTextures()?.metalNormal ?? null
   const bodyMaterial = new MeshStandardMaterial({
-    color: 0x353c46,
-    roughness: 0.6,
-    metalness: 0.56,
-    bumpMap: metalBump,
-    bumpScale: 0.045,
-    emissive: 0x54211b,
+    color: 0x232832,
+    roughness: 0.56,
+    metalness: 0.62,
+    normalMap: metalNorm,
+    normalScale: new Vector2(0.45, 0.45),
+    emissive: 0x4a1a16,
     emissiveIntensity: 0.16,
   })
   const armorMaterial = new MeshStandardMaterial({
-    color: 0x202630,
-    roughness: 0.48,
-    metalness: 0.72,
-    bumpMap: metalBump,
-    bumpScale: 0.045,
+    color: 0x181d26,
+    roughness: 0.42,
+    metalness: 0.76,
+    normalMap: metalNorm,
+    normalScale: new Vector2(0.45, 0.45),
   })
   const bronzeTrim = new MeshStandardMaterial({
-    color: 0xd49b52,
-    roughness: 0.34,
-    metalness: 0.78,
-    bumpMap: metalBump,
-    bumpScale: 0.03,
+    color: 0xc89248,
+    roughness: 0.3,
+    metalness: 0.84,
+    normalMap: metalNorm,
+    normalScale: new Vector2(0.35, 0.35),
   })
   const furnaceMaterial = new MeshStandardMaterial({
     color: 0xff9347,
@@ -339,6 +340,10 @@ export function updateBossPresentation(
     presentation.cape.animate(elapsedTime, moving ? 0.8 : 0.15)
     presentation.cape.rotation.x = 0.15 + (moving ? 0.28 : 0) + Math.sin(elapsedTime * 3.6) * 0.05
   }
+  const demonWheel = presentation.torso.getObjectByName('boss-demon-halo-wheel')
+  if (demonWheel) {
+    demonWheel.rotation.z = elapsedTime * (combat.enraged ? 1.15 : 0.42)
+  }
 
   if (presentation.orbit) {
     const charging = combat.attackPhase === 'windup'
@@ -437,6 +442,22 @@ function buildWarden(body: Group, palette: BossPalette): BossRig {
   cape.position.set(0, 1.0, -0.38)
   torso.add(cape)
 
+  // Towering Ancient Demon Overlord Back Halo Wheel (古魔镇狱法轮) behind shoulders!
+  const demonWheel = new Group()
+  demonWheel.name = 'boss-demon-halo-wheel'
+  demonWheel.position.set(0, 1.08, -0.52)
+  const outerWheel = new Mesh(new TorusGeometry(1.18, 0.055, 8, 28), armorMaterial)
+  const innerWheel = new Mesh(new TorusGeometry(0.92, 0.028, 6, 24), furnaceMaterial)
+  demonWheel.add(outerWheel, innerWheel)
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2
+    const spoke = new Mesh(new ConeGeometry(0.085, 0.46, 4), bronzeTrim)
+    spoke.position.set(Math.cos(a) * 1.32, Math.sin(a) * 1.32, 0)
+    spoke.rotation.z = a - Math.PI / 2
+    demonWheel.add(spoke)
+  }
+  torso.add(demonWheel)
+
   // Horned Warden skull-crown head
   const head = new Group()
   head.position.set(0, 1.14, 0.1)
@@ -482,12 +503,19 @@ function buildWarden(body: Group, palette: BossPalette): BossRig {
   const weapon = new Group()
   weapon.position.set(0.06, -0.78, 0.24)
   rightArm.add(weapon)
-  addMesh(weapon, new CylinderGeometry(0.075, 0.09, 1.8, 7), boneMaterial, [0, 0.46, 0])
-  addMesh(weapon, new BoxGeometry(0.92, 0.58, 0.62), armorMaterial, [0, 1.32, 0])
-  addMesh(weapon, new BoxGeometry(0.98, 0.14, 0.68), bronzeTrim, [0, 1.32, 0])
-  addMesh(weapon, new OctahedronGeometry(0.28, 0), furnaceMaterial, [0, 1.32, 0.34])
-  addMesh(weapon, new OctahedronGeometry(0.24, 0), furnaceMaterial, [0, 1.32, -0.34])
-  addMesh(weapon, new ConeGeometry(0.14, 0.42, 5), bronzeTrim, [0, 1.8, 0])
+  // Sculpted Colossal Ancient Demon Halberd-Greatsword (古魔斩魂巨刃)
+  addMesh(weapon, new CylinderGeometry(0.062, 0.078, 2.05, 8), armorMaterial, [0, 0.44, 0])
+  addMesh(weapon, new OctahedronGeometry(0.14, 0), bronzeTrim, [0, -0.62, 0])
+  addMesh(weapon, new BoxGeometry(0.76, 0.14, 0.18), bronzeTrim, [0, 0.96, 0])
+  addMesh(weapon, new OctahedronGeometry(0.2, 0), furnaceMaterial, [0, 0.98, 0.12])
+  // Sweeping twin-edged obsidian executioner blade
+  const mainBlade = addMesh(weapon, new ConeGeometry(0.32, 1.56, 4), armorMaterial, [0, 1.78, 0])
+  mainBlade.scale.set(1.0, 1.0, 0.24)
+  const runeEdge = addMesh(weapon, new ConeGeometry(0.16, 1.32, 4), furnaceMaterial, [0, 1.72, 0.05])
+  runeEdge.scale.set(1.0, 1.0, 0.22)
+  // Curved halberd side-hook wing
+  const sideHook = addMesh(weapon, new ConeGeometry(0.16, 0.62, 4), bronzeTrim, [0.34, 1.24, 0])
+  sideHook.rotation.z = -1.15
 
   return { torso, leftLeg, rightLeg, leftArm, rightArm, cape, weapon }
 }

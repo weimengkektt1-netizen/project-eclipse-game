@@ -18,9 +18,9 @@ export interface ClassSelectPanel {
 }
 
 const CLASS_ZH: Readonly<Record<PlayerClassId, string>> = {
-  barbarian: '野蛮人',
-  wizard: '法师',
-  demonHunter: '恶魔猎手',
+  barbarian: '古神剑尊',
+  wizard: '禁幡仙尊',
+  demonHunter: '血煞修罗',
 }
 
 export function createClassSelectPanel(

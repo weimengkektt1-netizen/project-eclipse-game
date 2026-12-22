@@ -16,6 +16,7 @@ import { getXpProgress } from '../progression/progression'
 import { REFORGE_GOLD_COST, TRANSMUTE_RARE_COUNT, computeHeroPowerScore, scoreItemPower } from '../progression/forge'
 import { HERO_TRANSMOGS, HERO_TRANSMOG_IDS } from '../progression/reliquary'
 import type { HeroTransmogId } from '../progression/reliquary'
+import { getCultivationRealm } from '../progression/realms'
 import {
   ACHIEVEMENTS,
   ACHIEVEMENT_IDS,
@@ -117,9 +118,9 @@ const SLOT_SHORT: Readonly<Record<EquipmentSlot, string>> = {
 }
 
 const CLASS_ZH: Readonly<Record<PlayerClassId, string>> = {
-  barbarian: '野蛮人',
-  wizard: '法师',
-  demonHunter: '恶魔猎手',
+  barbarian: '古神剑尊',
+  wizard: '禁幡仙尊',
+  demonHunter: '血煞修罗',
 }
 
 const RARITY_ZH: Readonly<Record<string, string>> = {
@@ -539,7 +540,8 @@ export function createInventoryPanel(
     const totalGemRank = getTotalGemRank(profile.gems)
     classCrest.innerHTML = getHeroPortrait(profile.classId, 46)
     const activeTitleText = getActiveHeroTitleText(profile)
-    levelLabel.innerHTML = `Lv.${profile.progression.level} · ${classNameZh}${activeTitleText ? ` · <span class="title-inline">「${activeTitleText}」</span>` : ''} · <span class="power-inline">${getUiIcon('power', 14)} ${computeHeroPowerScore(profile)} 战力</span>`
+    const realm = getCultivationRealm(profile.progression.level)
+    levelLabel.innerHTML = `Lv.${profile.progression.level} · <span style="color:${realm.color};font-weight:700">${realm.name}</span> · ${classNameZh}${activeTitleText ? ` · <span class="title-inline">「${activeTitleText}」</span>` : ''} · <span class="power-inline">${getUiIcon('power', 14)} ${computeHeroPowerScore(profile)} 战力</span>`
     xpLabel.textContent = progress.isMaxLevel ? '已达满级' : `${progress.current} / ${progress.required} 经验`
     xpFill.style.transform = `scaleX(${progress.fraction})`
     goldDisplay.innerHTML = `${getUiIcon('gold', 15)} ${profile.gold.toLocaleString()} 金币`

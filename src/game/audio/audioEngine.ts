@@ -410,6 +410,26 @@ export class AudioEngine implements CombatAudioSink {
           osc.stop(t + chordDur + 0.05)
         }
         triggerDrum(t, mode === 'boss' ? 78 : 64, 34, mode === 'boss' ? 0.42 : 0.28)
+      } else if (mode === 'explore' && (beatInBar === 2 || beatInBar === 4)) {
+        // Subtle Eastern Xianxia Guqin pentatonic plucked chime (D4-F4-G4-A4-C5-D5)
+        const guqinScale = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33]
+        const note = guqinScale[(barIndex * 3 + step) % guqinScale.length]
+        const osc = this.context.createOscillator()
+        const gain = this.context.createGain()
+        const lp = this.context.createBiquadFilter()
+        osc.type = 'triangle'
+        osc.frequency.setValueAtTime(note, t)
+        lp.type = 'lowpass'
+        lp.frequency.setValueAtTime(1650, t)
+        lp.frequency.exponentialRampToValueAtTime(340, t + 1.35)
+        gain.gain.setValueAtTime(0.0001, t)
+        gain.gain.linearRampToValueAtTime(0.065, t + 0.015)
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.45)
+        osc.connect(lp)
+        lp.connect(gain)
+        gain.connect(this.bgmGain)
+        osc.start(t)
+        osc.stop(t + 1.5)
       } else if (mode === 'combat' && beatInBar === 2) {
         triggerDrum(t, 68, 36, 0.24)
       } else if (mode === 'boss') {

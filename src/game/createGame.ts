@@ -28,6 +28,7 @@ import {
   syncEquipment,
   createPlayer,
 } from './createPlayer'
+import type { PlayerProxy } from './createPlayer'
 import { CombatVfxSystem } from './visuals/combatVfx'
 import { CombatTrailSystem } from './visuals/afterimageTrail'
 import { AmbientWeatherSystem } from './visuals/ambientWeather'
@@ -84,6 +85,7 @@ import {
   updateBossRush,
 } from './dungeon/bossRush'
 import { SKILL_RUNES, isSkillRuneValidForClass } from './progression/skillRunes'
+import { didRealmAdvance, getCultivationRealm } from './progression/realms'
 import {
   LEGENDARY_POWERS,
   getActiveLegendaryPowers,
@@ -667,9 +669,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     </div>
     <div class="cinema-hero-caption">
       <em class="combat-class-icon" data-class-icon></em>
-      <span>Lv.<em data-level-value>1</em> · <em data-class-label>野蛮人</em></span>
+      <span>Lv.<em data-level-value>1</em> · <em data-class-label>古神剑尊</em></span>
       <span class="cinema-cap-sep">·</span>
-      <span data-resource-label>怒气</span>
+      <span data-resource-label>剑意</span>
       <strong data-resource-value>0 / 100</strong>
       <span class="cinema-cap-sep">·</span>
       <span class="cinema-xp-inline" data-xp-value>0 / 100</span>
@@ -1079,9 +1081,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const disposeIBL = attachCathedralIBL(renderer, scene)
   const initialTerrain = worldForDungeon(roster.selectedDungeon)
   let environment = createEnvironment(scene, initialTerrain, roster.selectedDungeon)
-  const syncShadows = (): void => setMoonShadows(
-    renderer, environment.moonlight, roster.settings.renderQuality, window.matchMedia('(pointer: coarse)').matches,
-  )
+  let heroShadowTarget: PlayerProxy | null = null
+  const syncShadows = (): void => {
+    const isTouch = window.matchMedia('(pointer: coarse)').matches
+    setMoonShadows(renderer, environment.moonlight, roster.settings.renderQuality, isTouch)
+    // Skip expensive 230k-triangle hero shadow-map passes on mobile touch / LOW quality for silky FPS
+    const castHeroShadow = roster.settings.renderQuality === 'high' && !isTouch
+    if (heroShadowTarget?.rig.glbController) {
+      heroShadowTarget.rig.glbController.root.traverse((obj) => {
+        if ((obj as { isMesh?: boolean }).isMesh) obj.castShadow = castHeroShadow
+      })
+    }
+  }
   syncShadows()
   environment.setAtmosphere(roster.selectedDungeon)
 
@@ -1183,6 +1194,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   ritualFillMesh.visible = false
   scene.add(ritualFillMesh)
   let player = createPlayer(roster.selectedClass)
+  heroShadowTarget = player
   syncEquipment(player, profile.inventory.equipment)
   applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
   applyHeroTransmogVisual(player, ensureReliquaryState(profile).activeTransmog)
@@ -1202,6 +1214,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     scene.remove(player.root)
     disposeObject3D(player.root)
     player = createPlayer(classId)
+    heroShadowTarget = player
     syncEquipment(player, profile.inventory.equipment)
     applyGemResonanceVisual(player, getTotalGemRank(profile.gems))
     applyHeroTransmogVisual(player, ensureReliquaryState(profile).activeTransmog)
@@ -1874,7 +1887,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       case 'xpGained': {
         runXpGained += event.amount
         if (event.source === 'ashenReaverElite' && refillFlaskCharge(playerEntity, 1)) {
-          notifications.notify('FLASK REFILLED', 'info', '+1 Vitality Flask charge')
+          notifications.notify('灵瓶充能', 'info', '击败精英怪恢复 +1 生命药瓶次数')
         }
         const bestiaryKey = event.entityType ?? event.source
         const newlyMastered = recordBestiaryKill(profile, bestiaryKey)
@@ -1890,10 +1903,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         const isBossKill = event.source === 'ashenWarden'
         const codexGain = isBossKill ? 50 : event.source === 'ashenReaverElite' ? 20 : 0
         if (isBossKill) {
-          // Dramatic Boss-kill finisher slow-motion + golden pillar burst
-          slowMoRemaining = Math.max(slowMoRemaining, 0.48)
+          // Dramatic Boss-kill finisher slow-motion + golden pillar burst + chroma impact
+          slowMoRemaining = Math.max(slowMoRemaining, 0.5)
           slowMoScale = 0.22
+          cinematicPost?.triggerChromaKick(0.015)
           combatVfx.spawnAegisPillar(event.x, event.z, 0xffe066, 0xff9438)
+          combatVfx.spawnShockwave(event.x, event.z, 0xffe478, 5.2, 0.56)
           grantReliquaryKeys(profile, 1)
           floatingText.spawn({ x: event.x, y: 0.7, z: event.z }, '+1 暗蚀秘钥!', 'banner')
           notifications.notify('获得暗蚀秘钥', 'legendary', '击败首领奖励 +1 暗蚀秘钥 · 按 [U] 开启秘匣')
@@ -1944,14 +1959,25 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         syncDerivedStats(true)
         audioEngine.play('level-up')
         const lp = playerEntity.components.transform.position
-        combatVfx.spawnAegisPillar(lp.x, lp.z, 0xffe066, 0xffa838)
-        combatVfx.spawnShockwave(lp.x, lp.z, 0xffe066, 3.6, 0.42)
-        floatingText.spawn(lp, `升至 ${event.level} 级!`, 'banner')
-        notifications.notify(
-          `升至 ${event.level} 级`,
-          'level',
-          `生命 ${derivedStats.maxHealth} · 伤害 +${derivedStats.damagePercent}%`,
-        )
+        const advancedRealm = didRealmAdvance(event.previousLevel, event.level)
+        combatVfx.spawnAegisPillar(lp.x, lp.z, advancedRealm ? advancedRealm.auraHex : 0xffe066, 0xffa838)
+        combatVfx.spawnShockwave(lp.x, lp.z, advancedRealm ? advancedRealm.auraHex : 0xffe066, advancedRealm ? 4.8 : 3.6, 0.48)
+        if (advancedRealm) {
+          cinematicPost?.triggerChromaKick(0.011)
+          floatingText.spawn(lp, `境界突破 · ${advancedRealm.name}！`, 'banner')
+          notifications.notify(
+            `境界突破 · ${advancedRealm.name}`,
+            'legendary',
+            `${advancedRealm.stage} · Lv.${event.level} · 生命 ${derivedStats.maxHealth}`,
+          )
+        } else {
+          floatingText.spawn(lp, `升至 ${event.level} 级!`, 'banner')
+          notifications.notify(
+            `升至 ${event.level} 级`,
+            'level',
+            `生命 ${derivedStats.maxHealth} · 伤害 +${derivedStats.damagePercent}%`,
+          )
+        }
         requestSave('levelUp')
         return
       }
@@ -4014,20 +4040,21 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     statusLabel.textContent = `HP / ${classDef.resource.label}`
     statusValue.textContent = `${playerEntity.components.health.current} / ${Math.floor(resource.current)}`
     const classZhMap: Readonly<Record<PlayerClassId, string>> = {
-      barbarian: '野蛮人',
-      wizard: '法师',
-      demonHunter: '恶魔猎手',
+      barbarian: '古神剑尊',
+      wizard: '禁幡仙尊',
+      demonHunter: '血煞修罗',
     }
     const resourceZhMap: Readonly<Record<ResourceKind, string>> = {
-      rage: '怒气',
-      mana: '法力',
-      focus: '专注',
+      rage: '剑意',
+      mana: '灵力',
+      focus: '杀意',
     }
     levelValue.textContent = String(profile.progression.level)
+    const realm = getCultivationRealm(profile.progression.level)
     const activeTitle = getActiveHeroTitleText(profile)
     const baseHeroName = characterName
-      ? `${characterName} · ${classZhMap[playerEntity.classId]}`
-      : classZhMap[playerEntity.classId]
+      ? `${characterName} · ${realm.name} · ${classZhMap[playerEntity.classId]}`
+      : `${realm.name} · ${classZhMap[playerEntity.classId]}`
     classLabel.textContent = activeTitle ? `「${activeTitle}」${baseHeroName}` : baseHeroName
     combatHud.dataset.resourceKind = resource.kind
     healthValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.health.maximum}`

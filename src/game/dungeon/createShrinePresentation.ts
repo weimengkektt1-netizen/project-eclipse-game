@@ -35,18 +35,17 @@ export class ShrinePresentation {
 
   syncShrines(shrines: readonly DungeonShrineState[]): void {
     this.clear()
-    const bump = getArmorMetalTextures()?.metalBump ?? null
+    const norm = getArmorMetalTextures()?.metalNormal ?? null
     const stoneMat = new MeshStandardMaterial({
-      color: 0x26242d,
-      roughness: 0.55,
-      metalness: 0.48,
-      bumpMap: bump,
-      bumpScale: 0.04,
+      color: 0x1c202a,
+      roughness: 0.62,
+      metalness: 0.42,
+      normalMap: norm,
     })
     const goldMat = new MeshStandardMaterial({
-      color: 0xe6b55c,
-      roughness: 0.3,
-      metalness: 0.78,
+      color: 0xc99c52,
+      roughness: 0.32,
+      metalness: 0.82,
     })
 
     for (const shrine of shrines) {
@@ -55,40 +54,50 @@ export class ShrinePresentation {
       g.name = `shrine-${shrine.id}`
       g.position.set(shrine.x, 0, shrine.z)
 
-      // Stepped gothic obsidian plinth
-      const base = new Mesh(new CylinderGeometry(0.68, 0.86, 0.24, 8), stoneMat)
-      base.position.y = 0.12
+      // Sculpted 16-sided stepped Xianxia Ancient Spirit Altar (上古聚灵石坛)
+      const base = new Mesh(new CylinderGeometry(0.74, 0.92, 0.22, 16), stoneMat)
+      base.position.y = 0.11
+      base.castShadow = true
+      base.receiveShadow = true
       g.add(base)
 
-      const pillar = new Mesh(new CylinderGeometry(0.28, 0.42, 1.38, 8), stoneMat)
-      pillar.position.y = 0.92
+      const midTier = new Mesh(new CylinderGeometry(0.56, 0.68, 0.18, 16), stoneMat)
+      midTier.position.y = 0.3
+      g.add(midTier)
+
+      const pillar = new Mesh(new CylinderGeometry(0.24, 0.36, 1.24, 16), stoneMat)
+      pillar.position.y = 0.98
+      pillar.castShadow = true
       g.add(pillar)
 
-      const collar = new Mesh(new TorusGeometry(0.36, 0.045, 6, 16), goldMat)
+      const collar = new Mesh(new TorusGeometry(0.32, 0.036, 8, 24), goldMat)
       collar.rotation.x = Math.PI / 2
-      collar.position.y = 1.62
+      collar.position.y = 1.58
       g.add(collar)
 
-      // Hovering luminous crystal
+      // Floating Xianxia Spirit Crystal surrounded by tilted antique-gold celestial orbital ring
       const crystalMat = new MeshStandardMaterial({
         color: def.colorHex,
         emissive: def.colorHex,
-        emissiveIntensity: 1.85,
-        roughness: 0.12,
-        metalness: 0.2,
+        emissiveIntensity: 1.18,
+        roughness: 0.18,
+        metalness: 0.25,
       })
-      const crystal = new Mesh(new OctahedronGeometry(0.32, 0), crystalMat)
-      crystal.scale.set(0.85, 1.45, 0.85)
-      crystal.position.y = 2.18
+      const crystal = new Mesh(new OctahedronGeometry(0.24, 0), crystalMat)
+      crystal.scale.set(0.75, 1.55, 0.75)
+      crystal.position.y = 2.12
+      const orbitRing = new Mesh(new TorusGeometry(0.46, 0.022, 6, 24), goldMat)
+      orbitRing.rotation.x = Math.PI * 0.34
+      crystal.add(orbitRing)
       g.add(crystal)
 
-      // Glowing floor rune ring
+      // Restrained ethereal floor spirit ring (zero harsh neon plastic glare)
       const halo = new Mesh(
-        new TorusGeometry(1.15, 0.045, 6, 32),
+        new TorusGeometry(1.12, 0.03, 6, 36),
         new MeshBasicMaterial({
           color: def.colorHex,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.48,
           blending: AdditiveBlending,
           depthWrite: false,
           side: DoubleSide,
@@ -98,8 +107,8 @@ export class ShrinePresentation {
       halo.position.y = 0.04
       g.add(halo)
 
-      const light = new PointLight(def.colorHex, 7.5, 7.5, 1.8)
-      light.position.y = 2.2
+      const light = new PointLight(def.colorHex, 5.2, 6.8, 1.8)
+      light.position.y = 2.15
       g.add(light)
 
       this.root.add(g)

@@ -68,46 +68,47 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   body.name = `${enemyType}-body`
   root.add(body)
 
+  // Moody Dark-Xianxia Demon-Cultivator palette (obsidian iron, ghostly jade-indigo, antique bronze, ink-crimson)
   const baseEmissiveHex = elite
-    ? 0xb8431e
+    ? 0x9c3818
     : isArcher
-      ? 0x4b2478
+      ? 0x26486c
       : isStalker
-        ? 0x7a1a34
+        ? 0x6b1424
         : isSentinel
-          ? 0x8a6424
-          : 0x6b2019
+          ? 0x7c5a22
+          : 0x4e1a18
   const bodyMaterial = new MeshStandardMaterial({
-    color: elite ? 0x5c342e : isArcher ? 0x2e2a45 : isStalker ? 0x241d28 : isSentinel ? 0x303642 : 0x473938,
-    roughness: 0.72,
-    metalness: isSentinel ? 0.55 : 0.24,
+    color: elite ? 0x2d1e20 : isArcher ? 0x1a2030 : isStalker ? 0x16141d : isSentinel ? 0x202632 : 0x242126,
+    roughness: 0.68,
+    metalness: isSentinel ? 0.58 : 0.3,
     emissive: baseEmissiveHex,
-    emissiveIntensity: elite ? 0.24 : isArcher || isStalker || isSentinel ? 0.16 : 0.08,
+    emissiveIntensity: elite ? 0.22 : isArcher || isStalker || isSentinel ? 0.14 : 0.08,
   })
   const metalNorm = getArmorMetalTextures()?.metalNormal ?? null
   const armorMaterial = new MeshStandardMaterial({
-    color: elite ? 0x26252c : isArcher ? 0x201f30 : isStalker ? 0x1a1720 : isSentinel ? 0x222936 : 0x2c3038,
-    roughness: 0.44,
-    metalness: isSentinel ? 0.74 : 0.56,
+    color: elite ? 0x1c1b22 : isArcher ? 0x161a26 : isStalker ? 0x14121a : isSentinel ? 0x1a202c : 0x1f222a,
+    roughness: 0.42,
+    metalness: isSentinel ? 0.78 : 0.62,
     normalMap: metalNorm,
-    normalScale: new Vector2(0.42, 0.42),
+    normalScale: new Vector2(0.45, 0.45),
   })
   const boneMaterial = new MeshStandardMaterial({
-    color: elite ? 0xc2aa8c : isArcher ? 0x9aa4c2 : isSentinel ? 0xd8a854 : 0x9b8974,
-    roughness: isSentinel ? 0.42 : 0.85,
-    metalness: isSentinel ? 0.72 : 0.08,
+    color: elite ? 0xc2aa8c : isArcher ? 0x8ea0ba : isSentinel ? 0xc89a4c : 0x8f8274,
+    roughness: isSentinel ? 0.4 : 0.78,
+    metalness: isSentinel ? 0.74 : 0.16,
   })
   const emberGlow = new MeshStandardMaterial({
-    color: elite ? 0xffae4a : isArcher ? 0xff4c78 : isStalker ? 0xff3b52 : isSentinel ? 0xffc854 : 0xff6b3d,
-    emissive: elite ? 0xe05d18 : isArcher ? 0xc91e52 : isStalker ? 0xd9183b : isSentinel ? 0xd9861a : 0xb82e12,
-    emissiveIntensity: elite ? 1.35 : 1.18,
-    roughness: 0.25,
-    metalness: 0.15,
+    color: elite ? 0xffae4a : isArcher ? 0x66c4ff : isStalker ? 0xe83b4e : isSentinel ? 0xe8b44c : 0xe85a32,
+    emissive: elite ? 0xd45214 : isArcher ? 0x2674c9 : isStalker ? 0xb8182e : isSentinel ? 0xb87414 : 0x9c2410,
+    emissiveIntensity: elite ? 1.25 : 1.05,
+    roughness: 0.24,
+    metalness: 0.18,
   })
   const capeMaterial = new MeshStandardMaterial({
-    color: isArcher ? 0x352052 : isStalker ? 0x521226 : isSentinel ? 0x2b364a : 0x6b1e28,
-    roughness: 0.86,
-    metalness: 0.08,
+    color: isArcher ? 0x192438 : isStalker ? 0x36101b : isSentinel ? 0x1d2534 : 0x2c141c,
+    roughness: 0.84,
+    metalness: 0.1,
   })
   const healthBarMaterial = new MeshStandardMaterial({
     color: 0xffffff,
@@ -124,9 +125,9 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   torso.position.set(0, 0.72, 0)
   body.add(torso)
 
-  // Sculpted lofted Gothic breastplate & waist tasset (replaces blocky box/cylinder torso!)
-  const torsoTrim = elite ? 0xff9442 : isSentinel ? 0xd8a854 : isArcher ? 0x8670c8 : isStalker ? 0xc92c4c : 0x8c7a68
-  const torsoPrimary = elite ? 0x3b2324 : isArcher ? 0x26223c : isStalker ? 0x1d1824 : isSentinel ? 0x283244 : 0x3a3234
+  // Sculpted lofted Dark-Xianxia breastplate & waist tasset (cohesive obsidian-bronze armor matching tall hero scale!)
+  const torsoTrim = elite ? 0xd8883e : isSentinel ? 0xc89a4c : isArcher ? 0x6488b8 : isStalker ? 0x9c2238 : 0x766c62
+  const torsoPrimary = elite ? 0x261a1c : isArcher ? 0x1a2234 : isStalker ? 0x17131c : isSentinel ? 0x1e2636 : 0x242024
   const sculptedTorso = plate([
     [-0.08, 0.2, 0.16, 0, 0.03, 0x181a22],
     [0.08, 0.23, 0.19, 0, 0.05, torsoTrim],
@@ -140,8 +141,11 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   addMesh(torso, new BoxGeometry(0.24, 0.26, 0.05), armorMaterial, [0, -0.1, 0.21])
 
   if (elite) {
-    // Blazing molten core in chest
+    // Blazing molten core in chest + hovering Ancient Demon Rune Ring behind Elite shoulders
     addMesh(torso, new OctahedronGeometry(0.11, 0), emberGlow, [0, 0.39, 0.26])
+    const demonHalo = new Mesh(new TorusGeometry(0.56, 0.024, 6, 24), emberGlow)
+    demonHalo.position.set(0, 0.62, -0.26)
+    torso.add(demonHalo)
   }
 
   // Sculpted Dark-Fantasy Helm / Hooded Skull Head
@@ -159,13 +163,13 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   addMesh(head, new BoxGeometry(0.068, 0.028, 0.04), emberGlow, [-0.068, 0.14, 0.175])
   addMesh(head, new BoxGeometry(0.068, 0.028, 0.04), emberGlow, [0.068, 0.14, 0.175])
 
-  // Curved sculpted spline horns or hooded assassin cowl
+  // Curved sculpted spline horns or hooded assassin cowl (moody dark ink silk, no bright cartoon purple/red)
   if (isArcher || isStalker) {
     const hood = plate([
-      [0.02, 0.21, 0.22, -0.02, 0.02, isArcher ? 0x352052 : 0x521226],
-      [0.18, 0.23, 0.24, -0.04, 0.02, isArcher ? 0x352052 : 0x521226],
-      [0.34, 0.14, 0.18, -0.1, 0, isArcher ? 0x26163c : 0x3c0c1b],
-      [0.42, 0.02, 0.04, -0.16, 0, isArcher ? 0x26163c : 0x3c0c1b],
+      [0.02, 0.21, 0.22, -0.02, 0.02, isArcher ? 0x1c263c : 0x36101c],
+      [0.18, 0.23, 0.24, -0.04, 0.02, isArcher ? 0x1c263c : 0x36101c],
+      [0.34, 0.14, 0.18, -0.1, 0, isArcher ? 0x12192a : 0x240a12],
+      [0.42, 0.02, 0.04, -0.16, 0, isArcher ? 0x12192a : 0x240a12],
     ], 0, 14)
     head.add(hood)
   } else {

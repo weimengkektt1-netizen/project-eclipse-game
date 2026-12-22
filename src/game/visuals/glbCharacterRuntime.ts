@@ -149,43 +149,69 @@ function collectHumanoidBones(root: Object3D): HumanoidRigBones {
 }
 
 /**
- * Applies subtle class-specific material styling when sharing the high-poly WangLin.glb across classes:
- * - barbarian: 100% authentic original WangLin.glb (ink-black hair, silver-obsidian court robes)
- * - wizard: White-Haired Immortal Wang Lin (luminous silver-white hair + moonlit indigo/white robes)
- * - demonHunter: Blood-Moon Shadow Wang Lin (silver-ash hair + deep crimson-obsidian court robes)
+ * Applies reversible Wang Lin hair & robe appearance styling on the shared 230k-triangle WangLin.glb:
+ * Preserves original material colors in userData so switching transmogs (墨发本尊 / 白发古神 / 白衣化神 / 血月修罗)
+ * updates the live 3D model instantaneously and cleanly!
  */
-export function applyWangLinClassTint(root: Object3D, classId: PlayerClassId): void {
-  if (classId === 'barbarian') return
+export function applyWangLinClassTint(
+  root: Object3D,
+  classId: PlayerClassId,
+  transmogId: 'default' | 'solarPaladin' | 'voidSovereign' | 'bloodEmperor' = 'default',
+): void {
   root.traverse((obj) => {
     if (!(obj instanceof Mesh)) return
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
     const cloned = mats.map((m) => {
       if (!(m instanceof MeshStandardMaterial)) return m
-      const next = m.clone()
+      const next = m.userData.__wangLinCloned ? m : m.clone()
+      if (!next.userData.__wangLinCloned) {
+        next.userData.__wangLinCloned = true
+        next.userData.__baseColorHex = next.color.getHex()
+        next.userData.__baseEmissiveHex = next.emissive.getHex()
+        next.userData.__baseEmissiveInt = next.emissiveIntensity
+      }
+      // Restore base authentic WangLin.glb material before applying active look
+      next.color.setHex(next.userData.__baseColorHex)
+      next.emissive.setHex(next.userData.__baseEmissiveHex)
+      next.emissiveIntensity = next.userData.__baseEmissiveInt
+
       const matName = (next.name || '').toLowerCase()
       const meshName = (obj.name || '').toLowerCase()
       const isHair = matName.includes('lock') || meshName.includes('hair')
       const isRobe = matName.includes('brocade') || matName.includes('silk') || matName.includes('onyx') || matName.includes('ink')
 
-      if (classId === 'wizard') {
+      if (transmogId === 'solarPaladin') {
+        // 白发古神: Luminous Silver-White Hair + Ancient Gold-Trimmed Sovereign Robes
+        if (isHair) {
+          next.color.setHex(0xf2f6ff)
+          next.emissive.setHex(0x6b7892)
+          next.emissiveIntensity = 0.28
+        } else if (isRobe) {
+          next.color.lerp(new Color(0xd6a64c), 0.36)
+          next.emissive.setHex(0x3a260a)
+          next.emissiveIntensity = 0.16
+        }
+      } else if (transmogId === 'voidSovereign' || (transmogId === 'default' && classId === 'wizard')) {
+        // 白衣化神: Silver-White Hair + Moonlit White-Indigo Immortal Robes
         if (isHair) {
           next.color.setHex(0xedf4ff)
           next.emissive.setHex(0x526480)
-          next.emissiveIntensity = 0.22
+          next.emissiveIntensity = 0.24
         } else if (isRobe) {
           next.color.lerp(new Color(0xdce8ff), 0.58)
           next.emissive.setHex(0x1b2d52)
-          next.emissiveIntensity = 0.14
+          next.emissiveIntensity = 0.15
         }
-      } else if (classId === 'demonHunter') {
+      } else if (transmogId === 'bloodEmperor' || (transmogId === 'default' && classId === 'demonHunter')) {
+        // 血月修罗: Silver-Ash Hair + Deep Crimson-Obsidian Battle Robes
         if (isHair) {
-          next.color.setHex(0xc8d0df)
-          next.emissive.setHex(0x363b48)
-          next.emissiveIntensity = 0.16
+          next.color.setHex(0xcbd4e2)
+          next.emissive.setHex(0x383e4c)
+          next.emissiveIntensity = 0.18
         } else if (isRobe) {
-          next.color.lerp(new Color(0x6e1828), 0.42)
-          next.emissive.setHex(0x3a0c16)
-          next.emissiveIntensity = 0.14
+          next.color.lerp(new Color(0x7c182a), 0.45)
+          next.emissive.setHex(0x420c18)
+          next.emissiveIntensity = 0.16
         }
       }
       next.needsUpdate = true
