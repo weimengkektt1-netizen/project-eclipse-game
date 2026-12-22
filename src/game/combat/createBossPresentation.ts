@@ -98,13 +98,18 @@ export function createBossPresentation(type: BossType = 'ashenWarden'): BossPres
   const lanes = new BossLanes()
   root.add(lanes)
 
-  // Enraged flame aura ring at boss feet
+  // Enraged flame/astral aura ring at boss feet (themed per Boss)
+  const enrageAuraHex = type === 'astralHierophant'
+    ? 0xb662ff
+    : type === 'moltenColossus'
+      ? 0xff7824
+      : 0xff4238
   const enrageAura = new Mesh(
-    new TorusGeometry(1.18, 0.065, 6, 36),
+    new TorusGeometry(1.24, 0.075, 6, 36),
     new MeshBasicMaterial({
-      color: 0xff4d2a,
+      color: enrageAuraHex,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.78,
       depthWrite: false,
     }),
   )

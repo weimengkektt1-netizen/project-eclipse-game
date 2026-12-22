@@ -8148,3 +8148,86 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* ============================================================================
+   WAVE 25-26 — CLASS SKILL RUNES & THREE-BOSS RUSH LAUNCHER
+   ============================================================================ */
+
+.skill-rune-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.skill-rune-card {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(226, 186, 112, 0.32);
+  background: linear-gradient(180deg, rgba(24, 20, 32, 0.9), rgba(12, 12, 18, 0.95));
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 110ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.skill-rune-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--rune-accent, #ffe08a);
+}
+
+.skill-rune-card.is-active {
+  border-color: var(--rune-accent, #ffe08a);
+  background: linear-gradient(180deg, rgba(56, 36, 20, 0.94), rgba(18, 14, 22, 0.96));
+  box-shadow: 0 0 16px rgba(255, 198, 72, 0.32), inset 0 0 14px rgba(255, 206, 92, 0.14);
+}
+
+.skill-rune-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.skill-rune-head strong {
+  color: var(--rune-accent, #ffe28a);
+  font-size: 13px;
+}
+
+.skill-rune-head span {
+  font-size: 10px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 214, 122, 0.35);
+  color: #f4e2bc;
+}
+
+.skill-rune-card p {
+  margin: 0;
+  color: rgba(232, 220, 194, 0.86);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.waystone-mode-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.waystone-rush-btn {
+  min-height: 44px;
+  font-size: 12.5px;
+  border-color: rgba(255, 118, 92, 0.72) !important;
+  color: #ffd8cc !important;
+}
+
+@media (max-width: 640px) {
+  .skill-rune-strip,
+  .waystone-mode-buttons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

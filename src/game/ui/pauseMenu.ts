@@ -30,6 +30,7 @@ export interface PauseMenuCallbacks {
   onReturnToLobby?: () => void
   onSelectDungeon(id: DungeonId): void
   onStartEndlessRift?(): void
+  onStartBossRush?(): void
   onToggleBloodMoon(enabled: boolean): void
   onToggleFullscreen(): void
   onUiModeChange?(mode: UiLayoutMode): void
@@ -107,6 +108,7 @@ export function createPauseMenu(
           <button class="pause-pill" type="button" data-dungeon-choice="eclipseSpire">暗蚀尖塔 · 三阶 (必掉传奇)</button>
         </div>
         <button class="diablo-gold-btn pause-rift-btn" type="button" data-start-rift>✦ 开启无尽暗蚀裂隙 · 无限爬塔模式</button>
+        <button class="inventory-button pause-rift-btn" type="button" data-start-boss-rush>⚔ 首领连战 · 三王试炼 (+3 秘钥 · 必掉双传奇)</button>
         <label class="pause-toggle pause-bloodmoon-toggle">
           <input type="checkbox" data-blood-moon />
           <span>血月降临难度（怪物生命 +40% · 经验/金币 +60% · 传奇掉率 +25%）</span>
@@ -201,6 +203,11 @@ export function createPauseMenu(
     if (target.hasAttribute('data-start-rift')) {
       setOpen(false)
       callbacks.onStartEndlessRift?.()
+      return
+    }
+    if (target.hasAttribute('data-start-boss-rush')) {
+      setOpen(false)
+      callbacks.onStartBossRush?.()
       return
     }
     if (target.dataset.qualityChoice) {

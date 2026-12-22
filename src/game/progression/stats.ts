@@ -7,6 +7,8 @@ import { computeGemBonuses } from './gems'
 import type { GemLoadoutState } from './gems'
 import { computeEquipmentSetBonuses } from './setBonus'
 import type { RunBlessingTotals } from './blessings'
+import { SKILL_RUNES, isSkillRuneValidForClass } from './skillRunes'
+import type { SkillRuneId } from './skillRunes'
 import { EQUIPMENT_SLOTS, STAT_KEYS, getItemStatTotals } from '../loot/items'
 import type { EquipmentSlot, ItemInstance, StatKey } from '../loot/items'
 
@@ -36,6 +38,7 @@ export function computeDerivedStats(
   talents?: Readonly<TalentRanks>,
   gems?: Readonly<GemLoadoutState>,
   blessings?: Readonly<RunBlessingTotals>,
+  skillRune?: SkillRuneId | null,
 ): DerivedStats {
   const levelsAboveOne = Math.max(0, level - 1)
   const totals: Record<StatKey, number> = {
@@ -54,6 +57,9 @@ export function computeDerivedStats(
   const talentBonuses = computeTalentBonuses(talents)
   const gemBonuses = computeGemBonuses(gems)
   const setBonuses = computeEquipmentSetBonuses(equipment).totals
+  const runeBonuses = isSkillRuneValidForClass(classId, skillRune)
+    ? SKILL_RUNES[skillRune].bonuses
+    : {}
 
   const damagePercent = levelsAboveOne * LEVEL_BONUSES.damagePercentPerLevel
     + totals.damagePercent
@@ -61,14 +67,19 @@ export function computeDerivedStats(
     + gemBonuses.damagePercent
     + setBonuses.damagePercent
     + (blessings?.damagePercent ?? 0)
+    + (runeBonuses.damagePercent ?? 0)
   const cooldownReduction = Math.min(
     50,
-    talentBonuses.cooldownReduction + setBonuses.cooldownReduction + (blessings?.cooldownReduction ?? 0),
+    talentBonuses.cooldownReduction
+      + setBonuses.cooldownReduction
+      + (blessings?.cooldownReduction ?? 0)
+      + (runeBonuses.cooldownReduction ?? 0),
   )
   const moveSpeedPercent = talentBonuses.moveSpeedPercent
     + gemBonuses.moveSpeedPercent
     + setBonuses.moveSpeedPercent
     + (blessings?.moveSpeedPercent ?? 0)
+    + (runeBonuses.moveSpeedPercent ?? 0)
   return {
     maxHealth: getClassDefinition(classId).health.maximum
       + levelsAboveOne * LEVEL_BONUSES.maxHealthPerLevel
@@ -76,7 +87,8 @@ export function computeDerivedStats(
       + talentBonuses.maxHealth
       + gemBonuses.maxHealth
       + setBonuses.maxHealth
-      + (blessings?.maxHealth ?? 0),
+      + (blessings?.maxHealth ?? 0)
+      + (runeBonuses.maxHealth ?? 0),
     attackPower: totals.attackPower + talentBonuses.attackPower + gemBonuses.attackPower,
     damagePercent,
     damageMultiplier: 1 + damagePercent / 100,
@@ -87,13 +99,15 @@ export function computeDerivedStats(
         + talentBonuses.critChance
         + gemBonuses.critChance
         + setBonuses.critChance
-        + (blessings?.critChance ?? 0),
+        + (blessings?.critChance ?? 0)
+        + (runeBonuses.critChance ?? 0),
     ),
     lifeOnKill: totals.lifeOnKill
       + talentBonuses.lifeOnKill
       + gemBonuses.lifeOnKill
       + setBonuses.lifeOnKill
-      + (blessings?.lifeOnKill ?? 0),
+      + (blessings?.lifeOnKill ?? 0)
+      + (runeBonuses.lifeOnKill ?? 0),
     cooldownReduction,
     moveSpeedPercent,
     moveSpeedMultiplier: 1 + moveSpeedPercent / 100,

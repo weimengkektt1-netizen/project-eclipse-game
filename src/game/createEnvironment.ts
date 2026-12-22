@@ -380,6 +380,31 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
 
   scene.add(createFloorMarkings())
 
+  // 4 Cinematic Volumetric Cathedral God-Ray Light Shafts (translucent slanted cones, ultra-low draw cost)
+  const godRayMat = new MeshBasicMaterial({
+    color: 0xb8d8ff,
+    transparent: true,
+    opacity: 0.055,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const godRayGeo = new CylinderGeometry(0.65, 2.85, 13.5, 14, 1, true)
+  const godRays: Array<{ mesh: Mesh; phase: number }> = []
+  for (const [gx, gz, phase] of [
+    [-4.5, 7.6, 0.2],
+    [4.4, 2.8, 1.8],
+    [-4.2, -3.4, 3.1],
+    [0.0, -9.2, 4.7],
+  ] as const) {
+    const shaft = new Mesh(godRayGeo, godRayMat)
+    shaft.position.set(gx, 5.4, gz)
+    shaft.rotation.set(0.16, 0, -0.24)
+    shaft.name = 'volumetric-god-ray'
+    scene.add(shaft)
+    godRays.push({ mesh: shaft, phase })
+  }
+
   return {
     moonlight,
     setAtmosphere(dungeonId, bloodMoon = false) {
@@ -433,8 +458,15 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
               : i === 3 ? 0xff5a42 : i === 0 ? 0x8cc8ff : 0xf4b25e
         rotatingSigils[i].mat.color.setHex(sigilHex)
       }
+      godRayMat.color.setHex(
+        bloodMoon ? 0xff4c62 : dungeonId === 'cinderVault' ? 0xffa652 : dungeonId === 'eclipseSpire' ? 0xc494ff : 0xb8d8ff,
+      )
     },
     update(elapsedSeconds: number) {
+      godRayMat.opacity = 0.048 + Math.sin(elapsedSeconds * 1.15) * 0.014
+      for (const ray of godRays) {
+        ray.mesh.rotation.y = Math.sin(elapsedSeconds * 0.35 + ray.phase) * 0.12
+      }
       // Organic warm firelight flicker across all 6 cathedral light pools
       for (const entry of animatedLights) {
         const wave = Math.sin(elapsedSeconds * 5.6 + entry.phase) * 0.13

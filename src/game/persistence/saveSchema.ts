@@ -29,6 +29,8 @@ import { HERO_TRANSMOG_IDS, RELIQUARY_PITY_CAP, createReliquaryState } from '../
 import type { HeroTransmogId, ReliquaryState } from '../progression/reliquary'
 import { ACHIEVEMENT_IDS, createAchievementState } from '../progression/achievements'
 import type { AchievementId, AchievementProgressState } from '../progression/achievements'
+import { isSkillRuneValidForClass } from '../progression/skillRunes'
+import type { SkillRuneId } from '../progression/skillRunes'
 import {
   DUNGEON_CHECKPOINT_ORDER,
   createCharacterProfile,
@@ -259,6 +261,9 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
     codex: parseCodexPass(raw.codex),
     reliquary: parseReliquary(raw.reliquary),
     achievements: parseAchievements(raw.achievements),
+    skillRune: typeof raw.skillRune === 'string' && isSkillRuneValidForClass(raw.classId, raw.skillRune as SkillRuneId)
+      ? raw.skillRune as SkillRuneId
+      : null,
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,

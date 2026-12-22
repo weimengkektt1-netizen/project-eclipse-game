@@ -16,6 +16,7 @@ import { createReliquaryState } from '../progression/reliquary'
 import type { ReliquaryState } from '../progression/reliquary'
 import { createAchievementState } from '../progression/achievements'
 import type { AchievementProgressState } from '../progression/achievements'
+import type { SkillRuneId } from '../progression/skillRunes'
 import type { DungeonId, DungeonPhase } from '../dungeon/types'
 import type { PlayerClassId } from '../simulation/types'
 
@@ -64,6 +65,8 @@ export interface CharacterProfile {
   reliquary?: ReliquaryState
   /** Prestige Achievements & equipable Hero Titles. */
   achievements?: AchievementProgressState
+  /** Active Class Skill Rune specialization (build customization). */
+  skillRune?: SkillRuneId | null
   dungeon: {
     clears: number
     defeats: number
@@ -95,6 +98,7 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     codex: createCodexPassState(),
     reliquary: createReliquaryState(),
     achievements: createAchievementState(),
+    skillRune: null,
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null, bestRiftFloor: 0 },
     settings: { showTelemetry: false, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }

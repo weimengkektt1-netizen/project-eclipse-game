@@ -10,6 +10,8 @@ import { allocateItemId } from '../profile/profile'
 import type { CharacterProfile } from '../profile/profile'
 
 export const PICKUP_RADIUS = 1.05
+export const LOOT_MAGNET_RADIUS = 3.6
+const LOOT_MAGNET_SPEED = 7.2
 const DROP_SCATTER_RADIUS = 0.75
 
 export interface WorldDrop {
@@ -76,6 +78,7 @@ export function updateRewards(
   random: RandomSource,
   emit: (event: RewardEvent) => void,
   modifiers: RewardModifiers = {},
+  deltaSeconds = 0,
 ): void {
   for (const entity of game.entities.values()) {
     if (entity.kind === 'player' || !entity.components.health.isDead) continue
@@ -88,8 +91,25 @@ export function updateRewards(
   if (player.components.health.isDead || game.mode !== 'playing') return
   const position = player.components.transform.position
   const reach = PICKUP_RADIUS + player.components.collider.radius
+  const hasBagSpace = profile.inventory.items.length < 12
   for (let index = rewards.drops.length - 1; index >= 0; index -= 1) {
     const drop = rewards.drops[index]
+    const dx = position.x - drop.x
+    const dz = position.z - drop.z
+    const distSq = dx * dx + dz * dz
+    // Smooth Diablo Immortal Loot Magnet suction when hero walks nearby with bag space
+    if (
+      deltaSeconds > 0
+      && hasBagSpace
+      && !drop.blocked
+      && distSq > reach * reach
+      && distSq <= LOOT_MAGNET_RADIUS * LOOT_MAGNET_RADIUS
+    ) {
+      const dist = Math.sqrt(distSq)
+      const step = Math.min(dist, LOOT_MAGNET_SPEED * deltaSeconds)
+      drop.x += (dx / dist) * step
+      drop.z += (dz / dist) * step
+    }
     const inRange = (drop.x - position.x) ** 2 + (drop.z - position.z) ** 2 <= reach * reach
     if (!inRange) {
       drop.blocked = false

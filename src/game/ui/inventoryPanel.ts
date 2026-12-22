@@ -23,6 +23,8 @@ import {
   getActiveHeroTitleText,
 } from '../progression/achievements'
 import type { AchievementId } from '../progression/achievements'
+import { getSkillRunesForClass } from '../progression/skillRunes'
+import type { SkillRuneId } from '../progression/skillRunes'
 import {
   TALENT_DEFINITIONS,
   getAvailableTalentPoints,
@@ -78,6 +80,7 @@ export interface InventoryPanelCallbacks {
   onClaimCodexTier(tier: number): void
   onClaimAchievement?(id: AchievementId): void
   onEquipTitle?(id: AchievementId | null): void
+  onSelectSkillRune?(id: SkillRuneId): void
   onToggleTelemetry(show: boolean): void
   onNewCharacter(): void
   onOpenChange(open: boolean): void
@@ -181,6 +184,7 @@ export function createInventoryPanel(
           <strong data-skills-heading>职业技能体系</strong>
           <span data-skills-meta>冷却缩减 0% · 暴击 10%</span>
         </div>
+        <div class="skill-rune-strip" data-skill-runes></div>
         <div class="skills-grid" data-skills-grid></div>
       </div>
       <div class="talent-body" data-talent-view hidden>
@@ -255,6 +259,7 @@ export function createInventoryPanel(
   const skillsView = query('[data-skills-view]')
   const skillsHeading = query('[data-skills-heading]')
   const skillsMeta = query('[data-skills-meta]')
+  const skillRunesRoot = query('[data-skill-runes]')
   const skillsGrid = query('[data-skills-grid]')
   const talentView = query('[data-talent-view]')
   const talentTabButton = query<HTMLButtonElement>('[data-talent-tab]')
@@ -422,6 +427,11 @@ export function createInventoryPanel(
       case 'equipTitle': {
         const achId = target.dataset.achId as AchievementId | undefined
         if (achId) callbacks.onEquipTitle?.(achId)
+        break
+      }
+      case 'selectSkillRune': {
+        const runeId = target.dataset.runeId as SkillRuneId | undefined
+        if (runeId) callbacks.onSelectSkillRune?.(runeId)
         break
       }
       case 'selectTransmog': {
@@ -729,8 +739,26 @@ export function createInventoryPanel(
     const scaleDmg = (base: number) => Math.round((base + stats.attackPower) * stats.damageMultiplier)
     const ultDef = ULTIMATE_DEFINITIONS[profile.classId]
     const basicTuning = getAttackTuning(1, profile.classId)
-    skillsHeading.textContent = `${classNameZh} · 技能配置`
+    skillsHeading.textContent = `${classNameZh} · 技能与流派符文`
     skillsMeta.textContent = `攻击 +${stats.attackPower} · 增伤 +${stats.damagePercent}% · 冷却缩减 ${stats.cooldownReduction}% · 暴击 ${stats.critChance}%`
+    const classRunes = getSkillRunesForClass(profile.classId)
+    skillRunesRoot.replaceChildren(...classRunes.map((rune) => {
+      const active = profile.skillRune === rune.id
+      const card = document.createElement('button')
+      card.type = 'button'
+      card.className = `skill-rune-card${active ? ' is-active' : ''}`
+      card.dataset.action = 'selectSkillRune'
+      card.dataset.runeId = rune.id
+      card.style.setProperty('--rune-accent', rune.accentHex)
+      card.innerHTML = `
+        <div class="skill-rune-head">
+          <strong>${active ? '✦ ' : ''}${rune.zhName}</strong>
+          <span>${active ? '已装备流派' : rune.tagline}</span>
+        </div>
+        <p>${rune.summary}</p>
+      `
+      return card
+    }))
     const skillCards: string[] = [
       `
       <article class="skill-card is-core">

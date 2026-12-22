@@ -12,6 +12,7 @@ export interface WaystoneOverlayCallbacks {
   onSelectDungeon(id: DungeonId): void
   onToggleBloodMoon(enabled: boolean): void
   onStartEndlessRift(): void
+  onStartBossRush?(): void
   onOpenChange(open: boolean): void
 }
 
@@ -72,9 +73,14 @@ export function createWaystoneOverlay(
           <input type="checkbox" data-way-bm />
           <span>血月降临试炼（敌人生命 +40% · 经验/金币 +60% · 传奇掉率 +25%）</span>
         </label>
-        <button class="diablo-gold-btn waystone-rift-btn" type="button" data-way-rift>
-          ✦ 跃迁无尽暗蚀裂隙
-        </button>
+        <div class="waystone-mode-buttons">
+          <button class="diablo-gold-btn waystone-rift-btn" type="button" data-way-rift>
+            ✦ 跃迁无尽暗蚀裂隙
+          </button>
+          <button class="inventory-button waystone-rush-btn" type="button" data-way-rush>
+            ⚔ 首领连战 · 三王试炼 (+3 秘钥 · 双传奇)
+          </button>
+        </div>
       </div>
     </section>
   `
@@ -136,6 +142,11 @@ export function createWaystoneOverlay(
     if (event.target instanceof Element && event.target.closest('[data-way-rift]')) {
       setOpen(false)
       callbacks.onStartEndlessRift()
+      return
+    }
+    if (event.target instanceof Element && event.target.closest('[data-way-rush]')) {
+      setOpen(false)
+      callbacks.onStartBossRush?.()
     }
   }
   const handleBmChange = (): void => {

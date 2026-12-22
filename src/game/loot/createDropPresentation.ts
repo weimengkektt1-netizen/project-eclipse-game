@@ -116,9 +116,9 @@ export class DropPresentation {
       let group = this.active.get(drop.id)
       if (!group) {
         group = this.acquire(drop.item.rarity)
-        group.position.set(drop.x, 0, drop.z)
         this.active.set(drop.id, group)
       }
+      group.position.set(drop.x, 0, drop.z)
       const gem = group.children[0]
       const beam = group.children[2]
       const runeHalo = group.children[4]

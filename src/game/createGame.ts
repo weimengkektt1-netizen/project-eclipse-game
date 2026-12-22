@@ -73,6 +73,14 @@ import {
   updateEndlessRift,
 } from './dungeon/endlessRift'
 import {
+  BOSS_RUSH_ORDER,
+  createBossRushState,
+  resetBossRushState,
+  startBossRush,
+  updateBossRush,
+} from './dungeon/bossRush'
+import { SKILL_RUNES, isSkillRuneValidForClass } from './progression/skillRunes'
+import {
   LEGENDARY_POWERS,
   getActiveLegendaryPowers,
 } from './loot/legendaryPowers'
@@ -1159,6 +1167,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const killStreak = createKillStreakState()
   const styleRank = createStyleRankState()
   const endlessRift = createEndlessRiftState()
+  const bossRush = createBossRushState()
   let activeLegendaryPowers = new Set<LegendaryPowerId>()
   let stormreaverArmed = false
   let undyingVigorCooldown = 0
@@ -1167,6 +1176,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   let runItemsFound = 0
   let runLevelsGained = 0
   let runElapsedSeconds = 0
+  let runDamageDealt = 0
+  let runHighestHit = 0
+  let runParries = 0
+  let runPoiseBreaks = 0
   let cameraShake = 0
   let fovKick = 0
   let baseResponsiveFov = BASE_CAMERA_FOV
@@ -1266,6 +1279,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       profile.talents,
       profile.gems,
       combinedRunBonuses,
+      profile.skillRune,
     )
     applyDerivedStats(playerEntity, derivedStats, healToFull)
     combatSystem.setThunderEdgeEnabled(blessingTotals.lightningOn3rdHit)
@@ -1358,6 +1372,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       cameraShake = Math.max(cameraShake, 0.26)
       fovKick = Math.max(fovKick, 1.8)
       addStyleScore(styleRank, 28, true)
+      runParries += 1
       ensureAchievementState(profile).totalParries += 1
       checkAchievements()
       combatVfx.spawnShockwave(pPos.x, pPos.z, 0xffe066, 3.2, 0.36)
@@ -1393,6 +1408,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     if (event.type === 'poiseBroken') {
       const brokenTarget = gameState.entities.get(event.targetId)
+      runPoiseBreaks += 1
       addStyleScore(styleRank, 24, false)
       if (activeLegendaryPowers.has('eclipseSiphon')) {
         triggerEclipseSiphon()
@@ -1574,7 +1590,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           combatVfx.spawnShadowBurst(pPos.x, pPos.z, 0xc268ff, 0xff8c42)
           break
       }
-    } else if (event.type === 'attackHit' && event.isCrit) {
+    }
+    if (event.type === 'attackHit') {
+      runDamageDealt += event.amount
+      if (event.amount > runHighestHit) runHighestHit = event.amount
+    }
+    if (event.type === 'attackHit' && event.isCrit) {
       audioEngine.play('crit-hit')
       addStyleScore(styleRank, event.isCounterExecute ? 36 : 10, true)
       if (activeLegendaryPowers.has('moltenExecutioner') && !event.isGemProc) {
@@ -1918,6 +1939,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     runItemsFound = 0
     runLevelsGained = 0
     runElapsedSeconds = 0
+    runDamageDealt = 0
+    runHighestHit = 0
+    runParries = 0
+    runPoiseBreaks = 0
     cameraShake = 0
     hitStopRemaining = 0
     slowMoRemaining = 0
@@ -1926,6 +1951,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     resetStyleRankState(styleRank)
     resetRitualBeaconState(ritualBeaconState)
     resetEndlessRiftState(endlessRift)
+    resetBossRushState(bossRush)
     stormreaverArmed = false
     undyingVigorCooldown = 0
     ritualRingMesh.visible = false
@@ -2307,6 +2333,21 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     updatePanel(performance.now())
   }
 
+  const startBossRushRun = (): void => {
+    audioEngine.play('boss-horn')
+    restartRun()
+    dungeonState.openedGates.combatGate = true
+    dungeonState.openedGates.bossGate = true
+    dungeonState.openedGates.exitGate = true
+    playerEntity.components.transform.position.x = 0
+    playerEntity.components.transform.position.z = 4.0
+    startBossRush(gameState, bossRush, dungeonWorld, Boolean(roster.bloodMoon))
+    syncPlayerPresentation()
+    notifications.notify('三王试炼开启！', 'legendary', '连续击败 灰烬守望者 → 熔炉巨像 → 星蚀大主教 赢取 +3 秘钥与双传奇!')
+    lastPanelUpdate = 0
+    updatePanel(performance.now())
+  }
+
   const waystoneOverlay = createWaystoneOverlay(shell, {
     onSelectDungeon: (id) => {
       audioEngine.play('ui-click')
@@ -2317,6 +2358,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       toggleBloodMoon(enabled)
     },
     onStartEndlessRift: startEndlessRiftRun,
+    onStartBossRush: startBossRushRun,
     onOpenChange(open) {
       if (open) {
         audioEngine.play('ui-click')
@@ -2362,6 +2404,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       switchDungeon(id)
     },
     onStartEndlessRift: startEndlessRiftRun,
+    onStartBossRush: startBossRushRun,
     onToggleBloodMoon: (enabled) => {
       audioEngine.play('ui-click')
       toggleBloodMoon(enabled)
@@ -2679,6 +2722,22 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
+    onSelectSkillRune(runeId) {
+      if (!isSkillRuneValidForClass(profile.classId, runeId)) return
+      profile.skillRune = profile.skillRune === runeId ? null : runeId
+      audioEngine.play('equip')
+      syncDerivedStats(false)
+      checkAchievements()
+      const activeDef = profile.skillRune ? SKILL_RUNES[profile.skillRune] : null
+      notifications.notify(
+        activeDef ? `流派符文激活 · ${activeDef.zhName}` : '已取消流派符文',
+        activeDef ? 'legendary' : 'info',
+        activeDef ? activeDef.summary : '已恢复基础职业流派',
+      )
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
     onToggleTelemetry: applyTelemetrySetting,
     onNewCharacter() {
       void startNewCharacter()
@@ -2715,6 +2774,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       classSelectPanel.open()
     },
     ascendToNextTier,
+    () => {
+      runResultOverlay.hide()
+      openReliquaryModal()
+    },
   )
 
   const handleBagToggle = (): void => {
@@ -3099,7 +3162,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     elapsedTime += delta
     environment.update(elapsedTime)
-    sanctumCamp.update(elapsedTime, !endlessRift.active, ensureReliquaryState(profile).keys > 0)
+    sanctumCamp.update(elapsedTime, !endlessRift.active && !bossRush.active, ensureReliquaryState(profile).keys > 0)
     combatVfx.update(delta)
     combatTrails.update(delta)
     if (playerEntity.combat.dodge.active) {
@@ -3320,7 +3383,53 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (bossIntroRemaining === 0) bossIntroBanner.hidden = true
     }
     if (gameState.mode !== 'paused') {
-      if (endlessRift.active) {
+      if (bossRush.active) {
+        const rushTick = updateBossRush(gameState, bossRush, delta, Boolean(roster.bloodMoon))
+        if (rushTick.stageDefeated !== null && !rushTick.gauntletCleared) {
+          const healAmt = Math.round(playerEntity.components.health.maximum * 0.45)
+          playerEntity.components.health.current = Math.min(
+            playerEntity.components.health.maximum,
+            playerEntity.components.health.current + healAmt,
+          )
+          refillFlaskCharge(playerEntity, 1)
+          audioEngine.play('level-up')
+          floatingText.spawn(playerEntity.components.transform.position, `第 ${rushTick.stageDefeated + 1} 王伏诛! 生命回复 +45%`, 'banner')
+          if (!blessingOverlay.isOpen) {
+            blessingOverlay.open(
+              `三王试炼 · 第 ${rushTick.stageDefeated + 1} 战凯旋`,
+              '选择一项强化迎接下一位秘境首领',
+              rollBlessingChoices(runBlessings, randomSource, 3),
+              1,
+            )
+            syncModalPause()
+          }
+        }
+        if (rushTick.nextStageSpawned) {
+          audioEngine.play('boss-horn')
+          bossIntroTitle.textContent = rushTick.nextStageSpawned.zhBossName
+          bossIntroSub.textContent = `◆ 三王试炼 · 第 ${rushTick.nextStageSpawned.stageIndex + 1} / ${BOSS_RUSH_ORDER.length} 战 ◆`
+          bossIntroBanner.hidden = false
+          bossIntroRemaining = 1.65
+          notifications.notify(
+            `第 ${rushTick.nextStageSpawned.stageIndex + 1} 王降临 · ${rushTick.nextStageSpawned.zhBossName}`,
+            'legendary',
+            '准备迎战全新首领机制!',
+          )
+        }
+        if (rushTick.gauntletCleared) {
+          grantReliquaryKeys(profile, 3)
+          const pPos = playerEntity.components.transform.position
+          for (let i = 0; i < 2; i += 1) {
+            const leg = rollItem('legendary', Math.min(10, profile.progression.level + 2), randomSource, () => allocateItemId(profile))
+            const added = addItem(profile.inventory, leg)
+            if (!added.ok) {
+              const drop = spawnDrop(rewardState, leg, pPos.x + (i === 0 ? -0.9 : 0.9), pPos.z - 0.8)
+              handleRewardEvent({ type: 'lootDropped', drop })
+            }
+          }
+          notifications.notify('三王试炼全通！', 'legendary', '获得 +3 暗蚀秘钥与 2 件高阶传奇装备!')
+        }
+      } else if (endlessRift.active) {
         const riftTick = updateEndlessRift(gameState, endlessRift, delta, Boolean(roster.bloodMoon))
         if (riftTick.floorCleared !== null) {
           const clearedFloor = riftTick.floorCleared
@@ -3441,7 +3550,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         bossGuaranteedLegendaries: route.bossGuaranteedLegendaries ?? 0,
         legendaryBonusChance: (isBloodMoon ? BLOOD_MOON_MODIFIER.legendaryBonusChance : 0)
           + (endlessRift.active ? Math.min(0.4, endlessRift.floor * 0.05) : 0),
-      })
+      }, delta)
 
       if (!runEnded && (gameState.mode === 'victory' || gameState.mode === 'defeat')) {
         runEnded = true
@@ -3496,6 +3605,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           bestSeconds: profile.dungeon.fastestClearSeconds,
           peakStyleRank: styleRank.peakRank,
           nextTierLabel,
+          totalDamageDealt: runDamageDealt,
+          highestHit: runHighestHit,
+          perfectParries: runParries,
+          poiseBreaks: runPoiseBreaks,
+          reliquaryKeys: ensureReliquaryState(profile).keys,
+          bossRushCleared: bossRush.completed,
         })
       }
     }
@@ -3785,6 +3900,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       pill.title = '淬火战药：本局永久 +18% 伤害 · +10% 暴击率'
       buildBadges.push(pill)
     }
+    if (profile.skillRune && isSkillRuneValidForClass(profile.classId, profile.skillRune)) {
+      const rDef = SKILL_RUNES[profile.skillRune]
+      const pill = document.createElement('span')
+      pill.className = 'build-badge is-epic'
+      pill.textContent = `符文·${rDef.zhName.replace('符文', '')}`
+      pill.title = `${rDef.zhName}：${rDef.summary}`
+      buildBadges.push(pill)
+    }
     for (const powerId of activeLegendaryPowers) {
       const pDef = LEGENDARY_POWERS[powerId]
       const pill = document.createElement('span')
@@ -3796,8 +3919,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     activeBuildBar.hidden = buildBadges.length === 0
     activeBuildBar.replaceChildren(...buildBadges)
 
-    riftBannerHud.hidden = !endlessRift.active
-    if (endlessRift.active) {
+    riftBannerHud.hidden = !endlessRift.active && !bossRush.active
+    if (bossRush.active) {
+      const routeId = BOSS_RUSH_ORDER[Math.min(BOSS_RUSH_ORDER.length - 1, bossRush.stageIndex)]
+      riftFloorEl.textContent = `三王试炼 · 第 ${bossRush.stageIndex + 1} / ${BOSS_RUSH_ORDER.length} 战`
+      riftSubEl.textContent = bossRush.intermissionRemaining > 0
+        ? '下一位秘境首领降临中…'
+        : getDungeonRoute(routeId).zhBossName
+    } else if (endlessRift.active) {
       const aliveCount = endlessRift.waveEntityIds.filter((id) => {
         const e = gameState.entities.get(id)
         return e && !e.components.health.isDead
@@ -3830,6 +3959,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       pPosCamp.x,
       pPosCamp.z,
       !endlessRift.active
+        && !bossRush.active
         && gameState.mode === 'playing'
         && merchantPromptBtn.hidden
         && !reliquaryOverlay.isOpen
@@ -3861,8 +3991,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       ritualBeacon: ritualBeaconState,
       roomHazard,
       showMerchant: !endlessRift.active && dungeonState.phase === 'eliteCleared',
-      showCamp: !endlessRift.active,
-      endlessRiftActive: endlessRift.active,
+      showCamp: !endlessRift.active && !bossRush.active,
+      endlessRiftActive: endlessRift.active || bossRush.active,
     })
     dungeonHud.update(gameState, dungeonState, runElapsedSeconds)
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`

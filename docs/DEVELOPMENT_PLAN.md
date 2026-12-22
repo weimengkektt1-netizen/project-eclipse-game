@@ -622,6 +622,23 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **78/78** automated unit tests across all 19 test files (`tests/reliquaryAndCamp.test.ts` and `tests/achievementsAndWaystone.test.ts` add 5 new tests covering Reliquary 10× pity, save persistence, `autoEquipBestGear`, Sanctuary Camp 3D hub, Transmog Halo, Room Hazard eruption, Achievements/Titles, and 3-instance enemy Poise/Shield bars).
 - Physical Android device testing remains open for user confirmation on live GitHub Pages deployment.
 
+## Waves 24–26 — Volumetric Cathedral God-Rays, Smooth Loot Magnet, Class Skill Runes, Three-Boss Rush Gauntlet & Post-Run Combat Telemetry — implemented and build/unit-tested
+
+**Deliverables**
+
+- **Volumetric Cathedral God-Rays, Loot Magnet & Per-Boss Enrage Aura (`createEnvironment.ts`, `rewardSystem.ts`, `createDropPresentation.ts`, `createBossPresentation.ts`):**
+  - Added 4 diagonal translucent Cathedral God-Ray light shafts dynamically tinted by dungeon atmosphere and Blood Moon state, plus smooth `3.6m` Loot Magnet drop suction (`7.2 m/s`) toward the hero when bag space is available, and boss-themed Phase II enrage aura colors (Crimson Warden, Molten Orange Colossus, Astral Violet Hierophant).
+- **Class Skill Runes Build Customization (`skillRunes.ts`, `profile.ts`, `saveSchema.ts`, `stats.ts`, `inventoryPanel.ts`):**
+  - Added 6 class-distinct Skill Runes (2 per class: `whirlwindFury`/`titanBreaker`, `starfallOverload`/`permafrostDomain`, `phantomVolley`/`shadowAssassin`) persisted in `CharacterProfile.skillRune`, integrated into `computeDerivedStats`, and selectable inside the **技能 (Skills)** tab with live build-bar badge display.
+- **Three-Boss Rush Gauntlet & Post-Run Combat Telemetry (`bossRush.ts`, `waystoneOverlay.ts`, `pauseMenu.ts`, `runResultOverlay.ts`, `createGame.ts`):**
+  - Added **三王试炼 (Boss Rush)** mode pitting the hero against all 3 unique Bosses back-to-back (`ashenWarden` → `moltenColossus` → `astralHierophant`) with inter-boss 45% heal + Flask refill + 3-choice Blessing, awarding **+3 Eclipse Keys + 2 guaranteed Legendaries** on clear.
+  - Upgraded the post-run Victory/Defeat overlay with live combat telemetry (`总伤害 / DPS / 最高击`, `弹反 / 破煞`) and a 1-tap `✦ 开启暗蚀秘匣` button when the player holds Eclipse Keys.
+
+**Testing / acceptance completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 chunk-size warnings, entry JS ~97 kB / ~31 kB gzipped).
+- `npm test` passes **81/81** automated unit tests across all 20 test files (`tests/runesBossRushAndMagnet.test.ts` adds 3 new tests verifying Skill Rune stat/save persistence, Loot Magnet pull & full-bag guard, and 3-stage Boss Rush progression).
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.
