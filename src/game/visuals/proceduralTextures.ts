@@ -58,81 +58,88 @@ export function createGothicStoneTextures(): GothicStoneTextureSet | null {
   }
 
   // ==========================================================================
-  // 1. MOONLIT GOTHIC CATHEDRAL FLAGSTONES (512x512 Albedo + Bump + Roughness)
+  // 1. MOONLIT MONUMENTAL COURTYARD FLAGSTONES (512x512 Running-Bond Albedo + Bump + Roughness)
+  // Inspired by Gate of Mists' high-contrast chiseled stone relief under low-angle moonlight.
   // ==========================================================================
   const fCtx = floorColorCanvas.getContext('2d')!
   const fbCtx = floorBumpCanvas.getContext('2d')!
   const frCtx = floorRoughCanvas.getContext('2d')!
 
-  // Deep recessed mortar bed with subtle damp mineral sheen
-  fCtx.fillStyle = '#232833'
+  // Deep crisp recessed mortar bed for high-contrast architectural readability
+  fCtx.fillStyle = '#141923'
   fCtx.fillRect(0, 0, size, size)
-  fbCtx.fillStyle = '#181818'
+  fbCtx.fillStyle = '#0e0e0e'
   fbCtx.fillRect(0, 0, size, size)
-  frCtx.fillStyle = '#e8e8e8' // rough mortar seams
+  frCtx.fillStyle = '#f0f0f0' // rough matte mortar seams
   frCtx.fillRect(0, 0, size, size)
 
-  const grid = 2
-  const cell = size / grid
-  const pad = 10
-  for (let gy = 0; gy < grid; gy += 1) {
-    for (let gx = 0; gx < grid; gx += 1) {
-      const ox = gx * cell
-      const oy = gy * cell
-      const v = 78 + Math.floor(hash2d(gx, gy, 1) * 22)
-      const warmTint = Math.floor(hash2d(gx, gy, 3) * 10)
+  const stoneRows = 4
+  const stoneCols = 3
+  const rowHeight = size / stoneRows
+  const colWidth = size / stoneCols
+  const mortar = 5
 
-      // Rich slate-blue marble flagstone gradient (readable under moonlight & warm fire)
-      const grad = fCtx.createLinearGradient(ox, oy, ox + cell, oy + cell)
-      grad.addColorStop(0, `rgb(${v + 18 + warmTint}, ${v + 21 + Math.floor(warmTint * 0.6)}, ${v + 30})`)
-      grad.addColorStop(0.55, `rgb(${v + 4}, ${v + 8}, ${v + 16})`)
-      grad.addColorStop(1, `rgb(${v - 10}, ${v - 6}, ${v + 4})`)
+  for (let row = 0; row < stoneRows; row += 1) {
+    const stagger = (row % 2) * (colWidth * 0.5)
+    for (let col = -1; col <= stoneCols; col += 1) {
+      const ox = col * colWidth + stagger
+      const oy = row * rowHeight
+      const seed = row * 17 + col * 31
+      const wJitter = (hash2d(col + 4, row, 2) - 0.5) * 6
+      const bx = ox + mortar
+      const by = oy + mortar
+      const bw = colWidth - mortar * 2 + wJitter
+      const bh = rowHeight - mortar * 2
+
+      // High-contrast moonlit slate-silver to cool steel-blue flagstone palette
+      const baseLum = 104 + Math.floor(hash2d(col + 8, row, 1) * 34)
+      const coolBias = 14 + Math.floor(hash2d(col + 3, row, 5) * 12)
+      const warmDust = Math.floor(hash2d(col + 7, row, 9) * 10)
+
+      const grad = fCtx.createLinearGradient(bx, by, bx + bw, by + bh)
+      grad.addColorStop(0, `rgb(${baseLum + 26 + warmDust}, ${baseLum + 32 + Math.floor(warmDust * 0.6)}, ${baseLum + 42 + coolBias})`)
+      grad.addColorStop(0.5, `rgb(${baseLum + 4}, ${baseLum + 10}, ${baseLum + 22 + coolBias})`)
+      grad.addColorStop(1, `rgb(${baseLum - 18}, ${baseLum - 12}, ${baseLum + 4 + Math.floor(coolBias * 0.6)})`)
       fCtx.fillStyle = grad
-      fCtx.fillRect(ox + pad, oy + pad, cell - pad * 2, cell - pad * 2)
+      fCtx.fillRect(bx, by, bw, bh)
 
-      // Smooth reflective stone surface on roughness map (darker = glossier wet stone!)
-      const rShade = 120 + Math.floor(hash2d(gx, gy, 11) * 45)
+      // Glossy damp stone variation on roughness map (darker = glossier reflection!)
+      const rShade = 95 + Math.floor(hash2d(col + 5, row, 11) * 58)
       frCtx.fillStyle = `rgb(${rShade}, ${rShade}, ${rShade})`
-      frCtx.fillRect(ox + pad, oy + pad, cell - pad * 2, cell - pad * 2)
+      frCtx.fillRect(bx, by, bw, bh)
 
-      // Raised chiseled bevel on bump map
-      fbCtx.fillStyle = '#d8d8d8'
-      fbCtx.fillRect(ox + pad, oy + pad, cell - pad * 2, cell - pad * 2)
+      // Strong raised chiseled relief on bump map
+      const bShade = 200 + Math.floor(hash2d(col + 2, row, 15) * 36)
+      fbCtx.fillStyle = `rgb(${bShade}, ${bShade}, ${bShade})`
+      fbCtx.fillRect(bx + 2, by + 2, bw - 4, bh - 4)
 
-      // Crisp moonlight chamfer top-left + shadow bottom-right
-      fCtx.strokeStyle = 'rgba(218, 212, 198, 0.28)'
-      fCtx.lineWidth = 3
-      fCtx.strokeRect(ox + pad + 2, oy + pad + 2, cell - pad * 2 - 4, cell - pad * 2 - 4)
+      // Crisp moonlit frost/silver top-left bevel catch + deep bottom-right undercut shadow
+      fCtx.fillStyle = 'rgba(235, 244, 255, 0.36)'
+      fCtx.fillRect(bx, by, bw, 3)
+      fCtx.fillRect(bx, by, 3, bh)
+      fCtx.fillStyle = 'rgba(8, 12, 20, 0.52)'
+      fCtx.fillRect(bx, by + bh - 3, bw, 3)
+      fCtx.fillRect(bx + bw - 3, by, 3, bh)
 
-      // Carved inner cathedral filigree border with weathered gold dust
-      const inset = 22
-      fCtx.strokeStyle = 'rgba(26, 30, 38, 0.68)'
-      fCtx.lineWidth = 3
-      fCtx.strokeRect(ox + pad + inset, oy + pad + inset, cell - (pad + inset) * 2, cell - (pad + inset) * 2)
-      fCtx.strokeStyle = 'rgba(214, 178, 118, 0.22)'
-      fCtx.lineWidth = 1.5
-      fCtx.strokeRect(ox + pad + inset + 4, oy + pad + inset + 4, cell - (pad + inset + 4) * 2, cell - (pad + inset + 4) * 2)
+      // Subtle weathered frost/ash accumulation in corner crevices (Gate of Mists touch)
+      if (hash2d(col + 11, row, 21) > 0.52) {
+        const cornerX = bx + (seed % 2 === 0 ? 4 : bw - 18)
+        const cornerY = by + 4
+        const frostGrad = fCtx.createRadialGradient(cornerX, cornerY, 1, cornerX, cornerY, 22)
+        frostGrad.addColorStop(0, 'rgba(220, 236, 255, 0.32)')
+        frostGrad.addColorStop(1, 'rgba(220, 236, 255, 0)')
+        fCtx.fillStyle = frostGrad
+        fCtx.fillRect(bx, by, bw, bh)
+      }
 
-      fbCtx.strokeStyle = '#484848'
-      fbCtx.lineWidth = 4
-      fbCtx.strokeRect(ox + pad + inset, oy + pad + inset, cell - (pad + inset) * 2, cell - (pad + inset) * 2)
-
-      // Corner diamond rivets on every slab
-      const corners = [
-        [ox + pad + inset, oy + pad + inset],
-        [ox + cell - pad - inset, oy + pad + inset],
-        [ox + pad + inset, oy + cell - pad - inset],
-        [ox + cell - pad - inset, oy + cell - pad - inset],
-      ]
-      fCtx.fillStyle = 'rgba(214, 178, 118, 0.26)'
-      for (const [cx, cy] of corners) {
-        fCtx.beginPath()
-        fCtx.moveTo(cx, cy - 6)
-        fCtx.lineTo(cx + 6, cy)
-        fCtx.lineTo(cx, cy + 6)
-        fCtx.lineTo(cx - 6, cy)
-        fCtx.closePath()
-        fCtx.fill()
+      // Chiseled inner recess frame on select monumental slabs
+      if ((row + col) % 3 === 0) {
+        fCtx.strokeStyle = 'rgba(18, 24, 34, 0.45)'
+        fCtx.lineWidth = 2
+        fCtx.strokeRect(bx + 10, by + 10, bw - 20, bh - 20)
+        fCtx.strokeStyle = 'rgba(218, 192, 138, 0.2)'
+        fCtx.lineWidth = 1
+        fCtx.strokeRect(bx + 13, by + 13, bw - 26, bh - 26)
       }
     }
   }

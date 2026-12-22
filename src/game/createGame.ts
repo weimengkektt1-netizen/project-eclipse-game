@@ -1,5 +1,5 @@
 import { cycleLock, findRangedAim, LOCK_RANGE, resolveLock } from './combat/targeting'
-import { disposeObject3D, setMoonShadows } from './visuals/sceneResources'
+import { attachCathedralIBL, disposeObject3D, setMoonShadows } from './visuals/sceneResources'
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -34,6 +34,8 @@ import { AmbientWeatherSystem } from './visuals/ambientWeather'
 import { SanctumCampPresentation, getNearbyCampTarget } from './visuals/sanctumCamp'
 import type { CampInteractTarget } from './visuals/sanctumCamp'
 import { RoomHazardVisual } from './visuals/roomHazardVisual'
+import { WorldPortalSystem } from './visuals/worldPortals'
+import { DestructibleUrnSystem } from './visuals/destructibles'
 import { createRoomHazard, resetRoomHazard, updateRoomHazard } from './dungeon/roomHazard'
 import { getEliteAffixDef } from './combat/eliteAffixes'
 import { createGemRevealOverlay } from './ui/gemRevealOverlay'
@@ -804,6 +806,26 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const eliteProjectVec = new Vector3()
   shell.append(eliteAffixLayer)
 
+  // World-space floating serif labels hovering over active 3D Swirling Shader Portals (Gate of Mists style)
+  const portalLabelLayer = document.createElement('div')
+  portalLabelLayer.className = 'world-portal-layer'
+  const createPortalLabel = (tone: 'jade' | 'amber' | 'gold', title: string, sub: string, onClick?: () => void): HTMLButtonElement => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = `world-portal-label is-${tone}`
+    btn.hidden = true
+    btn.innerHTML = `<strong>${title}</strong><span>${sub}</span>`
+    if (onClick) btn.addEventListener('click', onClick)
+    portalLabelLayer.append(btn)
+    return btn
+  }
+  const leftPortalLabel = createPortalLabel('jade', '圣泉祈愿', '翡翠圣门 · 回血与狂热', () => selectChamberOath('sanctumOath'))
+  const rightPortalLabel = createPortalLabel('amber', '血斗试炼', '猩红战门 · 高阶传奇', () => selectChamberOath('bloodTrial'))
+  const exitPortalLabel = createPortalLabel('gold', '圣门启迪', '步入凯旋 · 秘境结算')
+  exitPortalLabel.style.pointerEvents = 'none'
+  const portalProjectVec = new Vector3()
+  shell.append(portalLabelLayer)
+
   const styleRankHud = document.createElement('aside')
   styleRankHud.className = 'style-rank-hud'
   styleRankHud.hidden = true
@@ -1052,6 +1074,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   renderer.info.autoReset = false
 
   const scene = new Scene()
+  const disposeIBL = attachCathedralIBL(renderer, scene)
   const initialTerrain = worldForDungeon(roster.selectedDungeon)
   let environment = createEnvironment(scene, initialTerrain, roster.selectedDungeon)
   const syncShadows = (): void => setMoonShadows(
@@ -1084,10 +1107,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const combatTrails = new CombatTrailSystem(scene)
   const ambientWeather = new AmbientWeatherSystem(scene)
   const sanctumCamp = new SanctumCampPresentation(scene)
+  const worldPortals = new WorldPortalSystem(scene)
+  const destructibleUrns = new DestructibleUrnSystem(scene, roster.selectedDungeon)
   const roomHazard = createRoomHazard()
   const roomHazardVisual = new RoomHazardVisual()
   scene.add(roomHazardVisual)
   let dodgeTrailTimer = 0
+  let lastGlintBossKey = ''
 
   // 3D Target Lock Ground Reticle (highlights nearest alive hostile within 9m)
   const targetLockMat = new MeshBasicMaterial({
@@ -1510,7 +1536,31 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       combatVfx.spawnShockwave(event.x, event.z, activeBossType === 'astralHierophant' ? 0xc47cff : 0xff3b47, 2.4, 0.45)
       return
     }
+    const smashNearbyUrns = (cx: number, cz: number, rad = 2.2): void => {
+      const broken = destructibleUrns.smashInRadius(cx, cz, rad)
+      for (const u of broken) {
+        audioEngine.play('urn-break')
+        combatVfx.spawnHitBurst(u.x, 0.55, u.z, 0xe8b864, 10, 1.05)
+        const hp = playerEntity.components.health
+        if (!hp.isDead && hp.current / Math.max(1, hp.maximum) < 0.85) {
+          const healAmt = Math.max(8, Math.round(hp.maximum * 0.15))
+          hp.current = Math.min(hp.maximum, hp.current + healAmt)
+          combatVfx.spawnShockwave(u.x, u.z, 0x5ee39a, 1.5, 0.28)
+          floatingText.spawn({ x: u.x, y: 0.65, z: u.z }, `+${healAmt} 生命球!`, 'heal')
+        } else if ((u.id % 2) === 0) {
+          const goldAmt = 24 + profile.progression.level * 3
+          profile.gold += goldAmt
+          runGoldGained += goldAmt
+          floatingText.spawn({ x: u.x, y: 0.65, z: u.z }, `+${goldAmt}G`, 'gold')
+        } else {
+          playerEntity.combat.ultimate.charge = Math.min(100, playerEntity.combat.ultimate.charge + 12)
+          combatVfx.spawnShockwave(u.x, u.z, 0xffd24d, 1.4, 0.26)
+          floatingText.spawn({ x: u.x, y: 0.65, z: u.z }, '+12% 绝技能量', 'banner')
+        }
+      }
+    }
     if (event.type === 'dodgeStarted') {
+      smashNearbyUrns(pPos.x, pPos.z, 1.85)
       combatVfx.spawnShockwave(pPos.x, pPos.z, classVfxColor, 1.65, 0.24)
       combatVfx.spawnHitBurst(pPos.x, 0.35, pPos.z, classVfxColor, 6, 0.85)
       combatTrails.spawnDodgeAfterimage(pPos.x, pPos.y, pPos.z, playerEntity.components.transform.rotationY, classVfxColor, false)
@@ -1538,6 +1588,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       return
     }
     if (event.type === 'attackStarted' && event.attackerId === playerEntity.id) {
+      const facingY0 = playerEntity.components.transform.rotationY
+      smashNearbyUrns(pPos.x + Math.sin(facingY0) * 1.05, pPos.z + Math.cos(facingY0) * 1.05, 2.25)
       const tmId = ensureReliquaryState(profile).activeTransmog
       const tmAccent = tmId !== 'default' ? HERO_TRANSMOGS[tmId].accentHex : null
       const weaponRarity = profile.inventory.equipment.weapon?.rarity
@@ -2006,6 +2058,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     merchantState = createMerchantState()
     activeChamberOath = null
     chamberChoicePrompted = false
+    worldPortals.setCrossroadsActive(false)
+    worldPortals.setExitActive(false)
+    leftPortalLabel.hidden = true
+    rightPortalLabel.hidden = true
+    exitPortalLabel.hidden = true
+    destructibleUrns.reset(roster.selectedDungeon)
+    lastGlintBossKey = ''
     bossIntroShown = false
     bossIntroRemaining = 0
     bossIntroBanner.hidden = true
@@ -2249,7 +2308,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       applyPickedBlessing(id)
       if (dungeonState.phase === 'combatCleared' && !chamberChoicePrompted) {
         chamberChoicePrompted = true
-        chamberChoiceOverlay.open()
+        worldPortals.setCrossroadsActive(true)
+        audioEngine.play('reliquary-open')
+        combatVfx.spawnShockwave(-2.65, 0.35, 0x3ef0cc, 2.6, 0.45)
+        combatVfx.spawnShockwave(2.65, 0.35, 0xffa642, 2.6, 0.45)
+        notifications.notify('命运双门显现', 'legendary', '步入左侧「翡翠圣门」或右侧「猩红战门」（亦可直接点击门扉铭文）')
       }
       syncModalPause()
       lastPanelUpdate = 0
@@ -2261,8 +2324,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     },
   })
 
-  const chamberChoiceOverlay = createChamberChoiceOverlay(shell, (oathId) => {
+  const selectChamberOath = (oathId: ChamberOathId): void => {
+    if (activeChamberOath) return
     activeChamberOath = oathId
+    worldPortals.setCrossroadsActive(false)
+    leftPortalLabel.hidden = true
+    rightPortalLabel.hidden = true
     const oath = getChamberOath(oathId)
     const pPos = playerEntity.components.transform.position
     if (oath.immediateGold && oath.immediateGold > 0) {
@@ -2304,7 +2371,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     syncModalPause()
     lastPanelUpdate = 0
     updatePanel(performance.now())
-  })
+  }
+
+  const chamberChoiceOverlay = createChamberChoiceOverlay(shell, selectChamberOath)
 
   const merchantOverlay = createMerchantOverlay(shell, {
     onPurchase(offerId) {
@@ -3435,7 +3504,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       updateStyleRank(styleRank, delta)
       settleKillStreakPayout(updateKillStreak(killStreak, delta))
       shrinePresentation.update(dungeonShrines, elapsedTime)
+      worldPortals.update(elapsedTime)
       const pPos = playerEntity.components.transform.position
+      const walkedOath = worldPortals.detectCrossroadsWalkIn(pPos.x, pPos.z)
+      if (walkedOath) {
+        selectChamberOath(walkedOath)
+      }
+      worldPortals.setExitActive(
+        !endlessRift.active && !bossRush.active && Boolean(dungeonState.openedGates.exitGate),
+      )
 
       // Gate-of-Mists inspired Ritual Beacon Capture objective in Warden's Approach
       if (dungeonState.phase === 'elite' && !ritualBeaconState.active && !ritualBeaconState.completed) {
@@ -3772,8 +3849,47 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     syncPlayerPresentation()
     syncCombatPresentation(delta)
 
-    cameraTarget.copy(player.root.position).add(playerFocusOffset)
-    desiredCameraPosition.copy(player.root.position).add(cameraOffset)
+    // Dynamic Cinematic Combat Camera: subtle look-ahead toward active Boss or locked target + Boss intro zoom
+    let lookBiasX = 0
+    let lookBiasZ = 0
+    for (const entity of gameState.entities.values()) {
+      if (entity.components.health.isDead) continue
+      if (entity.kind === 'boss') {
+        const bp = entity.components.transform.position
+        const dx = bp.x - player.root.position.x
+        const dz = bp.z - player.root.position.z
+        const d = Math.hypot(dx, dz)
+        if (d > 0.1 && d < 16) {
+          const factor = Math.min(1.65, d * 0.22) / d
+          lookBiasX = dx * factor
+          lookBiasZ = dz * factor
+        }
+        // Sekiro / Gate-of-Mists Boss Parryable Golden Glint & Unblockable Crimson Danger Glint
+        if (entity.combat.attackPhase === 'windup' && entity.combat.attackType) {
+          const glintKey = `${entity.id}:${entity.combat.attackType}`
+          if (lastGlintBossKey !== glintKey) {
+            lastGlintBossKey = glintKey
+            const parryable = entity.combat.attackType === 'heavyStrike' || entity.combat.attackType === 'dashCleave'
+            combatVfx.spawnParryGlint(bp.x, bp.y + 1.85, bp.z, parryable ? 0xffe47a : 0xff4252)
+            if (parryable) audioEngine.play('parry-glint')
+          }
+        } else if (entity.combat.attackPhase !== 'windup') {
+          lastGlintBossKey = ''
+        }
+        break
+      }
+    }
+    const introZoomDip = bossIntroRemaining > 0 ? Math.sin(Math.min(1, bossIntroRemaining / 1.65) * Math.PI) * 4.2 : 0
+    cameraTarget.set(
+      player.root.position.x + lookBiasX,
+      player.root.position.y + playerFocusOffset.y,
+      player.root.position.z + lookBiasZ,
+    )
+    desiredCameraPosition.set(
+      player.root.position.x + cameraOffset.x + lookBiasX * 0.65,
+      player.root.position.y + cameraOffset.y - introZoomDip * 0.16,
+      player.root.position.z + cameraOffset.z + lookBiasZ * 0.65,
+    )
     const followBlend = 1 - Math.exp(-5.5 * delta)
     camera.position.lerp(desiredCameraPosition, followBlend)
     if (cameraShake > 0.004) {
@@ -3783,17 +3899,46 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       camera.position.x += jitterX
       camera.position.y += jitterY
     }
+    const targetFov = baseResponsiveFov + fovKick - introZoomDip
     if (fovKick > 0.02) {
       fovKick = Math.max(0, fovKick - delta * 14)
-      camera.fov = baseResponsiveFov + fovKick
-      camera.updateProjectionMatrix()
-    } else if (camera.fov !== baseResponsiveFov) {
-      camera.fov = baseResponsiveFov
+    }
+    if (Math.abs(camera.fov - targetFov) > 0.02) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, delta * 12)
       camera.updateProjectionMatrix()
     }
     camera.lookAt(cameraTarget)
     camera.updateMatrixWorld()
     floatingText.update(camera, window.innerWidth, window.innerHeight, delta)
+
+    // Project Gate-of-Mists floating serif titles over active 3D Swirling Shader Portals
+    const projectPortalLabel = (btn: HTMLButtonElement, active: boolean, wx: number, wy: number, wz: number): void => {
+      if (!active || gameState.mode !== 'playing') {
+        btn.hidden = true
+        return
+      }
+      portalProjectVec.set(wx, wy, wz).project(camera)
+      if (portalProjectVec.z >= -1 && portalProjectVec.z <= 1) {
+        const sx = (portalProjectVec.x * 0.5 + 0.5) * window.innerWidth
+        const sy = (-portalProjectVec.y * 0.5 + 0.5) * window.innerHeight
+        btn.hidden = false
+        btn.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`
+      } else {
+        btn.hidden = true
+      }
+    }
+    const showCrossroadsLabels = chamberChoicePrompted && !activeChamberOath && dungeonState.phase === 'combatCleared'
+    const portals = worldPortals.getChoicePortals()
+    projectPortalLabel(leftPortalLabel, showCrossroadsLabels, portals[0].x, 1.55, portals[0].z)
+    projectPortalLabel(rightPortalLabel, showCrossroadsLabels, portals[1].x, 1.55, portals[1].z)
+    const exitPos = worldPortals.getExitPortalPosition()
+    projectPortalLabel(
+      exitPortalLabel,
+      !endlessRift.active && !bossRush.active && Boolean(dungeonState.openedGates.exitGate),
+      exitPos.x,
+      1.85,
+      exitPos.z,
+    )
 
     // Sync Boss Phase II Enrage vignette & World-Projected Elite Affix Badges
     let enragedBossType: string | null = null
@@ -4619,6 +4764,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       runResultOverlay.dispose()
       gemRevealOverlay.destroy()
       sanctumCamp.dispose()
+      worldPortals.dispose()
+      destructibleUrns.dispose()
       shrinePresentation.dispose()
       ambientWeather.dispose()
       combatTrails.dispose()
@@ -4636,6 +4783,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (window.__eclipseDebug === debugApi) delete window.__eclipseDebug
 
       environment.dispose()
+      disposeIBL()
       disposeObject3D(scene)
       renderer.dispose()
       root.replaceChildren()

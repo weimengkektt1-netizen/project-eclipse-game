@@ -1,5 +1,7 @@
 import {
   AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
   CapsuleGeometry,
   CircleGeometry,
   DoubleSide,
@@ -8,8 +10,37 @@ import {
   MeshBasicMaterial,
   RingGeometry,
   Scene,
+  ShaderMaterial,
   SphereGeometry,
 } from 'three'
+import { createPainterlySlashMaterial } from './shaderVfx'
+
+function createArcRibbonGeometry(innerR: number, outerR: number, startAng: number, sweepAng: number, segs = 28): BufferGeometry {
+  const positions: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+  for (let i = 0; i <= segs; i += 1) {
+    const t = i / segs
+    const a = startAng + sweepAng * t
+    const ca = Math.cos(a)
+    const sa = Math.sin(a)
+    // Taper inner thickness softly at both ends for a razor crescent silhouette
+    const taper = Math.sin(t * Math.PI)
+    const rIn = innerR + (outerR - innerR) * (1 - taper) * 0.48
+    positions.push(ca * rIn, 0, sa * rIn)
+    positions.push(ca * outerR, 0, sa * outerR)
+    uvs.push(t, 0, t, 1)
+    if (i < segs) {
+      const b = i * 2
+      indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2)
+    }
+  }
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
+  geo.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2))
+  geo.setIndex(indices)
+  return geo
+}
 
 interface AfterimageInstance {
   group: Group
@@ -21,7 +52,8 @@ interface AfterimageInstance {
 
 interface BladeArcInstance {
   group: Group
-  materials: MeshBasicMaterial[]
+  materials: Array<MeshBasicMaterial | ShaderMaterial>
+  shaderMat?: ShaderMaterial
   elapsed: number
   duration: number
   startYaw: number
@@ -56,7 +88,7 @@ export class CombatTrailSystem {
   private readonly ghostBodyGeo = new CapsuleGeometry(0.24, 0.62, 4, 8)
   private readonly ghostHeadGeo = new SphereGeometry(0.18, 8, 6)
   private readonly ghostRingGeo = new RingGeometry(0.32, 0.56, 20)
-  private readonly outerArcGeo = new RingGeometry(0.75, 1.38, 22, 1, -1.15, 2.3)
+  private readonly outerArcGeo = createArcRibbonGeometry(0.68, 1.44, -1.25, 2.5, 28)
   private readonly innerArcGeo = new RingGeometry(1.12, 1.36, 22, 1, -1.05, 2.1)
   private readonly scorchGeo = new CircleGeometry(1.0, 20)
 
@@ -146,48 +178,29 @@ export class CombatTrailSystem {
     const sweepYaw = swingSign * (stage === 3 ? 2.15 : 1.55)
     group.rotation.set(0, startYaw, tiltZ)
 
-    const outerMat = new MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: stage === 3 ? 0.84 : 0.64,
-      side: DoubleSide,
-      blending: AdditiveBlending,
-      depthWrite: false,
-    })
-    const innerMat = new MeshBasicMaterial({
-      color: 0xfff6dc,
-      transparent: true,
-      opacity: stage === 3 ? 0.95 : 0.78,
-      side: DoubleSide,
-      blending: AdditiveBlending,
-      depthWrite: false,
-    })
-
-    const outerMesh = new Mesh(this.outerArcGeo, outerMat)
-    outerMesh.rotation.x = -Math.PI / 2
-    const innerMesh = new Mesh(this.innerArcGeo, innerMat)
-    innerMesh.rotation.x = -Math.PI / 2
-    innerMesh.position.y = 0.02
-
-    group.add(outerMesh, innerMesh)
+    const shaderMat = createPainterlySlashMaterial(colorHex, stage === 3 ? 0xfff8df : 0xfff0cc)
+    const outerMesh = new Mesh(this.outerArcGeo, shaderMat)
+    group.add(outerMesh)
 
     // Stage 3 heavy finisher / execute gets a dramatic upper twin-arc layer
     if (stage === 3) {
-      const twinMesh = new Mesh(this.outerArcGeo, outerMat)
-      twinMesh.rotation.x = -Math.PI / 2 + 0.22
+      const twinMesh = new Mesh(this.outerArcGeo, shaderMat)
+      twinMesh.rotation.z = 0.24
+      twinMesh.position.y = 0.08
       twinMesh.scale.setScalar(1.16)
       group.add(twinMesh)
     }
 
-    const baseScale = Math.max(0.75, radius * 0.82)
+    const baseScale = Math.max(0.75, radius * 0.88)
     group.scale.setScalar(baseScale)
     this.root.add(group)
 
     this.bladeArcs.push({
       group,
-      materials: [outerMat, innerMat],
+      materials: [shaderMat],
+      shaderMat,
       elapsed: 0,
-      duration: stage === 3 ? 0.3 : 0.22,
+      duration: stage === 3 ? 0.34 : 0.24,
       startYaw,
       sweepYaw,
       baseScale,
@@ -256,9 +269,15 @@ export class CombatTrailSystem {
       const easeOut = 1 - (1 - t) * (1 - t)
       const fade = 1 - t * t
       arc.group.rotation.y = arc.startYaw + arc.sweepYaw * easeOut
-      arc.group.scale.setScalar(arc.baseScale * (0.9 + easeOut * 0.28))
-      arc.materials[0].opacity = 0.72 * fade
-      arc.materials[1].opacity = 0.9 * fade
+      arc.group.scale.setScalar(arc.baseScale * (0.88 + easeOut * 0.3))
+      if (arc.shaderMat) {
+        arc.shaderMat.uniforms.uProgress.value = t
+        arc.shaderMat.uniforms.uOpacity.value = Math.min(1, fade * 1.15)
+      } else {
+        for (const m of arc.materials) {
+          if (m instanceof MeshBasicMaterial) m.opacity = 0.78 * fade
+        }
+      }
     }
 
     for (let i = this.scorchDecals.length - 1; i >= 0; i -= 1) {
@@ -294,7 +313,7 @@ export class CombatTrailSystem {
     this.root.parent?.remove(this.root)
   }
 
-  private removeGroup(group: Group, materials: MeshBasicMaterial[]): void {
+  private removeGroup(group: Group, materials: Array<MeshBasicMaterial | ShaderMaterial>): void {
     group.parent?.remove(group)
     for (const mat of materials) mat.dispose()
   }

@@ -52,6 +52,8 @@ export interface PlayerRig {
   transmogRingMat?: MeshBasicMaterial
   transmogGemMat?: MeshStandardMaterial
   activeTransmog?: HeroTransmogId
+  companionWisp?: Group
+  companionCoreMat?: MeshBasicMaterial
   weaponGlowMaterial: MeshStandardMaterial
   defaultWeaponColor: number
   defaultWeaponEmissive: number
@@ -230,6 +232,7 @@ export function createPlayer(classId: PlayerClassId = 'barbarian'): PlayerProxy 
   poseHeroForDisplay(proxy)
   markShadowCasters(proxy.body)
   attachResonanceWings(proxy)
+  attachCompanionWisp(proxy)
   return proxy
 }
 
@@ -359,6 +362,19 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   if (rig.weaponHalo) {
     rig.weaponHalo.rotation.y = elapsedTime * (anySkillTimer > 0 ? 7.5 : 2.2)
     rig.weaponHalo.rotation.x = Math.sin(elapsedTime * 1.8) * 0.35
+  }
+  if (rig.companionWisp) {
+    const ultReady = (combat.ultimate?.charge ?? 0) >= 100
+    const bobX = 0.72 + Math.sin(elapsedTime * 2.1) * 0.14
+    const bobY = 1.48 + Math.sin(elapsedTime * 3.1) * 0.15
+    const bobZ = 0.12 + Math.cos(elapsedTime * 1.9) * 0.16
+    rig.companionWisp.position.set(bobX, bobY, bobZ)
+    rig.companionWisp.rotation.y = elapsedTime * 2.4
+    const pulse = (ultReady ? 1.28 : 1.0) + Math.sin(elapsedTime * (ultReady ? 8.5 : 4.2)) * 0.12
+    rig.companionWisp.scale.setScalar(pulse)
+    if (rig.companionCoreMat) {
+      rig.companionCoreMat.color.setHex(ultReady ? 0xffe478 : 0xff9b42)
+    }
   }
 
   // Class-specific combat poses
@@ -1015,4 +1031,42 @@ function attachResonanceWings(proxy: PlayerProxy): void {
   proxy.rig.rightWing = rightWing
   proxy.rig.wingMaterial = wingMaterial
   proxy.rig.resonanceRank = 0
+}
+
+/**
+ * Floating luminous Companion Spirit Wisp hovering beside the hero's shoulder
+ * (inspired by Gate of Mists' iconic warm ember-spirit companion).
+ */
+function attachCompanionWisp(proxy: PlayerProxy): void {
+  const wisp = new Group()
+  wisp.name = 'hero-companion-wisp'
+  wisp.position.set(0.72, 1.48, 0.12)
+
+  const coreMat = new MeshBasicMaterial({
+    color: 0xff9b42,
+    transparent: true,
+    opacity: 0.96,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  })
+  const innerCore = new Mesh(new OctahedronGeometry(0.11, 1), new MeshBasicMaterial({
+    color: 0xfff8dc,
+    transparent: true,
+    opacity: 0.98,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  }))
+  const flameShell = new Mesh(new ConeGeometry(0.14, 0.34, 6), coreMat)
+  flameShell.position.y = 0.06
+  const auraHalo = new Mesh(new SphereGeometry(0.24, 10, 8), new MeshBasicMaterial({
+    color: 0xff7c2e,
+    transparent: true,
+    opacity: 0.28,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  }))
+  wisp.add(innerCore, flameShell, auraHalo)
+  proxy.root.add(wisp)
+  proxy.rig.companionWisp = wisp
+  proxy.rig.companionCoreMat = coreMat
 }

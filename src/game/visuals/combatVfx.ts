@@ -10,8 +10,10 @@ import {
   PlaneGeometry,
   RingGeometry,
   Scene,
+  ShaderMaterial,
 } from 'three'
 import { getCombatVfxTextures } from './runeTextures'
+import { createShockwaveShaderMaterial } from './shaderVfx'
 
 interface SlashArcVfx {
   mesh: Mesh
@@ -36,7 +38,8 @@ interface SparkParticle {
 
 interface ShockRingVfx {
   mesh: Mesh
-  material: MeshBasicMaterial
+  material: MeshBasicMaterial | ShaderMaterial
+  isShader?: boolean
   elapsed: number
   duration: number
   maxScale: number
@@ -346,19 +349,57 @@ export class CombatVfxSystem {
   }
 
   spawnShockwave(x: number, z: number, colorHex: number, maxScale = 2.6, duration = 0.36): void {
-    const material = new MeshBasicMaterial({
-      color: colorHex,
+    const material = createShockwaveShaderMaterial(colorHex)
+    const mesh = new Mesh(this.planeGeo, material)
+    mesh.position.set(x, 0.11, z)
+    mesh.scale.setScalar(0.28)
+    this.root.add(mesh)
+    this.rings.push({ mesh, material, isShader: true, elapsed: 0, duration, maxScale: maxScale * 0.95, spinSpeed: 0 })
+  }
+
+  /**
+   * Sekiro / Gate-of-Mists star-glint combat cue right at a Boss's weapon/chest
+   * signaling an imminent parryable (gold) or unblockable (crimson) strike.
+   */
+  spawnParryGlint(x: number, y: number, z: number, colorHex = 0xffe47a): void {
+    const group = new Group()
+    group.position.set(x, y, z)
+    const matA = new MeshBasicMaterial({
+      color: 0xffffff,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.98,
       blending: AdditiveBlending,
       depthWrite: false,
-      side: DoubleSide,
     })
-    const mesh = new Mesh(this.ringGeo, material)
-    mesh.position.set(x, 0.12, z)
-    mesh.scale.setScalar(0.25)
-    this.root.add(mesh)
-    this.rings.push({ mesh, material, elapsed: 0, duration, maxScale, spinSpeed: 0 })
+    const matB = new MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.94,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    })
+    const spikeH = new Mesh(this.hiltGeo, matA)
+    spikeH.scale.set(2.4, 0.45, 0.45)
+    const spikeV = new Mesh(this.hiltGeo, matB)
+    spikeV.rotation.z = Math.PI / 2
+    spikeV.scale.set(1.9, 0.42, 0.42)
+    const core = new Mesh(this.sparkGeo, matA)
+    core.scale.setScalar(2.4)
+    group.add(spikeH, spikeV, core)
+    this.root.add(group)
+    this.skyBlades.push({
+      group,
+      materials: [matA, matB],
+      elapsed: 0,
+      duration: 0.32,
+      startY: y,
+      endY: y + 0.14,
+      impacted: true,
+      impactX: x,
+      impactZ: z,
+      impactColor: colorHex,
+      isGiant: false,
+    })
   }
 
   /** Barbarian [1] Sunder Cleave: twin counter-sweeping molten whirlwind crescents */
@@ -476,7 +517,12 @@ export class CombatVfxSystem {
       const ease = 1 - Math.pow(1 - t, 3)
       r.mesh.scale.setScalar(0.32 + (r.maxScale - 0.32) * ease)
       if (r.spinSpeed !== 0) r.mesh.rotation.y += r.spinSpeed * deltaSeconds
-      r.material.opacity = (1 - t * t) * 0.9
+      if (r.isShader && r.material instanceof ShaderMaterial) {
+        r.material.uniforms.uProgress.value = t
+        r.material.uniforms.uOpacity.value = 1 - t * 0.85
+      } else if (r.material instanceof MeshBasicMaterial) {
+        r.material.opacity = (1 - t * t) * 0.9
+      }
     }
 
     for (let i = this.skyBlades.length - 1; i >= 0; i -= 1) {

@@ -41,10 +41,10 @@ export function createRouteStage(
   const haze = new FogExp2(0x150f20, 0.024)
   scene.background = sky
   scene.fog = haze
-  const moonlight = new DirectionalLight(0xffffff, 2.1)
-  moonlight.position.set(-8, 19, 10)
-  const rim = new DirectionalLight(lava ? 0xff9159 : 0xa498ff, 1.28)
-  rim.position.set(6, 8, -12)
+  const moonlight = new DirectionalLight(0xffffff, 2.45)
+  moonlight.position.set(-16.5, 13.8, -5.0)
+  const rim = new DirectionalLight(lava ? 0xff9159 : 0xa498ff, 1.38)
+  rim.position.set(8, 9, -12)
   const hemisphere = new HemisphereLight(0xffffff, 0x221223, 1.26)
   root.add(moonlight, rim, hemisphere)
 

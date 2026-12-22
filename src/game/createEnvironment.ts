@@ -102,16 +102,17 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   host.background = backgroundColor
   host.fog = fog
 
-  // 1. Cinematic Three-Point Cathedral Lighting (Cool Moonlit Key + Silver Rim + Warm Fire Fill)
-  const hemiLight = new HemisphereLight(0xcce0f5, 0x262c3d, 1.48)
+  // 1. Cinematic Three-Point Cathedral Lighting (Low-Angle Dramatic Moonlit Key + Rim + Warm Fire Fill)
+  const hemiLight = new HemisphereLight(0xcfe4ff, 0x1e2636, 1.38)
   scene.add(hemiLight)
 
-  const moonlight = new DirectionalLight(0xdbe9fa, 2.35)
-  moonlight.position.set(-8, 19, 10)
+  // Low-angle diagonal moonlight casts long dramatic architectural shadows across the courtyard
+  const moonlight = new DirectionalLight(0xe4f0ff, 2.75)
+  moonlight.position.set(-17.5, 13.8, -5.2)
   scene.add(moonlight)
 
-  const rimLight = new DirectionalLight(0x7ca6e8, 1.05)
-  rimLight.position.set(11, 10, -13)
+  const rimLight = new DirectionalLight(0x88b4ff, 1.18)
+  rimLight.position.set(13, 10, -13)
   scene.add(rimLight)
 
   const animatedLights: AnimatedLight[] = []
@@ -141,15 +142,15 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   const stoneTex = createGothicStoneTextures()
   const vfxTex = getCombatVfxTextures()
 
-  // 2. Seamless High-Res PBR Cathedral Flagstone Main Floor (no dark void cracks!)
+  // 2. Seamless High-Res PBR Cathedral Flagstone Main Floor (high-contrast moonlit masonry!)
   const mainFloorMat = new MeshStandardMaterial({
-    color: 0xa4b0c4,
+    color: 0xb6c6de,
     map: stoneTex?.floorMap ?? null,
     bumpMap: stoneTex?.floorBump ?? null,
-    bumpScale: 0.09,
+    bumpScale: 0.14,
     roughnessMap: stoneTex?.floorRoughness ?? null,
-    roughness: 0.78,
-    metalness: 0.14,
+    roughness: 0.72,
+    metalness: 0.18,
   })
   const mainFloor = new Mesh(new PlaneGeometry(30, 28), mainFloorMat)
   mainFloor.name = 'cathedral-main-floor'
@@ -320,8 +321,8 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
     'fallen-rubble',
   )
 
-  // 8. Grand Outer Cathedral Architecture (Towering Gothic Buttresses, North Sanctum Arch, Monoliths & Banners)
-  const banners = createOuterCathedralArchitecture(scene, wallMat, brassMat, random)
+  // 8. Grand Outer Cathedral Architecture (Shadow-Casting Gothic Buttresses, Flying Arches, North Arch & Sky Lanterns)
+  const { banners, lanterns } = createOuterCathedralArchitecture(scene, wallMat, brassMat, random)
 
   // 9. Upgraded Eclipsed Shrine + 10 Flickering Bronze Braziers (2 collision + 8 perimeter wall torches)
   const shrineRings = createShrine(scene, shrine, brassMat)
@@ -496,9 +497,14 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
         shrineRings.shard.position.y = 2.35 + Math.sin(elapsedSeconds * 2.1) * 0.12
         shrineRings.shard.rotation.y = elapsedSeconds * 0.8
       }
-      // Gently swaying cathedral banners
+      // Gently swaying cathedral banners & drifting sanctuary sky lanterns
       for (let i = 0; i < banners.length; i += 1) {
         banners[i].rotation.x = 0.06 + Math.sin(elapsedSeconds * 1.9 + i * 0.9) * 0.08
+      }
+      for (let i = 0; i < lanterns.length; i += 1) {
+        const l = lanterns[i]
+        l.group.position.y = l.baseY + Math.sin(elapsedSeconds * 1.25 + l.phase) * 0.32
+        l.group.rotation.y = elapsedSeconds * 0.35 + l.phase
       }
       // Volumetric drifting ground mist
       for (const m of animatedMists) {
@@ -543,7 +549,7 @@ function createOuterCathedralArchitecture(
   wallMat: MeshStandardMaterial,
   brassMat: MeshStandardMaterial,
   random: () => number,
-): Group[] {
+): { banners: Group[]; lanterns: Array<{ group: Group; baseY: number; phase: number }> } {
   const group = new Group()
   group.name = 'outer-cathedral-architecture'
 
@@ -558,35 +564,59 @@ function createOuterCathedralArchitecture(
     roughness: 0.84,
     metalness: 0.18,
   })
+  const lanternCoreMat = new MeshBasicMaterial({
+    color: 0xffc66e,
+    transparent: true,
+    opacity: 0.92,
+  })
+  const lanternGlowMat = new MeshBasicMaterial({
+    color: 0xff9438,
+    transparent: true,
+    opacity: 0.24,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  })
 
   const banners: Group[] = []
+  const lanterns: Array<{ group: Group; baseY: number; phase: number }> = []
 
-  // Towering Gothic Buttress Columns flanking East & West outer rims (x = ±14.8)
+  // Towering Shadow-Casting Gothic Buttress Columns + Flying Arch Ribs flanking East & West outer rims
   for (const side of [-1, 1]) {
     for (const z of [-10, -5, 0, 5, 10]) {
-      const h = 6.2 + (Math.abs(z) === 10 ? 1.8 : random() * 1.4)
-      const col = new Mesh(new BoxGeometry(1.15, h, 1.15), wallMat)
-      col.position.set(side * 14.8, h / 2 - 0.4, z)
+      const h = 6.8 + (Math.abs(z) === 10 ? 2.0 : random() * 1.4)
+      const col = new Mesh(new BoxGeometry(1.22, h, 1.22), wallMat)
+      col.position.set(side * 14.5, h / 2 - 0.4, z)
+      col.castShadow = true
+      col.receiveShadow = true
       group.add(col)
 
+      // Sweeping inward flying buttress rib that casts dramatic cathedral shadow bands onto the floor
+      const flyingRib = new Mesh(new BoxGeometry(3.4, 0.52, 0.56), wallMat)
+      flyingRib.position.set(side * 13.1, h - 1.2, z)
+      flyingRib.rotation.z = side * 0.48
+      flyingRib.castShadow = true
+      group.add(flyingRib)
+
       // Tapered gothic pinnacle spire on top of each buttress
-      const spire = new Mesh(new ConeGeometry(0.72, 2.2, 4), wallMat)
+      const spire = new Mesh(new ConeGeometry(0.76, 2.6, 4), wallMat)
       spire.rotation.y = Math.PI / 4
-      spire.position.set(side * 14.8, h + 0.65, z)
+      spire.position.set(side * 14.5, h + 0.85, z)
+      spire.castShadow = true
       group.add(spire)
 
       // Burnished gold trim ring halfway up
-      const trim = new Mesh(new BoxGeometry(1.3, 0.16, 1.3), brassMat)
-      trim.position.set(side * 14.8, 3.2, z)
+      const trim = new Mesh(new BoxGeometry(1.36, 0.16, 1.36), brassMat)
+      trim.position.set(side * 14.5, 3.2, z)
       group.add(trim)
 
       // Hanging crimson-gold cathedral banner facing inward
       if (Math.abs(z) <= 5) {
         const bannerPivot = new Group()
-        bannerPivot.position.set(side * 14.1, 4.4, z)
+        bannerPivot.position.set(side * 13.8, 4.4, z)
         bannerPivot.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2
         const cloth = new Mesh(new PlaneGeometry(0.95, 2.65), bannerMat)
         cloth.position.y = -1.32
+        cloth.castShadow = true
         const goldBar = new Mesh(new BoxGeometry(1.15, 0.1, 0.1), brassMat)
         const goldHem = new Mesh(new BoxGeometry(0.95, 0.08, 0.04), brassMat)
         goldHem.position.y = -2.58
@@ -594,18 +624,35 @@ function createOuterCathedralArchitecture(
         group.add(bannerPivot)
         banners.push(bannerPivot)
       }
+
+      // Warm glowing floating Sanctuary Sky Lantern beside every buttress
+      const lanternGroup = new Group()
+      const baseY = 4.9 + (Math.abs(z) % 3) * 0.65
+      lanternGroup.position.set(side * 12.2, baseY, z + side * 0.8)
+      const body = new Mesh(new CylinderGeometry(0.22, 0.18, 0.46, 6), lanternCoreMat)
+      const capTop = new Mesh(new ConeGeometry(0.3, 0.18, 6), brassMat)
+      capTop.position.y = 0.28
+      const capBot = new Mesh(new CylinderGeometry(0.18, 0.12, 0.1, 6), brassMat)
+      capBot.position.y = -0.24
+      const aura = new Mesh(new OctahedronGeometry(0.68, 1), lanternGlowMat)
+      lanternGroup.add(body, capTop, capBot, aura)
+      group.add(lanternGroup)
+      lanterns.push({ group: lanternGroup, baseY, phase: (z + 12) * 0.45 + side })
     }
   }
 
   // Grand North Sanctum Twin-Spire Cathedral Archway framing the Boss & Exit Portal (z = -14.1)
   for (const x of [-4.2, 4.2]) {
-    const tower = new Mesh(new BoxGeometry(1.65, 9.2, 1.65), wallMat)
-    tower.position.set(x, 4.2, -14.1)
+    const tower = new Mesh(new BoxGeometry(1.65, 9.6, 1.65), wallMat)
+    tower.position.set(x, 4.4, -14.1)
+    tower.castShadow = true
+    tower.receiveShadow = true
     group.add(tower)
 
-    const cap = new Mesh(new ConeGeometry(1.1, 2.9, 4), wallMat)
+    const cap = new Mesh(new ConeGeometry(1.15, 3.2, 4), wallMat)
     cap.rotation.y = Math.PI / 4
-    cap.position.set(x, 10.2, -14.1)
+    cap.position.set(x, 10.6, -14.1)
+    cap.castShadow = true
     group.add(cap)
 
     const goldRing = new Mesh(new BoxGeometry(1.85, 0.22, 1.85), brassMat)
@@ -616,14 +663,17 @@ function createOuterCathedralArchitecture(
   const leftArch = new Mesh(new BoxGeometry(5.1, 0.85, 1.25), wallMat)
   leftArch.position.set(-2.0, 8.2, -14.1)
   leftArch.rotation.z = 0.36
+  leftArch.castShadow = true
   group.add(leftArch)
   const rightArch = new Mesh(new BoxGeometry(5.1, 0.85, 1.25), wallMat)
   rightArch.position.set(2.0, 8.2, -14.1)
   rightArch.rotation.z = -0.36
+  rightArch.castShadow = true
   group.add(rightArch)
   // Radiant golden Eclipse Crest at the apex of the North Arch
   const crest = new Mesh(new TorusGeometry(0.85, 0.11, 8, 24), brassMat)
   crest.position.set(0, 9.35, -13.95)
+  crest.castShadow = true
   group.add(crest)
 
   // Distant abyssal obsidian spires & jagged mountain monoliths rising from the mist
@@ -644,7 +694,7 @@ function createOuterCathedralArchitecture(
   }
 
   scene.add(group)
-  return banners
+  return { banners, lanterns }
 }
 
 function createPerimeterBlocks(world: ArenaWorld, random: () => number): InstanceSpec[] {

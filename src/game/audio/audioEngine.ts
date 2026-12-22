@@ -15,6 +15,8 @@ export type GameAudioCue =
   | 'boss-telegraph-molten'
   | 'boss-telegraph-astral'
   | 'boss-enrage-sting'
+  | 'parry-glint'
+  | 'urn-break'
 
 export interface AudioSettings {
   muted: boolean
@@ -288,6 +290,17 @@ export class AudioEngine implements CombatAudioSink {
         this.playTone(t, 'sawtooth', 110, 73.42, 0.62, 0.2)
         this.playTone(t + 0.06, 'sawtooth', 164.81, 146.83, 0.58, 0.16)
         this.playTone(t + 0.12, 'triangle', 440, 293.66, 0.54, 0.14)
+        return
+      case 'parry-glint':
+        // Crisp Sekiro / Gate-of-Mists metallic sword glint chime before parryable Boss strike
+        this.playTone(t, 'sine', 1680, 2420, 0.16, 0.14)
+        this.playTone(t + 0.02, 'triangle', 2280, 3120, 0.14, 0.09)
+        return
+      case 'urn-break':
+        // Ceramic shatter burst + tiny metallic coin clink
+        this.playNoise(t, 0.14, 1900, 0.2)
+        this.playTone(t, 'triangle', 420, 140, 0.11, 0.15)
+        this.playTone(t + 0.05, 'sine', 1320, 1760, 0.09, 0.1)
         return
     }
   }

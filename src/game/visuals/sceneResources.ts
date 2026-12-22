@@ -1,8 +1,30 @@
 import {
-  DirectionalLight, InstancedMesh, LineSegments, Mesh, MeshStandardMaterial, PCFShadowMap,
+  DirectionalLight, InstancedMesh, LineSegments, Mesh, MeshStandardMaterial, PCFShadowMap, PMREMGenerator,
 } from 'three'
-import type { BufferGeometry, Material, Object3D, WebGLRenderer } from 'three'
+import type { BufferGeometry, Material, Object3D, Scene, Texture, WebGLRenderer } from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { RenderQualityPreset } from '../profile/profile'
+
+/** Generates a lightweight procedural IBL environment map so armor, brass, and wet flagstones gleam realistically. */
+export function attachCathedralIBL(renderer: WebGLRenderer, scene: Scene): () => void {
+  let envTexture: Texture | null = null
+  try {
+    const pmrem = new PMREMGenerator(renderer)
+    const roomEnv = new RoomEnvironment()
+    const target = pmrem.fromScene(roomEnv, 0.04)
+    envTexture = target.texture
+    scene.environment = envTexture
+    scene.environmentIntensity = 0.48
+    roomEnv.dispose()
+    pmrem.dispose()
+  } catch {
+    return () => {}
+  }
+  return () => {
+    if (scene.environment === envTexture) scene.environment = null
+    envTexture?.dispose()
+  }
+}
 
 /** Keep VFX, UI rings and small trim out of the depth pass. */
 export function markShadowCasters(body: Object3D, minimumRadius = 0.14): void {
@@ -29,12 +51,12 @@ export function setMoonShadows(
     return
   }
   shadow.mapSize.setScalar(Math.min(size, renderer.capabilities.maxTextureSize))
-  Object.assign(shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 0.5, far: 50 })
+  Object.assign(shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 0.5, far: 62 })
   shadow.camera.updateProjectionMatrix()
-  shadow.bias = -0.00028
-  shadow.normalBias = 0.026
-  shadow.radius = 1.45
-  shadow.intensity = 0.88
+  shadow.bias = -0.00032
+  shadow.normalBias = 0.028
+  shadow.radius = 1.65
+  shadow.intensity = 0.92
   shadow.needsUpdate = true
 }
 
