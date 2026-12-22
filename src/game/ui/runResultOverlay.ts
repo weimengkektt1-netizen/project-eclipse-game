@@ -10,6 +10,7 @@ export interface RunSummary {
   clears: number
   durationSeconds?: number
   bestSeconds?: number | null
+  isNewBestTime?: boolean
   peakStyleRank?: string
   nextTierLabel?: string | null
   totalDamageDealt?: number
@@ -44,6 +45,7 @@ export function createRunResultOverlay(
     <section class="run-result-panel diablo-ornate">
       <span class="run-result-kicker" data-kicker>暗蚀圣所 · 战果结算</span>
       <h2 id="run-result-title" data-title>英雄陨落</h2>
+      <span class="run-result-pb-badge" data-pb-badge hidden>★ 刷新个人速通纪录!</span>
       <p class="run-result-flavor" data-flavor></p>
       <dl class="run-result-stats">
         <div><dt>获得经验</dt><dd data-xp>0</dd></div>
@@ -70,6 +72,7 @@ export function createRunResultOverlay(
     return found
   }
   const title = query('[data-title]')
+  const pbBadge = query('[data-pb-badge]')
   const flavor = query('[data-flavor]')
   const xp = query('[data-xp]')
   const items = query('[data-items]')
@@ -99,6 +102,7 @@ export function createRunResultOverlay(
     },
     show(summary) {
       element.dataset.outcome = summary.outcome
+      pbBadge.hidden = !(summary.outcome === 'victory' && summary.isNewBestTime)
       title.textContent = summary.bossRushCleared
         ? '三王试炼凯旋 · 至尊主宰'
         : summary.outcome === 'victory'

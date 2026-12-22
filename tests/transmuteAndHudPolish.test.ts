@@ -50,4 +50,6 @@ test('Urgent Flask pulse, Pause Combat Guide, and Low-HP Vignette styles are pre
   assert.match(css, /\.touch-flask\[data-urgent="true"\]/)
   assert.match(css, /\.inventory-transmute-btn/)
   assert.match(css, /\.pause-guide-details/)
+  assert.match(css, /\.combat-screen-flash/)
+  assert.match(css, /\.run-result-pb-badge/)
 })

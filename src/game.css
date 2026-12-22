@@ -8739,3 +8739,64 @@ body {
   font-style: normal;
   color: #ffd670;
 }
+
+/* ============================================================================
+   WAVE 36 — TACTILE COMBAT SCREEN FLASH & SPEEDRUN PERSONAL BEST BADGE
+   ============================================================================ */
+
+.combat-screen-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.combat-screen-flash[data-flash="parry"] {
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(255, 232, 132, 0.34) 100%);
+}
+
+.combat-screen-flash[data-flash="dodge"] {
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(126, 242, 255, 0.28) 100%);
+}
+
+.combat-screen-flash[data-flash="ultimate"] {
+  background: radial-gradient(ellipse at center, rgba(255, 224, 128, 0.14) 0%, rgba(255, 168, 56, 0.38) 100%);
+}
+
+.combat-screen-flash[data-flash="hit"] {
+  background: radial-gradient(ellipse at center, transparent 46%, rgba(218, 36, 44, 0.34) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combat-screen-flash,
+  .boss-enrage-vignette,
+  .low-hp-vignette {
+    animation: none !important;
+  }
+}
+
+.run-result-pb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid #ffd866;
+  background: linear-gradient(180deg, rgba(114, 72, 18, 0.92), rgba(48, 28, 10, 0.94));
+  color: #fff2b8;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 18px rgba(255, 204, 72, 0.48);
+}
+
+.run-result-pb-badge[hidden] {
+  display: none !important;
+}
+
+.run-result[data-outcome="victory"] .run-result-panel {
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78), 0 0 42px rgba(255, 194, 72, 0.22);
+}

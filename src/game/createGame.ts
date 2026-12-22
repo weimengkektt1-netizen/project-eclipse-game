@@ -777,6 +777,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   lowHpVignette.setAttribute('aria-hidden', 'true')
   shell.append(lowHpVignette)
 
+  // Tactile 140ms screen-edge flash for Perfect Parry, Perfect Dodge, Ultimate & Damage hits
+  const combatScreenFlash = document.createElement('div')
+  combatScreenFlash.className = 'combat-screen-flash'
+  combatScreenFlash.setAttribute('aria-hidden', 'true')
+  shell.append(combatScreenFlash)
+  let flashTimer = 0
+  const triggerScreenFlash = (kind: 'parry' | 'dodge' | 'ultimate' | 'hit'): void => {
+    combatScreenFlash.dataset.flash = kind
+    combatScreenFlash.style.opacity = '1'
+    flashTimer = kind === 'ultimate' ? 0.22 : 0.14
+  }
+
   // Pooled world-projected Elite Affix overhead badges (zero allocation per frame)
   const eliteAffixLayer = document.createElement('div')
   eliteAffixLayer.className = 'elite-affix-layer'
@@ -1399,6 +1411,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         : 0xffb85c
 
     if (event.type === 'perfectParry') {
+      triggerScreenFlash('parry')
       hitStopRemaining = Math.max(hitStopRemaining, 0.065)
       slowMoRemaining = Math.max(slowMoRemaining, 0.28)
       slowMoScale = 0.32
@@ -1426,6 +1439,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       return
     }
     if (event.type === 'perfectDodge') {
+      triggerScreenFlash('dodge')
       hitStopRemaining = Math.max(hitStopRemaining, 0.045)
       slowMoRemaining = Math.max(slowMoRemaining, 0.2)
       slowMoScale = 0.42
@@ -1519,6 +1533,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         combatVfx.spawnWhirlwindRing(pPos.x, pPos.z, 0xff6a24, 0xffe272)
       }
       floatingText.spawn(pPos, `${def.zhName}!`, 'banner')
+      triggerScreenFlash('ultimate')
       notifications.notify(`${def.zhName}觉醒`, 'legendary', '+40% 伤害 · +25% 移速 · 霸体护盾')
       return
     }
@@ -1751,6 +1766,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (!target) return
     const tp = target.components.transform.position
     if (event.type === 'playerDamaged') {
+      triggerScreenFlash('hit')
       combatVfx.spawnHitBurst(tp.x, 1.0, tp.z, 0xe03a3a, 8, 0.95)
       floatingText.spawn(tp, `-${event.amount}`, 'playerDamage')
     } else {
@@ -3688,6 +3704,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (!runEnded && (gameState.mode === 'victory' || gameState.mode === 'defeat')) {
         runEnded = true
         settleKillStreakPayout(flushKillStreak(killStreak))
+        let isNewBestTime = false
         if (gameState.mode === 'victory') {
           profile.dungeon.clears += 1
           const finished = Math.round(runElapsedSeconds * 100) / 100
@@ -3697,6 +3714,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
               || finished < profile.dungeon.fastestClearSeconds)
           ) {
             profile.dungeon.fastestClearSeconds = finished
+            isNewBestTime = true
           }
           recordCheckpoint(profile, 'cleared')
           const clearCodexPts = dungeonState.bloodMoon ? 120 : 80
@@ -3736,6 +3754,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           clears: profile.dungeon.clears,
           durationSeconds: runElapsedSeconds,
           bestSeconds: profile.dungeon.fastestClearSeconds,
+          isNewBestTime,
           peakStyleRank: styleRank.peakRank,
           nextTierLabel,
           totalDamageDealt: runDamageDealt,
@@ -3813,6 +3832,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     const heroHp = playerEntity.components.health
     const isLowHp = !heroHp.isDead && heroHp.maximum > 0 && heroHp.current / heroHp.maximum <= 0.3
     lowHpVignette.hidden = !isLowHp
+    if (flashTimer > 0) {
+      flashTimer = Math.max(0, flashTimer - delta)
+      combatScreenFlash.style.opacity = flashTimer > 0 ? String(Math.min(1, flashTimer / 0.14)) : '0'
+    }
   }
 
   const updatePanel = (now: number): void => {
