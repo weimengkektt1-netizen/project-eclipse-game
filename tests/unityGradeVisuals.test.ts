@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Mesh, Scene } from 'three'
+import { Mesh, Scene, Vector3 } from 'three'
+import { createPlayer } from '../src/game/createPlayer'
 import { createCinematicPostPass } from '../src/game/visuals/cinematicPostPass'
 import { createFireFlameShaderMaterial, createGodRayShaderMaterial } from '../src/game/visuals/shaderVfx'
 import { loadOptionalGlbModel } from '../src/game/visuals/glbLoader'
@@ -93,4 +94,22 @@ test('Cathedral environment mounts Rose Window, 4 Guardian Statues, and GLSL fir
 test('Optional lazy GLB loader safely returns null in non-browser headless runtime', async () => {
   const result = await loadOptionalGlbModel('/assets/nonexistent.glb', 2.0)
   assert.equal(result, null)
+})
+
+test('Wang Lin Xianxia 3D Hero rigs construct tall 7.5-head silhouettes with 5-bone flowing hair, hair crown, and flying orbiters across all 3 forms', () => {
+  for (const classId of ['barbarian', 'wizard', 'demonHunter'] as const) {
+    const hero = createPlayer(classId)
+    assert.ok(hero.rig.flowingHair, `Expected 5-bone FlowingHair on ${classId}`)
+    assert.equal(hero.rig.flowingHair.mesh.skeleton.bones.length, 5)
+    assert.ok(hero.root.getObjectByName('wanglin-hair-crown'), `Expected hair crown on ${classId}`)
+    assert.ok(hero.rig.orbiters, `Expected flying swords/spirit orbs on ${classId}`)
+
+    hero.root.updateMatrixWorld(true)
+    const tipIndex = hero.rig.flowingHair.mesh.geometry.getAttribute('position').count - 1
+    const tipBefore = hero.rig.flowingHair.mesh.getVertexPosition(tipIndex, new Vector3())
+    hero.rig.flowingHair.animate(1.2, 1.0, true)
+    hero.root.updateMatrixWorld(true)
+    const tipAfter = hero.rig.flowingHair.mesh.getVertexPosition(tipIndex, new Vector3())
+    assert.ok(tipBefore.distanceTo(tipAfter) > 0.05, `Expected FlowingHair tip to stream on sprint/dodge for ${classId}`)
+  }
 })

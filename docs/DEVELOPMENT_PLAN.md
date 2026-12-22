@@ -700,6 +700,27 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **95/95** automated unit tests across all 24 test files (`tests/unityGradeVisuals.test.ts` adds 5 dedicated tests covering `CinematicPostPass`, GLSL fire & god-ray shaders, all 5 sculpted enemy rigs, Cathedral Rose Window / Guardian Statues / GLSL fire braziers, and headless `glbLoader` safety).
 - Live headless Chromium 3D screenshot QA re-captured and visually verified all 8 scenes (Desktop Entrance, Combat, Dual Portals, Boss Arena, Tier II, Tier III, Mobile Landscape `844×390`, Mobile Portrait `390×844`) with **0 console errors and 0 page errors**, iterating on Rose Window isometric framing, normal-mapped boulders, and unobstructed Entrance Reliquary sightline. Physical Android hardware profiling remains the only open hardware gate.
 
+## Xianxia Hero Redesign (《仙逆》王林三形态 3D 角色重做与立绘升级) — implemented, visually screenshot-audited & verified
+
+**Deliverables**
+
+- **Tall 7.5-Head Xianxia Donghua Proportions & 5-Bone Flowing Silver-White Hair (`xianxiaHero.ts`, `createPlayer.ts`, `mantle.ts`):**
+  - Replaced squat Western tin-can hero proportions across all 3 classes with slender, heroic ~2.08m Xianxia cultivator rigs (`XianxiaLeg`, `createXianxiaSleeve`, `buildXianxiaHead`, `buildXianxiaTorso`) inspired by **Wang Lin (王林)** from *Renegade Immortal (《仙逆》)*.
+  - Sculpted porcelain-jade donghua face with high-res painted anime face texture + crisp 3D sculpted almond eyes, dark upper lashes, angled sword-brows, stoic lips, and glowing golden **Ancient God 3-Star Forehead Seal (古神三星额印)**; topped with parted bangs, cheek-framing hair locks, antique silver/jade topknot hair crown + hairpin (`束发玉冠`), and an animated 5-bone `FlowingHair` silver-white hair cascade (`SkinnedMesh`).
+  - Crafted procedural Chinese cloud-scroll silk brocade robes (`getXianxiaBrocadeTexture`), tall dramatic standing collar (`高立领`), tailored cross-collar lapels (`交领右衽`), asymmetrical left silver-cloud shoulder armor, 285° pleated open-front wrap-around hanfu skirt, and Xianxia-themed `Mantle` back robe-trains.
+- **Three Iconic Wang Lin Cultivation Forms & Weapons (`xianxiaHero.ts`, `equipment.ts`, `heroPreviewCanvas.ts`):**
+  - **Default (`barbarian` — 白发黑袍 · 古神剑尊):** Obsidian-black silver-embroidered hanfu, matte silver-white flowing hair, slender **Immortal Jian Sword (`斩神古剑`)**, and twin orbiting **Flying Spirit Swords (`护体飞剑`)**.
+  - **Mage (`wizard` — 白衣化神 · 禁幡仙尊):** Snow-white & moonlit-indigo gold-trimmed immortal robes, white-jade crown, celadon collar clasp, swallow-tail **Soul-Restriction Banner Staff (`古魔禁幡`)**, and 3 orbiting spirit orbs.
+  - **Ranged (`demonHunter` — 玄墨血煞 · 杀戮本尊):** Raven-black & crimson high-collar martial coat, silver-grey hair, crimson eyes, dual spirit launchers, and hovering crimson flying blades.
+- **Matching Donghua CG Hero Portraits (`public/art/hero-barbarian.jpg`, `hero-wizard.jpg`, `hero-demon-hunter.jpg`):**
+  - Replaced all 3 hero portraits with matching 512×512 Chinese donghua CG portraits synced across HUD medallion, `英雄圣典`, Class Select, and Cloud Lobby.
+
+**Testing & Live Screenshot Audit Completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 chunk warnings, entry JS `104.28 kB` / gzip `34.02 kB`, lazy `createGame` `426.44 kB`).
+- `npm test` passes **96/96** automated unit tests across all 24 test files (`tests/unityGradeVisuals.test.ts` verifies 5-bone `FlowingHair` deformation, hair crown, and flying orbiters across all 3 hero forms).
+- Live headless Chromium 3D screenshot QA audited 11 rendered views (all 3 Wang Lin 3D Hero Showcase close-ups + 8 Desktop & Mobile gameplay views) with **0 console errors and 0 page errors**, iterating across two full visual QA passes to eliminate white-hair bloom blowout, replace flat side skirt panels with a continuous 285° sculpted wrap-skirt, sharpen 3D eyes/brows, and sculpt the swallow-tail Restriction Banner pennant. Physical Android hardware profiling remains the only open hardware gate.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

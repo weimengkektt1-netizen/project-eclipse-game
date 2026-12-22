@@ -24,25 +24,25 @@ export function createRegalia({ classId, rig, weapon }: PlayerProxy) {
   const chain = new Mesh(new TorusGeometry(0.075, 0.01, 5, 4), trim)
   chain.scale.y = 1.34
   pendant.add(gem, chain)
-  pendant.position.set(0, 0.121, classId === 'barbarian' ? 0.302 : 0.254)
+  pendant.position.set(0, 0.34, 0.182)
   for (const side of [-1, 1]) {
-    const pin = new Mesh(new OctahedronGeometry(0.079), trim)
-    pin.position.set(0.258 * side, 0.522, classId === 'barbarian' ? 0.246 : 0.174)
-    pin.scale.set(0.88, 1.25, 0.55)
+    const pin = new Mesh(new OctahedronGeometry(0.048), trim)
+    pin.position.set(0.185 * side, 0.51, 0.145)
+    pin.scale.set(0.85, 1.25, 0.55)
     clasps.add(pin)
     const horn = new Mesh(hornGeometry(side), trim)
-    horn.position.set(0.22 * side, 0.434, -0.05)
+    horn.position.set(0.16 * side, 0.44, -0.08)
     horn.rotation.z = -0.36 * side
-    horn.scale.set(0.76, 0.9, 0.8)
+    horn.scale.set(0.55, 0.65, 0.6)
     armorCrest.add(horn)
   }
   const girdle = plate([
-    [-0.11, 0.335, 0.281, 0, 0.078, 0xf8d697],
-    [-0.09, 0.332, 0.28, 0, 0.078, 0xb18449],
-    [-0.072, 0.33, 0.279, 0, 0.08, 0x313344],
-    [-0.012, 0.31, 0.27, 0, 0.075, 0x616275],
-    [0.01, 0.308, 0.265, 0, 0.072, 0xd09d58],
-  ], 0.09, 24)
+    [-0.08, 0.195, 0.158, 0, 0.048, 0xf8d697],
+    [-0.06, 0.192, 0.156, 0, 0.048, 0xb18449],
+    [-0.04, 0.19, 0.155, 0, 0.05, 0x252836],
+    [0.01, 0.182, 0.148, 0, 0.045, 0x4b5368],
+    [0.03, 0.18, 0.145, 0, 0.042, 0xd09d58],
+  ], 0.06, 20)
   clasps.add(girdle)
   rig.torso.add(clasps, armorCrest, pendant)
 
@@ -51,15 +51,15 @@ export function createRegalia({ classId, rig, weapon }: PlayerProxy) {
   const glow = rig.weaponGlowMaterial
   const bow = classId === 'demonHunter'
   const mage = classId === 'wizard'
-  const height = bow ? 0.028 : mage ? 1.16 : 0.86
+  const height = bow ? 0.028 : mage ? 1.06 : 0.82
   for (const side of [-1, 1]) {
-    const talon = new Mesh(new ConeGeometry(bow ? 0.045 : 0.059, bow ? 0.28 : 0.39, 6), glow)
-    talon.position.set(side * (bow ? 0.309 : mage ? 0.204 : 0.145), height + (bow ? 0 : 0.144), bow ? 0.418 : 0)
-    talon.rotation.set(bow ? Math.PI / 2 : 0, 0, -side * (bow ? 0.32 : 0.51))
+    const talon = new Mesh(new ConeGeometry(bow ? 0.038 : 0.042, bow ? 0.24 : 0.32, 6), glow)
+    talon.position.set(side * (bow ? 0.26 : mage ? 0.19 : 0.11), height + (bow ? 0 : 0.12), bow ? 0.38 : 0)
+    talon.rotation.set(bow ? Math.PI / 2 : 0, 0, -side * (bow ? 0.32 : 0.46))
     weaponCrest.add(talon)
   }
-  const orbit = new Mesh(new TorusGeometry(mage ? 0.262 : bow ? 0.152 : 0.19, 0.014, 6, 24), glow)
-  orbit.position.set(0, height, bow ? 0.38 : 0.066)
+  const orbit = new Mesh(new TorusGeometry(mage ? 0.24 : bow ? 0.14 : 0.15, 0.012, 6, 24), glow)
+  orbit.position.set(0, height, bow ? 0.34 : 0.04)
   weaponCrest.add(orbit)
   weapon.add(weaponCrest)
 

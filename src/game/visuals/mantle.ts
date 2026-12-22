@@ -6,9 +6,9 @@ import type { PlayerClassId } from '../simulation/types'
 
 type MantleStyle = PlayerClassId | 'warden' | 'reaver'
 const styles = {
-  barbarian: { length: 1.12, width: 0.54, dye: '#991f31', edge: '#f1bf72' },
-  wizard: { length: 1.20, width: 0.56, dye: '#443288', edge: '#e4cbff' },
-  demonHunter: { length: 1.08, width: 0.46, dye: '#b02537', edge: '#f2d6b2' },
+  barbarian: { length: 1.24, width: 0.42, dye: '#141824', edge: '#dce6f6' },
+  wizard: { length: 1.28, width: 0.46, dye: '#dbe6f5', edge: '#7cbcff' },
+  demonHunter: { length: 1.18, width: 0.38, dye: '#18121c', edge: '#e8485a' },
   warden: { length: 1.84, width: 0.96, dye: '#6f1520', edge: '#f09447' },
   reaver: { length: 0.81, width: 0.34, dye: '#541725', edge: '#aa7861' },
 }
@@ -23,10 +23,10 @@ function embroider(style: MantleStyle): CanvasTexture | null {
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
   const fade = ctx.createLinearGradient(0, 0, 0, 256)
-  fade.addColorStop(0, '#200f21')
+  fade.addColorStop(0, style === 'wizard' ? '#f4f8ff' : '#0d1018')
   fade.addColorStop(0.28, dye)
   fade.addColorStop(0.82, dye)
-  fade.addColorStop(1, '#27111c')
+  fade.addColorStop(1, style === 'wizard' ? '#253558' : '#1b2030')
   ctx.fillStyle = fade
   ctx.fillRect(0, 0, 256, 256)
   ctx.strokeStyle = edge

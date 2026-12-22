@@ -77,17 +77,17 @@ export function createHeroShowcase(): HeroShowcase {
       wrap.insertBefore(renderer.domElement, hint)
 
       scene = new Scene()
-      camera = new PerspectiveCamera(36, 220 / 260, 0.1, 20)
-      camera.position.set(0, 1.48, 4.72)
-      camera.lookAt(0, 1.12, 0)
+      camera = new PerspectiveCamera(32, 220 / 260, 0.1, 20)
+      camera.position.set(0, 1.5, 4.7)
+      camera.lookAt(0, 1.15, 0)
 
-      scene.add(new HemisphereLight(0xffeed6, 0x1a1524, 1.25))
-      const key = new DirectionalLight(0xffe1b5, 2.3)
-      key.position.set(2.4, 4.2, 3.2)
+      scene.add(new HemisphereLight(0xe4eeff, 0x161926, 1.2))
+      const key = new DirectionalLight(0xfff0dc, 1.85)
+      key.position.set(2.0, 3.8, 3.8)
       scene.add(key)
 
-      const rim = new PointLight(0xd96b27, 8, 8, 1.6)
-      rim.position.set(-1.9, 2.2, -1.6)
+      const rim = new PointLight(0x74b2ff, 6.5, 8.5, 1.6)
+      rim.position.set(-1.8, 2.2, -1.6)
       scene.add(rim)
 
       // Obsidian sanctuary pedestal + glowing gold rune trim
@@ -147,6 +147,7 @@ export function createHeroShowcase(): HeroShowcase {
     if (proxy) {
       proxy.root.rotation.y = yaw
       proxy.rig.cape.animate(elapsed, 0)
+      proxy.rig.flowingHair?.animate(elapsed, 0)
       proxy.rig.regalia?.animate(elapsed)
       proxy.body.position.y = Math.sin(elapsed * 2.4) * 0.022
       if (proxy.rig.leftWing && proxy.rig.rightWing && proxy.rig.resonanceWings?.visible) {
@@ -173,14 +174,16 @@ export function createHeroShowcase(): HeroShowcase {
           disposeObject3D(proxy.root)
         }
         proxy = createPlayer(classId)
+        if (proxy.rig.companionWisp) proxy.rig.companionWisp.visible = false
+        if (proxy.rig.heroLight) proxy.rig.heroLight.intensity = 0.8
         currentClass = classId
         scene.add(proxy.root)
       }
       syncEquipment(proxy, equipment)
       applyGemResonanceVisual(proxy, totalGemRank)
       applyHeroTransmogVisual(proxy, transmogId)
-      camera?.position.set(0, 1.48, totalGemRank >= 9 ? 7.0 : totalGemRank > 0 ? 5.8 : 4.72)
-      camera?.lookAt(0, 1.12, 0)
+      camera?.position.set(0, 1.5, totalGemRank >= 9 ? 7.0 : totalGemRank > 0 ? 5.8 : 4.7)
+      camera?.lookAt(0, 1.15, 0)
       if (visible && renderer && camera) renderer.render(scene, camera)
     },
     setVisible(nextVisible) {

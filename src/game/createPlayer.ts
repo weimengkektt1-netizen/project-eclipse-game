@@ -1,18 +1,26 @@
 import { createRegalia } from './visuals/equipment'
 import type { InventoryState } from './loot/inventory'
-import { addWarHelm, ArmoredLeg, axeBlade, cuirass, pauldron, plate, sleeve, wizardRobe } from './visuals/armor'
 import { markShadowCasters } from './visuals/sceneResources'
 import { Mantle } from './visuals/mantle'
+import {
+  buildImmortalSword,
+  buildRestrictionBanner,
+  buildXianxiaHead,
+  buildXianxiaTorso,
+  createOrbitingFlyingSwords,
+  createXianxiaSleeve,
+  FlowingHair,
+  WANG_LIN_PALETTES,
+  XianxiaLeg,
+} from './visuals/xianxiaHero'
 import {
   AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
   CircleGeometry,
   ConeGeometry,
-  CylinderGeometry,
   DoubleSide,
   Group,
-  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -20,25 +28,24 @@ import {
   PointLight,
   SphereGeometry,
   TorusGeometry,
-  Vector2,
 } from 'three'
 import type { ItemInstance, ItemRarity } from './loot/items'
 import { getItemUpgradeLevel } from './loot/items'
 import { HERO_TRANSMOGS } from './progression/reliquary'
 import type { HeroTransmogId } from './progression/reliquary'
 import type { PlayerClassId, PlayerEntityState } from './simulation/types'
-import { getArmorMetalTextures } from './visuals/proceduralTextures'
 
 export interface PlayerRig {
   torso: Group
   head: Group
   leftArm: Group
   rightArm: Group
-  leftLeg: ArmoredLeg
-  rightLeg: ArmoredLeg
+  leftLeg: XianxiaLeg
+  rightLeg: XianxiaLeg
   offBow?: Group
   regalia?: ReturnType<typeof createRegalia>
   cape: Mantle
+  flowingHair?: FlowingHair
   orbiters?: Group
   weaponHalo?: Mesh
   ultimateAura?: Mesh
@@ -219,15 +226,15 @@ export function createPlayer(classId: PlayerClassId = 'barbarian'): PlayerProxy 
       ? createDemonHunterProxy()
       : createBarbarianProxy()
   const shadow = new Mesh(
-    new CircleGeometry(0.62, 22),
+    new CircleGeometry(0.58, 22),
     new MeshBasicMaterial({ color: 0x04060a, transparent: true, opacity: 0.56, depthWrite: false }),
   )
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.015
   proxy.root.add(shadow)
   const { rig } = proxy
-  const trim = classId === 'demonHunter' ? 0xc7dcf6 : 0xefbc69
-  for (const arm of [rig.leftArm, rig.rightArm]) arm.add(sleeve(classId === 'wizard', trim))
+  const palette = WANG_LIN_PALETTES[classId]
+  for (const arm of [rig.leftArm, rig.rightArm]) arm.add(createXianxiaSleeve(palette, classId === 'wizard'))
   rig.cape.rotation.x = rig.baseCapeX
   poseHeroForDisplay(proxy)
   markShadowCasters(proxy.body)
@@ -237,16 +244,17 @@ export function createPlayer(classId: PlayerClassId = 'barbarian'): PlayerProxy 
 }
 
 export function poseHeroForDisplay({ classId, rig, weapon }: PlayerProxy): void {
-  rig.leftArm.rotation.set(-0.26, 0, -0.12)
-  rig.rightArm.rotation.set(-0.37, 0, 0.16)
-  weapon.rotation.x = 0.48
-  weapon.rotation.z = -0.36
+  rig.leftArm.rotation.set(-0.2, 0.08, -0.14)
+  rig.rightArm.rotation.set(-0.18, -0.1, 0.28)
+  // Iconic Wang Lin heroic diagonal sword stance (剑尖斜垂外展，不挡界面标题)
+  weapon.rotation.set(1.18, 0.12, -0.42)
   if (classId === 'wizard') {
-    weapon.rotation.z = -0.24
-    rig.leftArm.rotation.x = -0.68
+    rig.leftArm.rotation.set(-0.56, 0.24, -0.1)
+    rig.rightArm.rotation.set(-0.28, 0, 0.18)
+    weapon.rotation.set(0.26, 0, -0.16)
   } else if (rig.offBow) {
-    rig.leftArm.rotation.x = -0.64
-    rig.rightArm.rotation.x = -0.79
+    rig.leftArm.rotation.x = -0.62
+    rig.rightArm.rotation.x = -0.74
     weapon.rotation.set(1.16, 0, 0)
     rig.offBow.rotation.x = 1.06
   }
@@ -270,7 +278,7 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   rig.leftLeg.knee.rotation.x = 0
   rig.rightLeg.knee.rotation.x = 0
   weapon.rotation.set(0, 0, 0)
-  weapon.position.set(0, -0.44, 0.14)
+  weapon.position.set(0, -0.45, 0.08)
 
   if (isDead) {
     const collapse = Math.min(1, combat.deathElapsed / 0.55)
@@ -297,8 +305,8 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
     }
   }
   if (rig.heroLight) {
-    const resBoost = (rig.resonanceRank ?? 0) >= 4 ? 1.8 : (rig.resonanceRank ?? 0) >= 1 ? 0.8 : 0
-    rig.heroLight.intensity = ultActive ? 9.5 + Math.sin(elapsedTime * 9) * 2.0 : 5.2 + resBoost
+    const resBoost = (rig.resonanceRank ?? 0) >= 4 ? 0.9 : (rig.resonanceRank ?? 0) >= 1 ? 0.4 : 0
+    rig.heroLight.intensity = ultActive ? 4.8 + Math.sin(elapsedTime * 9) * 1.1 : 2.2 + resBoost
   }
   if (rig.resonanceWings && rig.leftWing && rig.rightWing) {
     const hasWings = ultActive || (rig.resonanceRank ?? 0) >= 1
@@ -350,16 +358,19 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   rig.torso.rotation.y = stride * 0.11 + Math.sin(elapsedTime * 1.45) * 0.025 * (1 - moveFactor)
   rig.torso.rotation.x = moveFactor * 0.08 + breathe * 0.5
   rig.torso.rotation.z = recoil * 0.135 - stride * 0.035 * moveFactor
-  rig.torso.position.y = 0.78 + breathe * 0.6 + Math.abs(stride) * 0.018 * moveFactor
+  rig.torso.position.y = 0.92 + breathe * 0.6 + Math.abs(stride) * 0.018 * moveFactor
 
-  // Cape & class ambient animations
-  rig.cape.rotation.x = rig.baseCapeX + moveFactor * 0.4 + (dodge.active ? 0.38 : 0)
+  // Flowing Xianxia Robe-Train (Mantle) & 5-Bone Silver-White Hair Cascade!
+  rig.cape.rotation.x = rig.baseCapeX + moveFactor * 0.42 + (dodge.active ? 0.38 : 0)
   rig.cape.animate(elapsedTime, moveFactor, dodge.active)
+  rig.flowingHair?.animate(elapsedTime, moveFactor, dodge.active)
   rig.regalia?.animate(elapsedTime)
   if (rig.orbiters) {
     const spinBoost = anySkillTimer > 0 ? 4.5 : 1
-    rig.orbiters.rotation.y = elapsedTime * 1.45 * spinBoost
-    rig.orbiters.position.y = 0.56 + Math.sin(elapsedTime * 3.2) * 0.06
+    rig.orbiters.rotation.y = classId === 'wizard'
+      ? elapsedTime * 1.45 * spinBoost
+      : Math.sin(elapsedTime * 1.6) * 0.18 * spinBoost
+    rig.orbiters.position.y = 0.44 + Math.sin(elapsedTime * 2.8) * 0.055
   }
   if (rig.weaponHalo) {
     rig.weaponHalo.rotation.y = elapsedTime * (anySkillTimer > 0 ? 7.5 : 2.2)
@@ -368,14 +379,14 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   if (rig.companionWisp) {
     const ultReady = (combat.ultimate?.charge ?? 0) >= 100
     const bobX = 0.72 + Math.sin(elapsedTime * 2.1) * 0.14
-    const bobY = 1.48 + Math.sin(elapsedTime * 3.1) * 0.15
+    const bobY = 1.66 + Math.sin(elapsedTime * 3.1) * 0.15
     const bobZ = 0.12 + Math.cos(elapsedTime * 1.9) * 0.16
     rig.companionWisp.position.set(bobX, bobY, bobZ)
     rig.companionWisp.rotation.y = elapsedTime * 2.4
     const pulse = (ultReady ? 1.28 : 1.0) + Math.sin(elapsedTime * (ultReady ? 8.5 : 4.2)) * 0.12
     rig.companionWisp.scale.setScalar(pulse)
     if (rig.companionCoreMat) {
-      rig.companionCoreMat.color.setHex(ultReady ? 0xffe478 : 0xff9b42)
+      rig.companionCoreMat.color.setHex(ultReady ? 0xffe478 : 0x8cc8ff)
     }
   }
 
@@ -385,47 +396,50 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   const phaseProg = attackPhaseDuration > 1e-4 ? Math.min(1, attack.phaseElapsed / attackPhaseDuration) : 0
 
   if (classId === 'barbarian') {
+    // Wang Lin Sword-Cultivator Jian stance & sweeping Immortal Sword arcs
     rig.rightArm.rotation.z = 0.16
-    rig.leftArm.rotation.z = -0.12
-    weapon.position.set(0.04, -0.44, 0.12)
+    rig.leftArm.rotation.z = -0.14
+    weapon.position.set(0.01, -0.45, 0.08)
     if (combat.guard?.active) {
-      // Crisp defensive shield-brace guard stance
+      // Crisp horizontal Xianxia sword-parry stance (横剑格挡)
       rig.torso.rotation.y = 0.28
-      rig.torso.rotation.x = 0.08
-      rig.leftArm.rotation.set(-1.18, 0.52, 0.22)
-      rig.rightArm.rotation.set(-0.78, -0.35, -0.22)
-      weapon.rotation.set(0.45, 0, -0.35)
+      rig.torso.rotation.x = 0.06
+      rig.leftArm.rotation.set(-1.12, 0.56, 0.18)
+      rig.rightArm.rotation.set(-0.92, -0.42, -0.28)
+      weapon.rotation.set(0.35, 0.25, -1.05)
     } else if (anySkillTimer > 0) {
       const pulse = Math.sin((anySkillTimer / 0.28) * Math.PI)
-      rig.torso.rotation.y = pulse * 0.65
-      rig.rightArm.rotation.x = -1.65 * pulse - 0.3
-      rig.leftArm.rotation.x = -0.85 * pulse
-      weapon.rotation.x = 0.95 * pulse
+      rig.torso.rotation.y = pulse * 0.72
+      rig.rightArm.rotation.x = -1.55 * pulse - 0.28
+      rig.leftArm.rotation.x = -0.95 * pulse
+      weapon.rotation.x = 1.15 * pulse + 0.35
     } else if (attack.phase === 'windup') {
       rig.torso.rotation.y = -direction * 0.45 * phaseProg
-      rig.rightArm.rotation.x = -1.25 * phaseProg
+      rig.rightArm.rotation.x = -1.18 * phaseProg
       rig.rightArm.rotation.z = -0.35 * direction * phaseProg
-      weapon.rotation.z = -direction * 0.55 * strength * phaseProg
+      weapon.rotation.x = 0.65
+      weapon.rotation.z = -direction * 0.58 * strength * phaseProg
     } else if (attack.phase === 'active') {
       const swing = phaseProg * 2 - 1
-      rig.torso.rotation.y = direction * 0.55 * swing
-      rig.rightArm.rotation.x = -1.05 + phaseProg * 1.75
-      rig.rightArm.rotation.z = direction * 0.45 * swing
-      weapon.rotation.x = 0.5 + phaseProg * 0.75
-      weapon.rotation.z = direction * 0.75 * strength * swing
+      rig.torso.rotation.y = direction * 0.62 * swing
+      rig.rightArm.rotation.x = -1.02 + phaseProg * 1.72
+      rig.rightArm.rotation.z = direction * 0.48 * swing
+      weapon.rotation.x = 0.72 + phaseProg * 0.72
+      weapon.rotation.z = direction * 0.82 * strength * swing
     } else if (attack.phase === 'recovery') {
       const settle = 1 - phaseProg
       rig.torso.rotation.y = direction * 0.35 * settle
-      rig.rightArm.rotation.x = 0.6 * settle
-      weapon.rotation.x = 0.85 * settle
+      rig.rightArm.rotation.x = 0.55 * settle
+      weapon.rotation.x = 0.78 * settle + 0.52 * phaseProg
     } else {
-      // Battle-ready resting grip
+      // Iconic Wang Lin calm immortal sword-hold pose (单手持剑斜垂)
       rig.rightArm.rotation.x += -0.22
-      weapon.rotation.x = 0.41
-      weapon.rotation.z = -0.38
+      rig.leftArm.rotation.x += -0.14
+      weapon.rotation.x = 0.68
+      weapon.rotation.z = -0.22
     }
   } else if (classId === 'wizard') {
-    weapon.position.set(0.02, -0.44, 0.136)
+    weapon.position.set(0.01, -0.45, 0.08)
     if (combat.guard?.active) {
       rig.torso.rotation.x = -0.06
       rig.rightArm.rotation.set(-1.12, -0.38, -0.18)
@@ -445,13 +459,13 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
       rig.leftArm.rotation.x = -0.65
       rig.torso.rotation.y = 0.22
     } else {
-      rig.rightArm.rotation.x += -0.34
-      rig.leftArm.rotation.x += -0.18
-      weapon.rotation.set(0.48, 0, -0.21)
+      rig.rightArm.rotation.x += -0.3
+      rig.leftArm.rotation.x += -0.22
+      weapon.rotation.set(0.32, 0, -0.12)
     }
   } else {
-    // Demon Hunter dual-crossbow aim, guard brace & recoil
-    weapon.position.set(0, -0.436, 0.142)
+    // Shadow-Slayer Wang Lin dual spirit-launchers & hovering crimson blades
+    weapon.position.set(0, -0.44, 0.09)
     if (combat.guard?.active) {
       rig.torso.rotation.x = 0.1
       rig.rightArm.rotation.set(-1.15, -0.48, -0.25)
@@ -474,13 +488,16 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
       rig.rightArm.rotation.x = -0.82 + stride * 0.2
       rig.leftArm.rotation.x = -0.74 - stride * 0.2
     }
-    // Match each crossbow to the horizon as its forearm raises.
     weapon.rotation.x = -rig.rightArm.rotation.x + 0.06
     if (rig.offBow) rig.offBow.rotation.x = -rig.leftArm.rotation.x + 0.06
   }
 }
 
+/**
+ * Default Class (`barbarian`): Wang Lin — White-Haired Black-Robe Ancient God Sword Cultivator (《仙逆》古神剑尊形态)
+ */
 function createBarbarianProxy(): PlayerProxy {
+  const palette = WANG_LIN_PALETTES.barbarian
   const root = new Group()
   root.name = 'player-proxy-barbarian'
 
@@ -488,95 +505,58 @@ function createBarbarianProxy(): PlayerProxy {
   body.name = 'player-body'
   root.add(body)
 
-  const metalBump = getArmorMetalTextures()?.metalBump ?? null
-  const steel = new MeshStandardMaterial({ color: 0x4b6476, roughness: 0.32, metalness: 0.72, bumpMap: metalBump, bumpScale: 0.035 })
-  const darkIron = new MeshStandardMaterial({ color: 0x242c37, roughness: 0.44, metalness: 0.68, bumpMap: metalBump, bumpScale: 0.04 })
-  const bronze = new MeshStandardMaterial({ color: 0xe6ac5a, roughness: 0.28, metalness: 0.82, bumpMap: metalBump, bumpScale: 0.03 })
-  const leather = new MeshStandardMaterial({ color: 0x4e3022, roughness: 0.82, metalness: 0.12 })
-  const fur = new MeshStandardMaterial({ color: 0x61554c, roughness: 0.94, metalness: 0.03 })
-  const runeGlow = new MeshStandardMaterial({
-    color: 0xffc66e,
-    emissive: 0xe86a18,
-    emissiveIntensity: 1.15,
-    roughness: 0.18,
+  const weaponGlowMaterial = new MeshStandardMaterial({
+    color: palette.energyCore,
+    emissive: palette.energyEmissive,
+    emissiveIntensity: 1.25,
+    roughness: 0.16,
     metalness: 0.25,
   })
-  const marker = createMarkerMaterial(0xe5a254, 0x994a16)
+  const marker = createMarkerMaterial(0xb4d6ff, 0x3a6cc8)
 
-  // Articulated sculpted legs (hip pivot at y=0.68)
-  const leftLeg = new ArmoredLeg(-0.17, 1.1, 0xefbc69)
-  const rightLeg = new ArmoredLeg(0.17, 1.1, 0xefbc69)
+  // Tall slender Xianxia legs with embroidered martial boots (hip y=0.94)
+  const leftLeg = new XianxiaLeg(-0.115, palette)
+  const rightLeg = new XianxiaLeg(0.115, palette)
   body.add(leftLeg, rightLeg)
 
-  // Torso group (waist pivot at y=0.78)
+  // Slender V-tapered Xianxia torso & layered black silver-embroidered hanfu robes (waist y=0.92)
   const torso = new Group()
-  torso.position.set(0, 0.78, 0)
+  torso.position.set(0, 0.92, 0)
   body.add(torso)
+  buildXianxiaTorso(torso, 'barbarian', palette)
 
-  // Heavy gilded war-belt + layered gothic tassets
-  addMesh(torso, new CylinderGeometry(0.28, 0.31, 0.15, 14), leather, [0, 0.02, 0])
-  addMesh(torso, new TorusGeometry(0.3, 0.042, 8, 18), bronze, [0, 0.04, 0]).rotation.x = Math.PI / 2
-  addMesh(torso, new OctahedronGeometry(0.095, 0), bronze, [0, 0.02, 0.3], [1.1, 0.9, 0.5])
-  torso.add(plate([
-    [-0.202, 0.355, 0.262, 0, 0.065, 0xe5a254],
-    [-0.182, 0.355, 0.26, 0, 0.065, 0xe5a254],
-    [-0.176, 0.352, 0.258, 0, 0.065, 0x252635],
-    [-0.056, 0.317, 0.248, 0, 0.04, 0x465570],
-    [0.014, 0.291, 0.24, 0, 0, 0x211c23],
-  ], 0.1, 24))
-  torso.add(cuirass())
-  addMesh(torso, new TorusGeometry(0.281, 0.071, 9, 32), fur, [0, 0.638, -0.032], [1.17, 0.87, 1]).rotation.x = Math.PI / 2
-  addMesh(torso, new OctahedronGeometry(0.094), bronze, [0, 0.436, 0.329], [1, 1.38, 0.55])
-  addMesh(torso, new OctahedronGeometry(0.062), runeGlow, [0, 0.436, 0.364], [1, 1.45, 0.55])
-
+  // Flowing ebony-ink & silver-cloud brocade robe-train mantle (5-bone skinned)
   const cape = new Mantle('barbarian')
-  cape.position.set(0, 0.64, -0.22)
+  cape.position.set(0, 0.56, -0.15)
   torso.add(cape)
 
-  // Sculpted horned war-helm head with curved bull horns
+  // Wang Lin's Donghua Head: porcelain jawline, Ancient God 3-Star Seal, silver crown & 5-bone flowing white hair!
   const head = new Group()
-  head.position.set(0, 0.72, 0.02)
+  head.position.set(0, 0.61, 0.0)
   torso.add(head)
-  addWarHelm(head, bronze, runeGlow)
+  const { flowingHair } = buildXianxiaHead(head, 'barbarian', palette)
 
-  // Left arm + domed layered gothic pauldron + spiked crest + forearm buckler
+  // Twin Orbiting Frost-Silver Flying Spirit Swords (护体飞剑)
+  const orbiters = createOrbitingFlyingSwords(palette, weaponGlowMaterial)
+  torso.add(orbiters)
+
+  // Slender Xianxia arms (shoulders at ±0.265, y=0.50)
   const leftArm = new Group()
-  leftArm.position.set(-0.44, 0.56, 0)
+  leftArm.position.set(-0.265, 0.5, 0)
   torso.add(leftArm)
-  leftArm.add(pauldron(-1))
-  // Arm buckler shield
-  const buckler = addMesh(leftArm, new CylinderGeometry(0.24, 0.24, 0.06, 8), darkIron, [-0.14, -0.34, 0.06])
-  buckler.rotation.z = Math.PI / 2
-  const bucklerRim = addMesh(leftArm, new TorusGeometry(0.22, 0.032, 6, 12), bronze, [-0.16, -0.34, 0.06])
-  bucklerRim.rotation.y = Math.PI / 2
 
-  // Right arm + matching sculpted domed gothic pauldron + curved Runed Battleaxe
   const rightArm = new Group()
-  rightArm.position.set(0.44, 0.56, 0)
+  rightArm.position.set(0.265, 0.5, 0)
   torso.add(rightArm)
-  rightArm.add(pauldron(1))
 
+  // Signature Weapon: 斩神古剑 (Slender 1.62m Immortal Obsidian-Frost Jian)
   const weapon = new Group()
   weapon.name = 'barbarian-weapon'
-  weapon.position.set(0.04, -0.44, 0.12)
+  weapon.position.set(0.01, -0.45, 0.08)
   rightArm.add(weapon)
+  buildImmortalSword(weapon, palette, weaponGlowMaterial)
 
-  // Sculpted Curved Twin-Crescent Runed Battleaxe
-  const weaponGlowMaterial = runeGlow.clone()
-  addMesh(weapon, new CylinderGeometry(0.04, 0.048, 1.32, 10), leather, [0, 0.32, 0])
-  addMesh(weapon, new SphereGeometry(0.075, 10, 8), bronze, [0, -0.34, 0]) // pommel
-  addMesh(weapon, new CylinderGeometry(0.075, 0.075, 0.18, 10), bronze, [0, 0.74, 0]) // collar
-  for (const side of [-1, 1]) {
-    const size = side < 0 ? 0.78 : 1
-    const blade = addMesh(weapon, axeBlade(), steel, [0, 0.86, 0])
-    blade.scale.set(side * size, size, 1)
-    const edge = addMesh(weapon, new TorusGeometry(0.422 * size, 0.018, 6, 26, 1.66), weaponGlowMaterial, [0, 0.86, 0])
-    edge.rotation.z = (side === 1 ? 0 : Math.PI) - 0.83
-  }
-  addMesh(weapon, new OctahedronGeometry(0.09, 0), weaponGlowMaterial, [0.04, 0.86, 0.045]) // blade rune heart
-  addMesh(weapon, new ConeGeometry(0.083, 0.245, 8), bronze, [0, 1.057, 0]) // top spear spike
-
-  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0xffce9c)
+  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0xcce2ff)
   return {
     classId: 'barbarian',
     root,
@@ -590,19 +570,25 @@ function createBarbarianProxy(): PlayerProxy {
       leftLeg,
       rightLeg,
       cape,
+      flowingHair,
+      orbiters,
       ultimateAura,
       heroLight,
       weaponGlowMaterial,
-      defaultWeaponColor: 0xffc66e,
-      defaultWeaponEmissive: 0xe86a18,
-      baseCapeX: 0.18,
-      baseRightArmPos: [0.44, 0.56, 0],
-      baseLeftArmPos: [-0.44, 0.56, 0],
+      defaultWeaponColor: palette.energyCore,
+      defaultWeaponEmissive: palette.energyEmissive,
+      baseCapeX: 0.14,
+      baseRightArmPos: [0.265, 0.5, 0],
+      baseLeftArmPos: [-0.265, 0.5, 0],
     },
   }
 }
 
+/**
+ * Mage Class (`wizard`): Wang Lin — White-Robed Nascent Soul / Restriction-Banner Immortal (《仙逆》白衣仙尊·禁幡形态)
+ */
 function createWizardProxy(): PlayerProxy {
+  const palette = WANG_LIN_PALETTES.wizard
   const root = new Group()
   root.name = 'player-proxy-wizard'
 
@@ -610,114 +596,61 @@ function createWizardProxy(): PlayerProxy {
   body.name = 'player-body'
   root.add(body)
 
-  const metalBump = getArmorMetalTextures()?.metalBump ?? null
-  const deepRobe = new MeshStandardMaterial({ color: 0x1d1842, roughness: 0.68, metalness: 0.22, bumpMap: metalBump, bumpScale: 0.02 })
-  const gold = new MeshStandardMaterial({ color: 0xf4cd74, roughness: 0.26, metalness: 0.84, bumpMap: metalBump, bumpScale: 0.025 })
-  const shadowFace = new MeshStandardMaterial({ color: 0x171424, roughness: 0.9 })
-  const arcane = new MeshStandardMaterial({
-    color: 0x9ad8ff,
-    emissive: 0x3888ff,
-    emissiveIntensity: 1.25,
+  const weaponGlowMaterial = new MeshStandardMaterial({
+    color: palette.energyCore,
+    emissive: palette.energyEmissive,
+    emissiveIntensity: 1.3,
     roughness: 0.16,
-    metalness: 0.2,
+    metalness: 0.22,
   })
-  const marker = createMarkerMaterial(0x88b8ff, 0x3464c9)
+  const marker = createMarkerMaterial(0x88ccff, 0x3468d6)
 
-  // Subtle legs beneath flowing robe hem
-  const leftLeg = new ArmoredLeg(-0.13, 0.9, 0x968660)
-  const rightLeg = new ArmoredLeg(0.13, 0.9, 0x968660)
+  const leftLeg = new XianxiaLeg(-0.105, palette)
+  const rightLeg = new XianxiaLeg(0.105, palette)
   body.add(leftLeg, rightLeg)
 
   const torso = new Group()
-  torso.position.set(0, 0.78, 0)
+  torso.position.set(0, 0.92, 0)
   body.add(torso)
+  buildXianxiaTorso(torso, 'wizard', palette)
 
-  torso.add(wizardRobe())
-  const clasp = addMesh(torso, new OctahedronGeometry(0.14), gold, [0, 0.384, 0.265])
-  clasp.scale.set(0.92, 1.42, 0.49)
-  addMesh(torso, new TorusGeometry(0.26, 0.048, 8, 18), gold, [0, 0.04, 0]).rotation.x = Math.PI / 2
-  addMesh(torso, new OctahedronGeometry(0.086, 0), arcane, [0, 0.38, 0.306], [0.91, 1.34, 0.72])
-
-  // High arcane cathedral mantle + floating celestial halo behind collar
-  addMesh(torso, new CylinderGeometry(0.42, 0.27, 0.24, 14, 1, true, Math.PI * 0.4, Math.PI * 1.2), gold, [0, 0.62, -0.02])
-  addMesh(torso, new TorusGeometry(0.34, 0.022, 8, 22), arcane, [0, 0.78, -0.18])
+  // Floating celestial restriction rune halo behind collar
+  addMesh(torso, new TorusGeometry(0.36, 0.016, 8, 28), weaponGlowMaterial, [0, 0.64, -0.18])
 
   const cape = new Mantle('wizard')
-  cape.position.set(0, 0.58, -0.22)
+  cape.position.set(0, 0.56, -0.15)
   torso.add(cape)
 
-  // Triple orbiting arcane star crystals
+  // Triple orbiting Xianxia Restriction Spirit Orbs (禁制法球)
   const orbiters = new Group()
-  orbiters.position.set(0, 0.56, 0)
-  addMesh(orbiters, new OctahedronGeometry(0.092, 0), arcane, [0.6, 0.16, 0])
-  addMesh(orbiters, new OctahedronGeometry(0.078, 0), arcane, [-0.52, -0.04, 0.3])
-  addMesh(orbiters, new OctahedronGeometry(0.072, 0), arcane, [-0.08, 0.22, -0.58])
+  orbiters.position.set(0, 0.44, 0)
+  addMesh(orbiters, new OctahedronGeometry(0.075, 0), weaponGlowMaterial, [0.56, 0.14, 0])
+  addMesh(orbiters, new OctahedronGeometry(0.068, 0), weaponGlowMaterial, [-0.48, -0.04, 0.28])
+  addMesh(orbiters, new OctahedronGeometry(0.062, 0), weaponGlowMaterial, [-0.08, 0.2, -0.52])
   torso.add(orbiters)
 
-  // Shadowed hood + iconic pointed Arcanist wide-brim hat + glowing sapphire eyes
   const head = new Group()
-  head.position.set(0, 0.7, 0.02)
+  head.position.set(0, 0.61, 0)
   torso.add(head)
-  addMesh(head, new SphereGeometry(0.185, 20, 14), shadowFace, [0, 0.14, 0])
-  const veil = plate([
-    [-0.067, 0.214, 0.187, 0, 0.102, 0x201b42],
-    [0.045, 0.18, 0.181, 0.027, 0.034, 0x583f86],
-    [0.087, 0.176, 0.17, 0.022, 0.05, 0xe3bf76],
-    [0.102, 0.175, 0.161, 0.027, 0.044, 0xd4a963],
-  ], 0.055, 20)
-  head.add(veil)
-  addMesh(head, new SphereGeometry(0.021, 10, 6), arcane, [-0.062, 0.15, 0.177], [1.62, 0.64, 0.86])
-  addMesh(head, new SphereGeometry(0.021, 10, 6), arcane, [0.062, 0.15, 0.177], [1.62, 0.64, 0.86])
-  const hatBrim = addMesh(head, new CylinderGeometry(0.42, 0.46, 0.044, 36), deepRobe, [0, 0.28, -0.01])
-  hatBrim.rotation.x = -0.1
-  addMesh(head, new TorusGeometry(0.24, 0.036, 6, 14), gold, [0, 0.33, -0.02]).rotation.x = Math.PI / 2 - 0.1
-  const crown = plate([
-    [0.31, 0.24, 0.235, -0.02, 0.03, 0x342357],
-    [0.369, 0.218, 0.21, -0.029, 0.028, 0xcc9654],
-    [0.38, 0.217, 0.208, -0.04, 0.025, 0xfbd68e],
-    [0.40, 0.203, 0.194, -0.05, 0.026, 0x2a1a5b],
-    [0.55, 0.141, 0.13, -0.064, 0.01, 0x504085],
-    [0.674, 0.094, 0.105, -0.113, 0, 0x342357],
-    [0.735, 0.058, 0.072, -0.19, 0, 0x493572],
-    [0.776, 0.008, 0.014, -0.326, 0, 0xb18561],
-  ], 0.047)
-  crown.material.metalness = 0.14
-  crown.material.roughness = 0.75
-  head.add(crown)
-  addMesh(head, new OctahedronGeometry(0.05), arcane, [0, 0.35, 0.19], [0.8, 1.42, 0.56])
+  const { flowingHair } = buildXianxiaHead(head, 'wizard', palette)
 
-  // Arcane pauldrons
   const leftArm = new Group()
-  leftArm.position.set(-0.36, 0.52, 0.02)
+  leftArm.position.set(-0.26, 0.5, 0)
   torso.add(leftArm)
-  addMesh(leftArm, new OctahedronGeometry(0.065, 0), arcane, [0, -0.59, 0.19])
+  addMesh(leftArm, new OctahedronGeometry(0.055, 0), weaponGlowMaterial, [0, -0.49, 0.14])
 
   const rightArm = new Group()
-  rightArm.position.set(0.36, 0.52, 0.02)
+  rightArm.position.set(0.26, 0.5, 0)
   torso.add(rightArm)
 
-  for (const side of [-1, 1]) {
-    const pad = pauldron(side, 0xe1bd76)
-    pad.scale.set(0.72, 0.58, 0.79)
-    pad.material.color.setHex(0xd6baff)
-    const arm = side === 1 ? rightArm : leftArm
-    arm.add(pad)
-  }
-
-  // Astral Eclipse Staff with spinning astrolabe ring
-  const weaponGlowMaterial = arcane.clone()
+  // Signature Weapon: 古魔禁幡 / 魂幡 (Soul-Restriction Immortal Banner Staff)
   const weapon = new Group()
   weapon.name = 'wizard-staff'
-  weapon.position.set(0.02, -0.44, 0.136)
+  weapon.position.set(0.01, -0.45, 0.08)
   rightArm.add(weapon)
+  const weaponHalo = buildRestrictionBanner(weapon, palette, weaponGlowMaterial)
 
-  addMesh(weapon, new CylinderGeometry(0.034, 0.044, 1.66, 7), deepRobe, [0, 0.24, 0])
-  addMesh(weapon, new CylinderGeometry(0.055, 0.055, 0.16, 7), gold, [0, 0.92, 0])
-  addMesh(weapon, new TorusGeometry(0.19, 0.028, 6, 16), gold, [0, 1.16, 0])
-  const weaponHalo = addMesh(weapon, new TorusGeometry(0.135, 0.02, 6, 14), weaponGlowMaterial, [0, 1.16, 0])
-  addMesh(weapon, new OctahedronGeometry(0.11, 0), weaponGlowMaterial, [0, 1.16, 0])
-
-  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0x8fc4ff)
+  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0xa8d8ff)
   return {
     classId: 'wizard',
     root,
@@ -731,21 +664,26 @@ function createWizardProxy(): PlayerProxy {
       leftLeg,
       rightLeg,
       cape,
+      flowingHair,
       orbiters,
       weaponHalo,
       ultimateAura,
       heroLight,
       weaponGlowMaterial,
-      defaultWeaponColor: 0x9ad0ff,
-      defaultWeaponEmissive: 0x3b82f6,
+      defaultWeaponColor: palette.energyCore,
+      defaultWeaponEmissive: palette.energyEmissive,
       baseCapeX: 0.14,
-      baseRightArmPos: [0.36, 0.52, 0.02],
-      baseLeftArmPos: [-0.36, 0.52, 0.02],
+      baseRightArmPos: [0.26, 0.5, 0],
+      baseLeftArmPos: [-0.26, 0.5, 0],
     },
   }
 }
 
+/**
+ * Ranged Class (`demonHunter`): Wang Lin — Shadow-Slayer Blood Avatar (《仙逆》杀戮本尊·血煞飞刃形态)
+ */
 function createDemonHunterProxy(): PlayerProxy {
+  const palette = WANG_LIN_PALETTES.demonHunter
   const root = new Group()
   root.name = 'player-proxy-demonHunter'
 
@@ -753,124 +691,70 @@ function createDemonHunterProxy(): PlayerProxy {
   body.name = 'player-body'
   root.add(body)
 
-  const metalBump = getArmorMetalTextures()?.metalBump ?? null
-  const coat = new MeshStandardMaterial({ color: 0x262936, roughness: 0.5, metalness: 0.48, bumpMap: metalBump, bumpScale: 0.03 })
-  const darkLeather = new MeshStandardMaterial({ color: 0x181a24, roughness: 0.66, metalness: 0.32 })
-  const crimson = new MeshStandardMaterial({ color: 0xba253d, roughness: 0.6, metalness: 0.16 })
-  const silver = new MeshStandardMaterial({ color: 0xdce5ee, roughness: 0.24, metalness: 0.86, bumpMap: metalBump, bumpScale: 0.025 })
-  const amber = new MeshStandardMaterial({
-    color: 0xffbc66,
-    emissive: 0xd96b1f,
-    emissiveIntensity: 1.15,
-    roughness: 0.2,
-    metalness: 0.2,
+  const darkMetal = new MeshStandardMaterial({ color: 0x1a1722, roughness: 0.44, metalness: 0.65 })
+  const silver = new MeshStandardMaterial({ color: 0xdce4f0, roughness: 0.24, metalness: 0.88 })
+  const weaponGlowMaterial = new MeshStandardMaterial({
+    color: palette.energyCore,
+    emissive: palette.energyEmissive,
+    emissiveIntensity: 1.25,
+    roughness: 0.18,
+    metalness: 0.22,
   })
-  const marker = createMarkerMaterial(0xe89c54, 0x9c551c)
+  const marker = createMarkerMaterial(0xf06878, 0xa01e32)
 
-  // Agile sculpted stalker legs
-  const leftLeg = new ArmoredLeg(-0.15, 0.93, 0xc5d9ff)
-  const rightLeg = new ArmoredLeg(0.15, 0.93, 0xc5d9ff)
+  const leftLeg = new XianxiaLeg(-0.11, palette)
+  const rightLeg = new XianxiaLeg(0.11, palette)
   body.add(leftLeg, rightLeg)
 
   const torso = new Group()
-  torso.position.set(0, 0.78, 0)
+  torso.position.set(0, 0.92, 0)
   body.add(torso)
-
-  // Sculpted LatheGeometry gothic hunter trenchcoat + silver buckle + crimson scarf
-  const coatProfile = [
-    new Vector2(0.292, -0.175),
-    new Vector2(0.284, -0.08),
-    new Vector2(0.24, 0.0),
-    new Vector2(0.23, 0.16),
-    new Vector2(0.31, 0.44),
-    new Vector2(0.34, 0.58),
-    new Vector2(0.22, 0.64),
-  ]
-  addMesh(torso, new LatheGeometry(coatProfile, 14), coat, [0, 0.02, 0], [1.04, 1, 0.84])
-  addMesh(torso, new TorusGeometry(0.25, 0.04, 8, 16), darkLeather, [0, 0.03, 0]).rotation.x = Math.PI / 2
-  addMesh(torso, new OctahedronGeometry(0.08, 0), silver, [0, 0.03, 0.26], [1.2, 0.85, 0.5])
-  // Split hunter coat-tails
-  addMesh(torso, new CylinderGeometry(0.22, 0.32, 0.46, 10, 1, true, Math.PI * 0.75, Math.PI * 0.5), coat, [0, -0.22, -0.02])
-  // Diagonal bolt bandolier across chest with glowing ember-tipped bolts
-  const bandolier = addMesh(torso, new BoxGeometry(0.51, 0.083, 0.068), darkLeather, [0, 0.34, 0.226])
-  bandolier.rotation.z = -0.58
-  addMesh(torso, new ConeGeometry(0.032, 0.14, 5), amber, [0.06, 0.36, 0.25])
-  addMesh(torso, new ConeGeometry(0.032, 0.14, 5), amber, [-0.04, 0.28, 0.25])
-
-  const buckle = addMesh(torso, new TorusGeometry(0.059, 0.012, 5, 4), silver, [0, 0.34, 0.277])
-  buckle.rotation.z = 0.19
-  // High crimson wrapped scarf collar
-  addMesh(torso, new TorusGeometry(0.26, 0.078, 8, 16), crimson, [0, 0.62, 0.02]).rotation.x = Math.PI / 2
+  buildXianxiaTorso(torso, 'demonHunter', palette)
 
   const cape = new Mantle('demonHunter')
-  cape.position.set(0, 0.60, -0.16)
+  cape.position.set(0, 0.56, -0.15)
   torso.add(cape)
 
-  // Deep sculpted assassin cowl + crimson mask + piercing glowing amber eyes
-  const head = new Group()
-  head.position.set(0, 0.7, 0.02)
-  torso.add(head)
-  addMesh(head, new SphereGeometry(0.185, 14, 12), darkLeather, [0, 0.14, 0])
-  const hood = plate([
-    [0.172, 0.242, 0.256, -0.026, 0.042, 0x864351],
-    [0.184, 0.239, 0.274, -0.026, 0.042, 0xc17264],
-    [0.205, 0.237, 0.26, -0.028, 0.024, 0x282738],
-    [0.318, 0.178, 0.19, -0.073, 0, 0x383c52],
-    [0.387, 0.095, 0.14, -0.125, 0, 0x222439],
-    [0.414, 0.006, 0.016, -0.252, 0, 0x181a26],
-  ], 0.05)
-  hood.material.metalness = 0.12
-  head.add(hood)
-  head.add(plate([
-    [-0.054, 0.149, 0.161, 0.021, 0.04, 0x511427],
-    [0.069, 0.201, 0.19, 0.017, 0.07, 0x9f2132],
-    [0.115, 0.189, 0.198, 0.005, 0.016, 0xb32f42],
-  ], 0.046, 20))
-  addMesh(head, new SphereGeometry(0.028, 8, 8), amber, [-0.068, 0.136, 0.197], [1.4, 0.56, 0.7])
-  addMesh(head, new SphereGeometry(0.028, 8, 8), amber, [0.068, 0.136, 0.197], [1.4, 0.56, 0.7])
+  // Hovering twin crimson spectral flying blades behind shoulders (matching Slayer Wang Lin portrait!)
+  const orbiters = createOrbitingFlyingSwords(palette, weaponGlowMaterial)
+  torso.add(orbiters)
 
-  // Left arm + domed fluted silver pauldrons + off-hand shadow hand-crossbow
+  const head = new Group()
+  head.position.set(0, 0.61, 0)
+  torso.add(head)
+  const { flowingHair } = buildXianxiaHead(head, 'demonHunter', palette)
+
   const leftArm = new Group()
-  leftArm.position.set(-0.36, 0.54, 0.02)
+  leftArm.position.set(-0.26, 0.5, 0)
   torso.add(leftArm)
-  const leftArmMail = pauldron(-1, 0xc7dcf6)
-  leftArmMail.scale.set(0.75, 0.66, 0.74)
-  leftArm.add(leftArmMail)
-  // Off-hand compact hand-crossbow
   const offBow = new Group()
-  offBow.position.set(0, -0.436, 0.142)
-  addMesh(offBow, new BoxGeometry(0.08, 0.08, 0.4), darkLeather, [0, 0, 0.14])
-  addMesh(offBow, new BoxGeometry(0.46, 0.045, 0.07), silver, [0, 0.02, 0.28])
-  const offBolt = addMesh(offBow, new ConeGeometry(0.04, 0.18, 5), amber, [0, 0.035, 0.38])
+  offBow.position.set(0, -0.44, 0.09)
+  addMesh(offBow, new BoxGeometry(0.06, 0.06, 0.36), darkMetal, [0, 0, 0.14])
+  addMesh(offBow, new BoxGeometry(0.4, 0.036, 0.055), silver, [0, 0.02, 0.26])
+  const offBolt = addMesh(offBow, new ConeGeometry(0.032, 0.18, 5), weaponGlowMaterial, [0, 0.03, 0.36])
   offBolt.rotation.x = Math.PI / 2
   leftArm.add(offBow)
 
-  // Right arm + matching domed fluted silver pauldron + primary Dusk Repeater Crossbow
   const rightArm = new Group()
-  rightArm.position.set(0.36, 0.54, 0.02)
+  rightArm.position.set(0.26, 0.5, 0)
   torso.add(rightArm)
-  const rightArmMail = pauldron(1, 0xc7dcf6)
-  rightArmMail.scale.set(0.75, 0.66, 0.74)
-  rightArm.add(rightArmMail)
 
-  const weaponGlowMaterial = amber.clone()
   const weapon = new Group()
   weapon.name = 'demonHunter-crossbow'
-  weapon.position.set(0, -0.436, 0.142)
+  weapon.position.set(0, -0.44, 0.09)
   rightArm.add(weapon)
 
-  addMesh(weapon, new BoxGeometry(0.1, 0.1, 0.56), darkLeather, [0, 0, 0.18])
-  addMesh(weapon, new BoxGeometry(0.12, 0.06, 0.24), silver, [0, 0.055, 0.26]) // top rail
-  // Swept recurve bow arms
-  const leftProd = addMesh(weapon, new BoxGeometry(0.34, 0.055, 0.075), silver, [-0.18, 0.02, 0.38])
+  addMesh(weapon, new BoxGeometry(0.075, 0.075, 0.48), darkMetal, [0, 0, 0.16])
+  addMesh(weapon, new BoxGeometry(0.09, 0.045, 0.22), silver, [0, 0.045, 0.24])
+  const leftProd = addMesh(weapon, new BoxGeometry(0.3, 0.045, 0.06), silver, [-0.16, 0.02, 0.34])
   leftProd.rotation.y = 0.24
-  const rightProd = addMesh(weapon, new BoxGeometry(0.34, 0.055, 0.075), silver, [0.18, 0.02, 0.38])
+  const rightProd = addMesh(weapon, new BoxGeometry(0.3, 0.045, 0.06), silver, [0.16, 0.02, 0.34])
   rightProd.rotation.y = -0.24
-  addMesh(weapon, new BoxGeometry(0.64, 0.018, 0.018), weaponGlowMaterial, [0, 0.02, 0.31]) // energy bowstring
-  const boltTip = addMesh(weapon, new ConeGeometry(0.052, 0.24, 5), weaponGlowMaterial, [0, 0.05, 0.52])
+  addMesh(weapon, new BoxGeometry(0.56, 0.015, 0.015), weaponGlowMaterial, [0, 0.02, 0.28])
+  const boltTip = addMesh(weapon, new ConeGeometry(0.042, 0.22, 5), weaponGlowMaterial, [0, 0.04, 0.48])
   boltTip.rotation.x = Math.PI / 2
 
-  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0xffc078)
+  const { ultimateAura, heroLight } = addHeroPresentationExtras(root, marker, 0xff94a2)
   return {
     classId: 'demonHunter',
     root,
@@ -884,15 +768,17 @@ function createDemonHunterProxy(): PlayerProxy {
       leftLeg,
       rightLeg,
       cape,
+      flowingHair,
+      orbiters,
       ultimateAura,
       heroLight,
       weaponGlowMaterial,
       offBow,
-      defaultWeaponColor: 0xffbc66,
-      defaultWeaponEmissive: 0xd96b1f,
-      baseCapeX: 0.22,
-      baseRightArmPos: [0.36, 0.54, 0.02],
-      baseLeftArmPos: [-0.36, 0.54, 0.02],
+      defaultWeaponColor: palette.energyCore,
+      defaultWeaponEmissive: palette.energyEmissive,
+      baseCapeX: 0.18,
+      baseRightArmPos: [0.26, 0.5, 0],
+      baseLeftArmPos: [-0.26, 0.5, 0],
     },
   }
 }
@@ -954,9 +840,9 @@ function addHeroPresentationExtras(
   ultimateAura.visible = false
   root.add(ultimateAura)
 
-  // Dedicated warm/class-tinted rim light following the hero so armor, horns, and weapons pop vividly
-  const heroLight = new PointLight(rimLightColor, 5.2, 6.8, 1.8)
-  heroLight.position.set(0.35, 2.35, 0.9)
+  // Dedicated restrained rim light following the hero (sculpts face/robe highlights without blowing out silver hair)
+  const heroLight = new PointLight(rimLightColor, 2.2, 6.2, 1.8)
+  heroLight.position.set(0.55, 2.05, 1.25)
   root.add(heroLight)
 
   return { ultimateAura, heroLight }
@@ -1036,38 +922,37 @@ function attachResonanceWings(proxy: PlayerProxy): void {
 }
 
 /**
- * Floating luminous Companion Spirit Wisp hovering beside the hero's shoulder
- * (inspired by Gate of Mists' iconic warm ember-spirit companion).
+ * Ethereal Xianxia Spirit Orb companion (仙灵剑魄) hovering gracefully beside the hero.
  */
 function attachCompanionWisp(proxy: PlayerProxy): void {
   const wisp = new Group()
   wisp.name = 'hero-companion-wisp'
-  wisp.position.set(0.72, 1.48, 0.12)
+  wisp.position.set(0.72, 1.66, 0.12)
 
   const coreMat = new MeshBasicMaterial({
-    color: 0xff9b42,
+    color: 0x8cc8ff,
     transparent: true,
-    opacity: 0.96,
+    opacity: 0.88,
     blending: AdditiveBlending,
     depthWrite: false,
   })
-  const innerCore = new Mesh(new OctahedronGeometry(0.11, 1), new MeshBasicMaterial({
-    color: 0xfff8dc,
+  const innerCore = new Mesh(new OctahedronGeometry(0.068, 1), new MeshBasicMaterial({
+    color: 0xeef8ff,
     transparent: true,
-    opacity: 0.98,
+    opacity: 0.95,
     blending: AdditiveBlending,
     depthWrite: false,
   }))
-  const flameShell = new Mesh(new ConeGeometry(0.14, 0.34, 6), coreMat)
-  flameShell.position.y = 0.06
-  const auraHalo = new Mesh(new SphereGeometry(0.24, 10, 8), new MeshBasicMaterial({
-    color: 0xff7c2e,
+  const spiritRing = new Mesh(new TorusGeometry(0.115, 0.012, 6, 20), coreMat)
+  spiritRing.rotation.x = Math.PI * 0.38
+  const auraHalo = new Mesh(new SphereGeometry(0.16, 10, 8), new MeshBasicMaterial({
+    color: 0x5aa4ff,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.22,
     blending: AdditiveBlending,
     depthWrite: false,
   }))
-  wisp.add(innerCore, flameShell, auraHalo)
+  wisp.add(innerCore, spiritRing, auraHalo)
   proxy.root.add(wisp)
   proxy.rig.companionWisp = wisp
   proxy.rig.companionCoreMat = coreMat
