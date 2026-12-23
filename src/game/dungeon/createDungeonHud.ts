@@ -13,10 +13,10 @@ export interface DungeonHud {
 }
 
 const BOSS_HINTS: Record<BossAttackType, string> = {
-  groundSlam: '震地冲击 · 闪出圆圈',
-  heavyStrike: '裂地重劈 · 迎面弹反',
-  dashCleave: '突进重击 · 侧闪或弹反',
-  flameWave: '剑气扇 · 闪避或格挡',
+  groundSlam: '震地冲击 · 闪出红圈',
+  heavyStrike: '裂地重劈 · 闪避规避',
+  dashCleave: '突进横斩 · 侧向闪避',
+  flameWave: '烈焰扇波 · 走位规避',
   magmaFissure: '熔岩地裂 · 离开火线',
   starBurst: '星芒齐射 · 躲进间隙',
   astralCross: '十字星裁 · 斜向闪避',
@@ -54,9 +54,9 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
         <strong data-boss-health>520 / 520</strong>
       </div>
       <div class="dungeon-boss-track"><span data-boss-health-fill></span><i class="boss-enrage-notch" aria-hidden="true"></i></div>
-      <div class="dungeon-boss-poise-track" title="首领架势条 · 蓄满即触发破煞失衡"><span data-boss-poise-fill></span></div>
+      <div class="dungeon-boss-poise-track" hidden><span data-boss-poise-fill></span></div>
       <div class="dungeon-boss-footer">
-        <span class="dungeon-boss-callout" data-boss-callout hidden>◆ 裂地重劈 · 可按 [F] 弹反</span>
+        <span class="dungeon-boss-callout" data-boss-callout hidden>◆ 裂地重劈 · 闪避规避</span>
         <span class="dungeon-boss-enrage" data-boss-enrage hidden>狂暴阶段 · 伤害飙升</span>
       </div>
     </div>
@@ -111,17 +111,11 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
         bossHealth.textContent = `${boss.components.health.current} / ${boss.components.health.maximum}`
         bossHealthFill.style.transform =
           `scaleX(${boss.components.health.current / boss.components.health.maximum})`
-        const poise = boss.combat.poise
-        const poiseFrac = poise
-          ? (poise.staggeredRemaining > 0 ? 1 : Math.min(1, poise.current / Math.max(1, poise.maximum)))
-          : 0
-        bossPoiseFill.style.transform = `scaleX(${poiseFrac})`
-        bossHud.dataset.staggered = String(Boolean(poise && poise.staggeredRemaining > 0))
-        const calloutText = poise && poise.staggeredRemaining > 0
-          ? '◆ 破煞失衡 · 爆发输出 +45%!'
-          : boss.combat.attackPhase === 'windup' && boss.combat.attackType
-            ? '◆ ' + BOSS_HINTS[boss.combat.attackType]
-            : boss.combat.enraged ? '◆ 追踪法阵 · 远离红圈' : ''
+        bossPoiseFill.style.transform = 'scaleX(0)'
+        bossHud.dataset.staggered = 'false'
+        const calloutText = boss.combat.attackPhase === 'windup' && boss.combat.attackType
+          ? '◆ ' + BOSS_HINTS[boss.combat.attackType]
+          : boss.combat.enraged ? '◆ 狂暴法阵 · 远离红圈' : ''
         bossCallout.textContent = calloutText
         bossCallout.hidden = calloutText.length === 0
         bossEnrage.hidden = !boss.combat.enraged

@@ -21,7 +21,7 @@ export const LEGENDARY_POWERS: Readonly<Record<LegendaryPowerId, LegendaryPowerD
     id: 'moltenExecutioner',
     slot: 'weapon',
     zhName: '烈焰断头台',
-    summary: '暴击或破煞处决时引爆 2.8m 烈焰余震，造成额外 35% 范围伤害并削韧 12 点。',
+    summary: '暴击命中时引爆 2.8m 烈焰余震，造成额外 35% 范围伤害并击退周遭敌人。',
   },
   stormreaverEdge: {
     id: 'stormreaverEdge',
@@ -33,7 +33,7 @@ export const LEGENDARY_POWERS: Readonly<Record<LegendaryPowerId, LegendaryPowerD
     id: 'aegisReflect',
     slot: 'armor',
     zhName: '荆棘圣盾',
-    summary: '成功格挡或完美弹反时向周围 3.6m 爆发黄金反震波（38 点反伤）并回复 8% 最大生命。',
+    summary: '触发极限闪避时向周围 3.6m 爆发黄金圣盾波（38 点范围反伤）并回复 8% 最大生命。',
   },
   undyingVigor: {
     id: 'undyingVigor',
@@ -45,13 +45,13 @@ export const LEGENDARY_POWERS: Readonly<Record<LegendaryPowerId, LegendaryPowerD
     id: 'eclipseSiphon',
     slot: 'amulet',
     zhName: '暗蚀虹吸',
-    summary: '触发破煞失衡或极限闪避时，立即缩短所有技能冷却 1.5 秒并获得 +15% 大招充能。',
+    summary: '触发极限闪避时，立即缩短所有技能冷却 1.5 秒并获得 +15% 绝技充能。',
   },
   midasCrown: {
     id: 'midasCrown',
     slot: 'amulet',
     zhName: '圣所财冠',
-    summary: '精英与首领掉落金币 +35%，且局内拥有赐福或战药时额外获得 +10% 伤害。',
+    summary: '精英与首领掉落金币 +35%，且激活战药或圣坛增益时额外获得 +10% 伤害。',
   },
 }
 

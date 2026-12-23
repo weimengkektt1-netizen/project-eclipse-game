@@ -40,7 +40,7 @@ export const BESTIARY_ENTRIES: Readonly<Record<BestiaryEntryId, BestiaryEntryDef
     masteryTarget: 3,
     rewardGold: 80,
     rewardKeys: 0,
-    tacticTip: '前摇挥斧瞬间按弹反 [F] 可直接震碎霸体，触发处决暴击。',
+    tacticTip: '前摇挥斧瞬间向侧翼闪避，衔接范围技能与普攻连招迅速收割。',
   },
   ashenArcher: {
     id: 'ashenArcher',
@@ -49,7 +49,7 @@ export const BESTIARY_ENTRIES: Readonly<Record<BestiaryEntryId, BestiaryEntryDef
     masteryTarget: 3,
     rewardGold: 80,
     rewardKeys: 0,
-    tacticTip: '会后撤拉开距离射击；贴身突进或弹反箭矢可快速解决。',
+    tacticTip: '会后撤拉开距离射击；利用突进技能贴身或侧向走位躲避箭矢。',
   },
   ashenStalker: {
     id: 'ashenStalker',
@@ -85,7 +85,7 @@ export const BESTIARY_ENTRIES: Readonly<Record<BestiaryEntryId, BestiaryEntryDef
     masteryTarget: 1,
     rewardGold: 220,
     rewardKeys: 1,
-    tacticTip: '50% 血进入二阶段召唤暗蚀禁卫并释放追踪火圈；冲锋重斩可完美弹反。',
+    tacticTip: '50% 血进入二阶段召唤暗蚀禁卫并释放追踪火圈；冲锋重斩可侧向闪避规避。',
   },
   moltenColossus: {
     id: 'moltenColossus',

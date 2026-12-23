@@ -92,9 +92,9 @@ export class TouchControls {
           <span class="touch-action-label" data-ultimate-label>绝技</span>
           <em class="touch-ultimate-pct" data-ultimate-pct>0%</em>
         </button>
-        <button class="touch-action-button touch-guard" type="button" data-touch-guard aria-label="格挡与完美弹反" data-active="false">
+        <button class="touch-action-button touch-guard" type="button" data-touch-guard aria-label="格挡" data-active="false" hidden>
           <span class="touch-icon-wrap" data-touch-icon="guard"></span>
-          <span class="touch-action-label" data-guard-label>弹反</span>
+          <span class="touch-action-label" data-guard-label>格挡</span>
         </button>
         <button class="touch-action-button touch-skill touch-skill-1" type="button" data-action="skill1" aria-label="技能 1" aria-pressed="false">
           <span class="touch-icon-wrap" data-touch-icon="skill1"></span>

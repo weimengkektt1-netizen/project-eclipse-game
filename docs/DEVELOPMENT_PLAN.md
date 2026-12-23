@@ -841,6 +841,25 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **119/119** automated unit tests across 31 test files (`tests/combatAnimationsAndAudio.test.ts` asserts all 13 unique skill/ultimate audio cues, exact `targetX/Z` VFX alignment, `attackActive` windup→active timing + reach + knockback, and distinct 52-bone skeletal poses).
 - Live headless Chromium WebGL QA verified **4 live combat action frames** (`42_basic_attack_active_slash_impact.png`, `40_skill_ruin_slam_leap_and_swords.png`, `41_skill_sunder_cleave_whirlwind.png`, `43_wizard_starlight_lance_thrust.png`) with **0 console errors and 0 page errors**.
 
+## Wave 33 — Pure Diablo Immortal ARPG Focus (Removal of All Gate-of-Mists / Sekiro / Hades Hybrid Mechanics) — implemented and live WebGL verified
+
+**Deliverables**
+
+- **Seamless Diablo Immortal Hack-and-Slash Flow (`createGame.ts`, `touchControls.ts`, `game.css`):**
+  - Removed all roguelike mid-run interruptions (**3-choice `秘境赐福` Blessing modal** after Wave 1, Elite, Endless Rift floors, and Boss Rush stages) so dungeon & rift combat flows continuously with crisp non-blocking progress notifications.
+  - Disabled **Dual Crossroads Portals (`圣泉祈愿 / 血斗试炼`)**, **Ritual Beacon capture rings (`圣火燃灯结界`)**, and **DMC Style Rank (`D → SSS 剑意评分`)** from live gameplay, minimap, and reward multipliers, while preserving Diablo Immortal's iconic **Massacre Kill Streak (`N× 连斩屠戮`)**, **Shrines**, **6 Fixed-Level Maps with Periodic Random Monster Respawns & 3D Cross-Zone Transfer Portals**, **Legendary Gems / Resonance Wings**, **Blacksmith / Mythic Forge**, **Reliquary**, **Bounties**, **Endless Rift**, and **Boss Rush**.
+  - Removed Sekiro **Guard / Perfect Parry (`[F] 弹反`)** from live desktop HUD (`cinema-guard-btn`), keyboard controls bar, mobile touch wheel (`touch-guard` hidden), 3D guard shield arc, and Boss parry glint stars.
+- **Cohesive Diablo Immortal Boss HUD, Result Screen, Pause Guide, Bestiary & Lore (`createDungeonHud.ts`, `runResultOverlay.ts`, `pauseMenu.ts`, `bestiary.ts`, `legendaryPowers.ts`, `waystoneOverlay.ts`, `dungeonRoutes.ts`):**
+  - Hid the Sekiro Boss Poise track on the Boss HP bar and rewrote all Boss windup callouts to pure ARPG dodge/positioning alerts (`裂地重劈 · 闪避规避`, `突进横斩 · 侧向闪避`, `烈焰扇波 · 走位规避`).
+  - Replaced `弹反 / 破煞` and Style Rank on the post-run summary overlay with Diablo Immortal metrics (**最高连斩 / 暗蚀秘钥** + total damage/DPS/highest crit).
+  - Updated Legendary Power triggers (`aegisReflect` now triggers on Perfect Dodge), Bestiary tactic tips, Pause Combat Guide, Waystone text, and renamed Lv.3 map display name from `雾隐竹林 / 雾隐山门` to `幽冥竹境 / 幽冥石门` (preserving internal ID `bambooMists` for 100% save compatibility).
+
+**Testing & Live WebGL QA Completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 >500 kB chunk warnings; `createGame` shrank to `478.98 kB`, entry `121.87 kB`).
+- `npm test` passes **121/121** automated unit tests across 32 test files (`tests/diabloImmortalPureMode.test.ts` locks in removal of Parry/Blessing/Crossroads/StyleRank/Poise HUD & Gate-of-Mists branding).
+- Live headless Chromium WebGL QA verified **3 rendered views** (`50_diablo_desktop_hud_and_combat.png`, `51_diablo_boss_hud.png`, `52_diablo_mobile_landscape_844x390.png`) with **0 console errors and 0 page errors**, confirming zero `[F]`/mobile `弹反` buttons, zero Blessing popups on room clear, clean Diablo Immortal Boss HP bar with dodge alerts, and spacious mobile right-thumb skill arc.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

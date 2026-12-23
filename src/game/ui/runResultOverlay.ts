@@ -15,6 +15,7 @@ export interface RunSummary {
   nextTierLabel?: string | null
   totalDamageDealt?: number
   highestHit?: number
+  maxKillStreak?: number
   perfectParries?: number
   poiseBreaks?: number
   reliquaryKeys?: number
@@ -53,7 +54,7 @@ export function createRunResultOverlay(
         <div><dt>当前等级</dt><dd data-level>1</dd></div>
         <div><dt>耗时 / 通关</dt><dd data-clears>0</dd></div>
         <div><dt>总伤害 / 最高击</dt><dd data-dmg>0</dd></div>
-        <div><dt>弹反 / 破煞</dt><dd data-tech>0</dd></div>
+        <div><dt>最高连斩 / 秘钥</dt><dd data-tech>0</dd></div>
       </dl>
       <div class="run-result-actions">
         <button class="diablo-gold-btn" type="button" data-ascend hidden>跃迁下一重天 →</button>
@@ -122,15 +123,14 @@ export function createRunResultOverlay(
       const timePart = typeof summary.durationSeconds === 'number'
         ? `${summary.durationSeconds.toFixed(1)}s · `
         : ''
-      const stylePart = summary.peakStyleRank ? ` · 评级 ${summary.peakStyleRank}` : ''
-      clears.textContent = `${timePart}${summary.clears} 次${stylePart}`
+      clears.textContent = `${timePart}${summary.clears} 次`
       const totalDmg = summary.totalDamageDealt ?? 0
       const maxHit = summary.highestHit ?? 0
       const dps = summary.durationSeconds && summary.durationSeconds > 1
         ? Math.round(totalDmg / summary.durationSeconds)
         : totalDmg
       dmgEl.textContent = `${totalDmg.toLocaleString()} (${dps}/s · 最高 ${maxHit})`
-      techEl.textContent = `弹反 ${summary.perfectParries ?? 0} 次 · 破煞 ${summary.poiseBreaks ?? 0} 次`
+      techEl.textContent = `${summary.maxKillStreak ?? 0} 连斩 · ${summary.reliquaryKeys ?? 0} 秘钥`
       const keys = summary.reliquaryKeys ?? 0
       if (keys > 0 && onOpenReliquary) {
         reliquaryButton.textContent = `✦ 开启暗蚀秘匣 (${keys} 秘钥)`

@@ -104,7 +104,7 @@ export function createPauseMenu(
         </div>
         <div class="pause-pill-row" role="group" aria-label="选择地牢副本">
           <button class="pause-pill" type="button" data-dungeon-choice="gloamSanctum">幽暗圣所 · Lv.1</button>
-          <button class="pause-pill" type="button" data-dungeon-choice="bambooMists">雾隐竹林 · Lv.3</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="bambooMists">幽冥竹境 · Lv.3</button>
           <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">余烬地窖 · Lv.5</button>
           <button class="pause-pill" type="button" data-dungeon-choice="frostAbyss">玄冰绝域 · Lv.7</button>
           <button class="pause-pill" type="button" data-dungeon-choice="eclipseSpire">暗蚀尖塔 · Lv.9</button>
@@ -143,10 +143,10 @@ export function createPauseMenu(
       <details class="pause-section pause-guide-details">
         <summary class="pause-guide-summary">⚔ 战斗机制与圣所速查指南（点击展开）</summary>
         <ul class="pause-guide-list">
-          <li><strong>完美弹反 [F] / 弹反键：</strong>敌方出招瞬间举盾反震，免疫伤害、回能并直接击碎普通敌人霸体触发暴击处决。</li>
-          <li><strong>极限闪避 [空格] / 闪避键：</strong>无敌帧规避致命红圈，触发慢动作并回复职业资源与绝技能量。</li>
-          <li><strong>圣所营地交互 [E]：</strong>出生点左侧可开启 <em>暗蚀秘匣</em>（10抽必出传奇），右侧方尖碑切换三阶秘境 / 无尽裂隙 / 三王试炼。</li>
-          <li><strong>行囊与熔炼 [I]：</strong>支持一键最强穿戴、🔒锁定防误删、一键分解低阶、3稀有→1传奇熔炼，以及流派符文与七日密令。</li>
+          <li><strong>技能连招与绝技觉醒 [左键 / 1–4 / R]：</strong>普攻积攒能量与绝技充能，衔接四大职业主动技能与毁灭绝技，连斩触发屠戮奖励。</li>
+          <li><strong>无敌闪避与血瓶 [空格 / Q]：</strong>闪避无敌帧躲开首领红圈与地面技能，危急时饮用生命药瓶瞬间续航。</li>
+          <li><strong>六大固定等级世界与传送门 [E]：</strong>各地图定期随机刷新野外魔物与精英，可经 3D 传送门自由跨图，或在圣所营地开启 <em>暗蚀秘匣</em> 与无尽裂隙。</li>
+          <li><strong>传奇装备与养成 [I / G / B]：</strong>支持一键最强穿戴、🔒锁定防误删、铁匠强化、传奇宝石共鸣羽翼、流派符文与悬赏战令。</li>
         </ul>
       </details>
 

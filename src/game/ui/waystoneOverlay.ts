@@ -26,7 +26,7 @@ export interface WaystoneOverlay {
 const ROUTE_DETAILS: Readonly<Record<DungeonId, { boss: string; terrain: string; accent: string }>> = {
   gloamSanctum: {
     boss: '灰烬守望者 · 斩击 / 突斩 / 剑气扇',
-    terrain: '26×24m · 哥特圣堂长殿 · 圣火燃灯结界',
+    terrain: '26×24m · 哥特圣堂长殿 · 暗蚀试炼祭坛',
     accent: '#e8c47a',
   },
   bambooMists: {
