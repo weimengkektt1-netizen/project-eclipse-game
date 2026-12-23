@@ -22,6 +22,9 @@ import { createBestiaryState } from '../progression/bestiary'
 import type { BestiaryState } from '../progression/bestiary'
 import { createEmptyEssenceLibrary } from '../progression/essenceTransfer'
 import type { EssenceLibraryState } from '../progression/essenceTransfer'
+import { createHelliquaryState } from '../progression/helliquary'
+import type { HelliquaryState } from '../progression/helliquary'
+import type { ParagonTreeId } from '../progression/paragonTrees'
 import type { SkillRuneId } from '../progression/skillRunes'
 import type { DungeonId, DungeonPhase } from '../dungeon/types'
 import type { PlayerClassId } from '../simulation/types'
@@ -79,6 +82,10 @@ export interface CharacterProfile {
   bestiary?: BestiaryState
   /** Diablo Immortal Legendary Essence Transfer library & inherited slot overrides. */
   essenceLibrary?: EssenceLibraryState
+  /** Diablo Immortal Helliquary (地狱魔匣): Scoria level & Boss Demonic Remains. */
+  helliquary?: HelliquaryState
+  /** Diablo Immortal Active Paragon Tree specialization (征服者/生存者/寻宝者). */
+  activeParagonTree?: ParagonTreeId
   dungeon: {
     clears: number
     defeats: number
@@ -114,6 +121,8 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     dailyTrial: createDailyTrialState(),
     bestiary: createBestiaryState(),
     essenceLibrary: createEmptyEssenceLibrary(),
+    helliquary: createHelliquaryState(),
+    activeParagonTree: 'vanquisher',
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null, bestRiftFloor: 0 },
     settings: { showTelemetry: false, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }

@@ -15,6 +15,18 @@ import { getGearVisualSpec, resolveItemVisualId } from '../loot/gearVisuals'
 import { getLegendaryPowerForItem, LEGENDARY_POWERS } from '../loot/legendaryPowers'
 import type { LegendaryPowerId } from '../loot/legendaryPowers'
 import { ensureEssenceLibrary, getAllPowersForSlot } from '../progression/essenceTransfer'
+import {
+  DEMONIC_REMAINS,
+  DEMONIC_REMAIN_IDS,
+  MAX_HELLIQUARY_LEVEL,
+  MAX_SOCKETED_REMAINS,
+  ensureHelliquaryState,
+  getHelliquaryBonuses,
+  getHelliquaryUpgradeCost,
+} from '../progression/helliquary'
+import type { DemonicRemainId } from '../progression/helliquary'
+import { PARAGON_TREES, PARAGON_TREE_IDS, getParagonTree } from '../progression/paragonTrees'
+import type { ParagonTreeId } from '../progression/paragonTrees'
 import { getXpProgress } from '../progression/progression'
 import { REFORGE_GOLD_COST, TRANSMUTE_RARE_COUNT, computeHeroPowerScore, scoreItemPower } from '../progression/forge'
 import { HERO_TRANSMOGS, HERO_TRANSMOG_IDS } from '../progression/reliquary'
@@ -65,7 +77,7 @@ import { createHeroShowcase } from './heroPreviewCanvas'
 import type { CharacterProfile } from '../profile/profile'
 import type { PlayerClassId } from '../simulation/types'
 
-export type CharacterModalTab = 'bag' | 'essence' | 'skills' | 'talents' | 'gems' | 'bounties'
+export type CharacterModalTab = 'bag' | 'essence' | 'helliquary' | 'skills' | 'talents' | 'gems' | 'bounties'
 
 export interface InventoryPanelCallbacks {
   onEquip(id: string): void
@@ -75,6 +87,9 @@ export interface InventoryPanelCallbacks {
   onSalvage(id: string): void
   onExtractEssence?(id: string): void
   onInheritEssence?(slot: EquipmentSlot, powerId: LegendaryPowerId | null): void
+  onUpgradeHelliquary?(): void
+  onToggleRemain?(id: DemonicRemainId): void
+  onSelectParagonTree?(id: ParagonTreeId): void
   onToggleLock?(id: string): void
   onBatchSalvageLow(): void
   onTransmuteRares?(): void
@@ -158,6 +173,7 @@ export function createInventoryPanel(
         <div class="inventory-tabs" role="tablist">
           <button class="inventory-tab is-active" type="button" data-action="tab" data-tab="bag">装备 <kbd>I</kbd></button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="essence" data-essence-tab>精华</button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="helliquary" data-helliquary-tab>魔匣 <kbd>H</kbd></button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="skills">技能 <kbd>K</kbd></button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="talents" data-talent-tab>天赋 <kbd>T</kbd></button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="gems" data-gems-tab>宝石 <kbd>G</kbd></button>
@@ -203,6 +219,20 @@ export function createInventoryPanel(
         </div>
         <div class="essence-slots-grid" data-essence-grid></div>
       </div>
+      <div class="helliquary-body" data-helliquary-view hidden>
+        <div class="talent-toolbar helliquary-toolbar">
+          <div class="talent-points-info">
+            <strong data-helliquary-heading>地狱魔匣 · Lv.1 / ${MAX_HELLIQUARY_LEVEL}</strong>
+            <span data-helliquary-meta>击败六大秘境首领收集地狱熔渣与恶魔遗骸，镶嵌最多 ${MAX_SOCKETED_REMAINS} 件遗骸大幅提升战力 CR 与全属性！</span>
+          </div>
+          <div class="helliquary-upgrade-wrap">
+            <span class="helliquary-scoria-pill" data-helliquary-scoria>🔥 20 熔渣</span>
+            <button class="diablo-gold-btn" type="button" data-action="upgradeHelliquary" data-upgrade-helliquary>强化魔匣</button>
+          </div>
+        </div>
+        <div class="helliquary-summary-bar" data-helliquary-summary></div>
+        <div class="helliquary-remains-grid" data-helliquary-grid></div>
+      </div>
       <div class="skills-body" data-skills-view hidden>
         <div class="skills-toolbar">
           <strong data-skills-heading>职业技能体系</strong>
@@ -212,6 +242,13 @@ export function createInventoryPanel(
         <div class="skills-grid" data-skills-grid></div>
       </div>
       <div class="talent-body" data-talent-view hidden>
+        <section class="paragon-tree-section">
+          <div class="paragon-section-head">
+            <strong data-paragon-heading>巅峰专精树 · Diablo Immortal Paragon</strong>
+            <span>三大巅峰流派随时免费切换：征服者爆发、生存者稳健、寻宝者刷装</span>
+          </div>
+          <div class="paragon-tree-bar" data-paragon-bar></div>
+        </section>
         <div class="talent-toolbar">
           <div class="talent-points-info">
             <strong data-talent-points>可用天赋点：1</strong>
@@ -301,6 +338,15 @@ export function createInventoryPanel(
   const essenceTabButton = query<HTMLButtonElement>('[data-essence-tab]')
   const essenceHeading = query('[data-essence-heading]')
   const essenceGrid = query('[data-essence-grid]')
+  const helliquaryView = query('[data-helliquary-view]')
+  const helliquaryTabButton = query<HTMLButtonElement>('[data-helliquary-tab]')
+  const helliquaryHeading = query('[data-helliquary-heading]')
+  const helliquaryScoria = query('[data-helliquary-scoria]')
+  const helliquaryUpgradeBtn = query<HTMLButtonElement>('[data-upgrade-helliquary]')
+  const helliquarySummary = query('[data-helliquary-summary]')
+  const helliquaryGrid = query('[data-helliquary-grid]')
+  const paragonHeading = query('[data-paragon-heading]')
+  const paragonBar = query('[data-paragon-bar]')
   const skillsView = query('[data-skills-view]')
   const skillsHeading = query('[data-skills-heading]')
   const skillsMeta = query('[data-skills-meta]')
@@ -395,6 +441,8 @@ export function createInventoryPanel(
       case 'tab':
         if (
           target.dataset.tab === 'bag'
+          || target.dataset.tab === 'essence'
+          || target.dataset.tab === 'helliquary'
           || target.dataset.tab === 'skills'
           || target.dataset.tab === 'talents'
           || target.dataset.tab === 'gems'
@@ -402,6 +450,19 @@ export function createInventoryPanel(
         ) {
           activeTab = target.dataset.tab
           rerender()
+        }
+        break
+      case 'upgradeHelliquary':
+        callbacks.onUpgradeHelliquary?.()
+        break
+      case 'toggleRemain':
+        if (target.dataset.remainId) {
+          callbacks.onToggleRemain?.(target.dataset.remainId as DemonicRemainId)
+        }
+        break
+      case 'selectParagonTree':
+        if (target.dataset.paragonId) {
+          callbacks.onSelectParagonTree?.(target.dataset.paragonId as ParagonTreeId)
         }
         break
       case 'craftGem':
@@ -661,15 +722,67 @@ export function createInventoryPanel(
     essenceTabButton.innerHTML = totalExtracted > 0
       ? `精华 <em class="gem-tab-badge">${totalExtracted}/${totalPossibleEssences}</em>`
       : '精华'
+    const hqState = ensureHelliquaryState(profile as CharacterProfile)
+    const hqCost = getHelliquaryUpgradeCost(hqState.level)
+    const canUpgradeHq = Boolean(hqCost && hqState.scoria >= hqCost.scoria && profile.gold >= hqCost.gold)
+    helliquaryTabButton.innerHTML = canUpgradeHq
+      ? `魔匣 <em class="talent-tab-badge">↑</em> <kbd>H</kbd>`
+      : hqState.socketedRemains.length > 0
+        ? `魔匣 <em class="gem-tab-badge">${hqState.socketedRemains.length}/${MAX_SOCKETED_REMAINS}</em> <kbd>H</kbd>`
+        : `魔匣 <kbd>H</kbd>`
     for (const btn of tabButtons) {
       btn.classList.toggle('is-active', btn.dataset.tab === activeTab)
     }
     bagView.hidden = activeTab !== 'bag'
     essenceView.hidden = activeTab !== 'essence'
+    helliquaryView.hidden = activeTab !== 'helliquary'
     skillsView.hidden = activeTab !== 'skills'
     talentView.hidden = activeTab !== 'talents'
     gemsView.hidden = activeTab !== 'gems'
     bountiesView.hidden = activeTab !== 'bounties'
+
+    // Render Diablo Immortal Helliquary (地狱魔匣) tab
+    if (activeTab === 'helliquary') {
+      const hqBonus = getHelliquaryBonuses(profile)
+      helliquaryHeading.textContent = `地狱魔匣 · Lv.${hqState.level} / ${MAX_HELLIQUARY_LEVEL}（已镶嵌 ${hqState.socketedRemains.length} / ${MAX_SOCKETED_REMAINS} 遗骸）`
+      helliquaryScoria.textContent = `🔥 ${hqState.scoria} 地狱熔渣`
+      if (!hqCost) {
+        helliquaryUpgradeBtn.textContent = '已满级'
+        helliquaryUpgradeBtn.disabled = true
+      } else {
+        helliquaryUpgradeBtn.textContent = `强化魔匣 (${hqCost.scoria}熔渣 + ${hqCost.gold}G)`
+        helliquaryUpgradeBtn.disabled = !canUpgradeHq
+      }
+      helliquarySummary.innerHTML = `
+        <span>战力加成 <strong>+${hqBonus.combatRating} CR</strong></span>
+        <span>攻击力 <strong>+${hqBonus.attackPower}</strong></span>
+        <span>最大生命 <strong>+${hqBonus.maxHealth}</strong></span>
+        <span>全伤害 <strong>+${Math.round(hqBonus.damagePercent)}%</strong></span>
+        <span>暴击率 <strong>+${hqBonus.critChance}%</strong></span>
+      `
+      helliquaryGrid.replaceChildren(...DEMONIC_REMAIN_IDS.map((remainId) => {
+        const def = DEMONIC_REMAINS[remainId]
+        const unlocked = hqState.unlockedRemains.includes(remainId)
+        const socketed = hqState.socketedRemains.includes(remainId)
+        const socketsFull = hqState.socketedRemains.length >= MAX_SOCKETED_REMAINS && !socketed
+        const card = document.createElement('article')
+        card.className = `helliquary-remain-card${unlocked ? ' is-unlocked' : ' is-locked'}${socketed ? ' is-socketed' : ''}`
+        card.innerHTML = `
+          <div class="helliquary-remain-head">
+            <strong>${unlocked ? '🔥' : '🔒'} ${def.zhName}</strong>
+            <span class="helliquary-cr-pill">+${def.combatRating} CR</span>
+          </div>
+          <span class="helliquary-remain-source">${def.zhSource}</span>
+          <p class="helliquary-remain-stats">${def.summary}</p>
+          <div class="helliquary-remain-foot">
+            ${unlocked
+              ? `<button type="button" class="${socketed ? 'inventory-button inventory-button-quiet' : 'diablo-gold-btn'}" data-action="toggleRemain" data-remain-id="${remainId}" ${socketsFull ? 'disabled' : ''}>${socketed ? '卸下遗骸' : socketsFull ? '槽位已满 (5/5)' : '镶嵌至魔匣'}</button>`
+              : '<span class="essence-locked-tag">击败对应秘境首领掉落</span>'}
+          </div>
+        `
+        return card
+      }))
+    }
 
     // Render Diablo Immortal Essence Transfer tab
     if (activeTab === 'essence') {
@@ -1004,6 +1117,27 @@ export function createInventoryPanel(
       </article>`,
     ]
     skillsGrid.innerHTML = skillCards.join('')
+
+    const activeParagon = getParagonTree(profile.activeParagonTree)
+    paragonHeading.textContent = `巅峰专精树 · 当前激活「${activeParagon.zhName}」`
+    paragonBar.replaceChildren(...PARAGON_TREE_IDS.map((treeId) => {
+      const def = PARAGON_TREES[treeId]
+      const isActive = activeParagon.id === treeId
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = `paragon-tree-card${isActive ? ' is-active' : ''}`
+      btn.dataset.action = 'selectParagonTree'
+      btn.dataset.paragonId = treeId
+      btn.style.setProperty('--paragon-accent', def.accentHex)
+      btn.innerHTML = `
+        <div class="paragon-tree-head">
+          <strong>${isActive ? '✦ ' : ''}${def.zhName}</strong>
+          <span>${isActive ? '激活中' : def.enName}</span>
+        </div>
+        <p>${def.summary}</p>
+      `
+      return btn
+    }))
 
     talentPointsLabel.textContent = `可用天赋点：${availablePoints}（已投入 ${spentPoints} 点）`
     talentResetButton.disabled = spentPoints === 0

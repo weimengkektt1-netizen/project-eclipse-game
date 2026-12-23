@@ -173,22 +173,25 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   abyssPlane.position.y = -5.5
   scene.add(abyssPlane)
 
-  // Subtle carved stone relief accents (low-profile flagstones adding 3D depth without black grid gaps)
-  const accentTiles = createAccentTileInstances(world, random)
-  addInstances(
-    scene,
-    blockGeometry,
-    new MeshStandardMaterial({
-      color: 0xffffff,
-      map: stoneTex?.wallMap ?? null,
-      normalMap: stoneTex?.wallNormal ?? null,
-      normalScale: new Vector2(0.65, 0.65),
-      roughness: 0.76,
-      metalness: 0.12,
-    }),
-    accentTiles,
-    'broken-stone-floor',
-  )
+  // Keep seamless high-res flagstone floor free of flat dark square coaster blocks
+  const accentTiles: InstanceSpec[] = []
+  void createAccentTileInstances
+  if (accentTiles.length > 0) {
+    addInstances(
+      scene,
+      blockGeometry,
+      new MeshStandardMaterial({
+        color: 0xffffff,
+        map: stoneTex?.wallMap ?? null,
+        normalMap: stoneTex?.wallNormal ?? null,
+        normalScale: new Vector2(0.65, 0.65),
+        roughness: 0.76,
+        metalness: 0.12,
+      }),
+      accentTiles,
+      'broken-stone-floor',
+    )
+  }
 
   // 3. Royal Crimson & Burnished Gold Sanctum Processional Runner Carpet (Entrance -> Boss)
   if (stoneTex) {
@@ -339,7 +342,7 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
     })
   }
 
-  // 7. Fallen Rubble & Weathered Boulders (normal-mapped chiseled stone)
+  // 7. High-Poly Sculpted Blender Ruined Gothic Boulders & Rubble (replaces low-poly dodecahedra!)
   const rocks = createRockInstances(world, random)
   addInstances(
     scene,
@@ -355,6 +358,22 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
     rocks,
     'fallen-rubble',
   )
+  void loadWorldPropModel('env_ruined_boulder').then((boulderTemplate) => {
+    if (!boulderTemplate) return
+    const fallbackRubble = scene.getObjectByName('fallen-rubble')
+    if (fallbackRubble) fallbackRubble.visible = false
+    const rubbleGroup = new Group()
+    rubbleGroup.name = 'blender-ruined-boulders'
+    for (const rock of world.obstacles) {
+      if (rock.kind !== 'rock') continue
+      const inst = boulderTemplate.clone(true)
+      inst.position.set(rock.x, FLOOR_TOP, rock.z)
+      inst.scale.set(rock.radius * 0.95, Math.max(0.75, rock.height * 0.68), rock.radius * 0.95)
+      inst.rotation.y = (rock.x * 1.3 + rock.z * 0.9)
+      rubbleGroup.add(inst)
+    }
+    scene.add(rubbleGroup)
+  })
 
   // 8. Grand Outer Cathedral Architecture (Buttresses, Flying Arches, Rose Window, Guardian Statues & Sky Lanterns)
   const { banners, lanterns, roseWindowMat } = createOuterCathedralArchitecture(
@@ -1107,6 +1126,19 @@ function createShrine(
   shrine.add(beam)
 
   scene.add(shrine)
+  // Upgrade procedural grey monolith boxes with our high-poly Blender Gothic Cathedral Altar!
+  void loadWorldPropModel('env_cathedral_altar').then((altarModel) => {
+    if (!altarModel) return
+    plinthBase.visible = false
+    plinthTop.visible = false
+    backstone.visible = false
+    crown.visible = false
+    shard.visible = false
+    ringA.visible = false
+    ringB.visible = false
+    altarModel.scale.setScalar(1.22)
+    shrine.add(altarModel)
+  })
   return { ringA, ringB, shard }
 }
 

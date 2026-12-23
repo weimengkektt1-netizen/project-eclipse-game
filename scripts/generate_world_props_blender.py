@@ -25,6 +25,7 @@ from mathutils import Euler, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pbr_materials_blender import apply_box_uv, make_pbr_mat
+from sculpt_helpers_blender import _finalize_sculpted_mesh
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PROPS_DIR = os.path.join(REPO_ROOT, "public", "models", "props")
@@ -600,6 +601,90 @@ def build_env_ancient_ding():
     add_ico("god_seal_orb", 0.36, m_gold, subdiv=2, loc=(0, 0, 3.24))
 
 
+def build_env_iron_gate_arch():
+    """哥特锻铁尖拱门楼: High-poly Gothic pointed-arch cathedral gatehouse framing the dungeon passage (clear 5.0m span)."""
+    m_stone = make_pbr_mat("gate_stone", "gothic_stone", tint=(0.90, 0.90, 0.98))
+    m_iron = make_pbr_mat("gate_iron", "dark_iron", tint=(0.94, 0.94, 1.0))
+    m_bronze = make_pbr_mat("gate_bronze", "ancient_bronze", tint=(1.04, 0.92, 0.78))
+
+    # Flanking stepped Gothic clustered piers at X = ±2.75
+    for side in (-1, 1):
+        px = side * 2.75
+        add_loft(f"pier_base_{side}", [(0.0, 0.72, 0.72), (0.55, 0.56, 0.56)], m_stone, segs=8, loc=(px, 0, 0), bevel_w=0.02)
+        add_cyl(f"pier_core_{side}", 0.44, 0.40, 3.35, m_stone, segs=12, loc=(px, 0, 2.22))
+        for r_i in range(6):
+            a = (r_i / 6) * math.tau
+            add_cyl(f"pier_rib_{side}_{r_i}", 0.10, 0.09, 3.25, m_stone, segs=8, loc=(px + math.cos(a) * 0.40, math.sin(a) * 0.40, 2.22))
+        add_loft(f"pier_cap_{side}", [(3.85, 0.46, 0.46), (4.22, 0.74, 0.74), (4.48, 0.64, 0.64)], m_stone, segs=8, loc=(px, 0, 0), bevel_w=0.02)
+        # Carved Gothic spire pinnacle topping each pier
+        add_cyl(f"pinnacle_{side}", 0.34, 0.03, 1.25, m_stone, segs=8, loc=(px, 0, 5.10))
+        add_torus(f"pin_ring_{side}", 0.42, 0.045, m_bronze, segs=18, loc=(px, 0, 4.48))
+        # Outer flying buttress shoulder
+        add_box(f"buttress_{side}", 0.58, 0.92, 2.25, m_stone, loc=(px + side * 0.54, 0, 1.12), rot=(0, -side * 0.14, 0), bevel_w=0.028)
+
+    # Pointed Gothic Arch Voussoirs curving cleanly from X=-2.75 to X=+2.75 (apex at Z=4.85)
+    for side in (-1, 1):
+        n_v = 7
+        for i in range(n_v):
+            t = i / (n_v - 1)
+            angle = t * (math.pi * 0.44)
+            x = side * (2.65 * math.cos(angle))
+            z = 3.55 + 1.32 * math.sin(angle)
+            tilt = -side * angle
+            add_box(f"voussoir_{side}_{i}", 0.62, 0.78, 0.44, m_stone, loc=(x, 0, z), rot=(0, tilt, 0), bevel_w=0.022)
+    # Central Gothic keystone shield medallion
+    add_box("keystone", 0.52, 0.92, 0.74, m_bronze, loc=(0, 0, 4.86), bevel_w=0.025)
+    add_cyl("apex_finial", 0.14, 0.015, 0.88, m_iron, segs=6, loc=(0, 0, 5.62))
+
+    # Wrought-iron spiked portcullis bars + riveted crossbars spanning passage
+    for bx in (-2.0, -1.42, -0.85, -0.28, 0.28, 0.85, 1.42, 2.0):
+        bar_h = 3.95 - abs(bx) * 0.18
+        add_cyl(f"bar_{bx:.2f}", 0.045, 0.045, bar_h, m_iron, segs=8, loc=(bx, 0, bar_h * 0.5 + 0.24))
+        add_cyl(f"spear_{bx:.2f}", 0.09, 0.008, 0.28, m_bronze, segs=4, loc=(bx, 0, 0.18), rot=(math.pi, 0, 0))
+    for cz in (0.95, 2.05, 3.15):
+        add_box(f"cross_{cz:.2f}", 4.95, 0.14, 0.12, m_iron, loc=(0, 0, cz), bevel_w=0.012)
+
+
+def build_env_ruined_boulder():
+    """碎裂玄武岩断壁: High-poly organically displaced cathedral rubble & broken fluted column drum."""
+    m_stone = make_pbr_mat("rubble_stone", "gothic_stone", tint=(0.84, 0.84, 0.90))
+    m_dark = make_pbr_mat("rubble_dark", "volcanic_obsidian", tint=(0.90, 0.90, 0.94))
+
+    specs = [
+        ("main_crag", (0.0, 0.0, 0.46), (1.08, 0.92, 0.72), 0.72, m_stone, 0.08),
+        ("side_crag_1", (-0.52, 0.26, 0.30), (0.76, 0.68, 0.58), 0.56, m_dark, 0.06),
+        ("side_crag_2", (0.48, -0.28, 0.26), (0.68, 0.82, 0.50), 0.52, m_stone, 0.06),
+    ]
+    for name, loc, sc, rad, mat, amp in specs:
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=rad)
+        bmesh.ops.scale(bm, vec=sc, verts=bm.verts)
+        _finalize_sculpted_mesh(bm, name, mat, loc=loc, subsurf_levels=1, displace_amp=amp, displace_freq=4.2, uv_scale=1.1, smooth=True)
+    # Tilted broken fluted gothic column drum embedded in the rubble
+    add_cyl("broken_drum", 0.34, 0.32, 0.72, m_stone, segs=12, loc=(0.24, 0.28, 0.42), rot=(0.52, 0.42, 0.3))
+
+
+def build_env_cathedral_altar():
+    """暗黑圣殿祭坛: Weathered gothic sacrificial reliquary altar replacing the bright blocky shrine monolith."""
+    m_stone = make_pbr_mat("altar_stone", "gothic_stone", tint=(0.86, 0.84, 0.92))
+    m_iron = make_pbr_mat("altar_iron", "dark_iron", tint=(0.94, 0.94, 1.0))
+    m_gold = make_pbr_mat("altar_gold", "tarnished_gold", tint=(1.02, 0.92, 0.78))
+    m_fire = make_mat("altar_fire", (1.0, 0.42, 0.12), metallic=0.1, roughness=0.18, emission=(1.0, 0.28, 0.06), emission_strength=2.4)
+
+    add_loft("dais", [(0.0, 1.55, 1.25), (0.28, 1.42, 1.12), (0.52, 1.22, 0.94)], m_stone, segs=8, bevel_w=0.02)
+    add_box("altar_table", 2.05, 1.25, 0.88, m_stone, loc=(0, 0, 0.96), bevel_w=0.03)
+    add_box("altar_slab", 2.28, 1.42, 0.16, m_iron, loc=(0, 0, 1.46), bevel_w=0.025)
+    # Twin dark Gothic obelisk spires flanking the altar
+    for side in (-1, 1):
+        add_loft(f"spire_{side}", [(1.52, 0.28, 0.28), (2.75, 0.22, 0.22), (3.42, 0.04, 0.04)], m_stone, segs=6, loc=(side * 0.84, 0.32, 0), bevel_w=0.015)
+        add_torus(f"band_{side}", 0.27, 0.032, m_gold, segs=18, loc=(side * 0.84, 0.32, 2.22))
+    # Central burning relic chalice + golden eclipse ring
+    add_loft("chalice", [(1.54, 0.22, 0.22), (1.92, 0.42, 0.42), (2.14, 0.46, 0.46)], m_iron, segs=16, bevel_w=0.01)
+    add_torus("chalice_rim", 0.46, 0.035, m_gold, segs=22, loc=(0, 0, 2.14))
+    add_ico("relic_ember", 0.28, m_fire, subdiv=2, loc=(0, 0, 2.26))
+    add_torus("altar_halo", 0.72, 0.042, m_gold, segs=28, loc=(0, 0.18, 2.55), rot=(math.pi / 2, 0, 0))
+
+
 PROPS = {
     "shrine_frenzy": (build_shrine_frenzy, 1.15, 3.6),
     "shrine_protection": (build_shrine_protection, 1.15, 3.6),
@@ -617,6 +702,9 @@ PROPS = {
     "env_lava_obelisk": (build_env_lava_obelisk, 2.1, 6.2),
     "env_astral_monolith": (build_env_astral_monolith, 2.2, 6.4),
     "env_ancient_ding": (build_env_ancient_ding, 1.8, 5.6),
+    "env_iron_gate_arch": (build_env_iron_gate_arch, 2.6, 8.2),
+    "env_ruined_boulder": (build_env_ruined_boulder, 0.55, 3.2),
+    "env_cathedral_altar": (build_env_cathedral_altar, 1.75, 5.4),
 }
 
 

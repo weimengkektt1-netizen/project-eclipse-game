@@ -103,6 +103,16 @@ import {
   inheritEssenceOnSlot,
   resolveEffectiveLegendaryPowers,
 } from './progression/essenceTransfer'
+import {
+  DEMONIC_REMAINS,
+  ensureHelliquaryState,
+  getHelliquaryBonuses,
+  grantBossHelliquaryDrop,
+  toggleSocketDemonicRemain,
+  upgradeHelliquary,
+} from './progression/helliquary'
+import { PARAGON_TREES, getParagonTree } from './progression/paragonTrees'
+import type { ParagonTreeId } from './progression/paragonTrees'
 import { computeHeroPowerScore } from './progression/forge'
 import { createWorldMapOverlay } from './ui/worldMapOverlay'
 import { loadTreasureGoblinModel } from './visuals/worldModelCache'
@@ -454,7 +464,8 @@ interface EclipseDebugApi {
   spawnGoblin?(): void
   openWorldMap?(open?: boolean): void
   startElderRift?(crestTier?: RiftCrestTier): void
-  openInventoryTab?(tab?: 'bag' | 'essence' | 'skills' | 'talents' | 'gems' | 'bounties'): void
+  openInventoryTab?(tab?: 'bag' | 'essence' | 'helliquary' | 'skills' | 'talents' | 'gems' | 'bounties'): void
+  grantDemoHelliquary?(): void
   restartRun(): void
   newCharacter(): Promise<void>
   flushSave(): Promise<void>
@@ -601,6 +612,38 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   `
   shell.append(brand)
 
+  // Diablo Immortal Top-Left Circular Hero Portrait Plate (click opens Hero Codex)
+  const portraitPlate = document.createElement('button')
+  portraitPlate.type = 'button'
+  portraitPlate.className = 'diablo-portrait-plate'
+  portraitPlate.setAttribute('aria-label', '打开英雄圣典')
+  portraitPlate.innerHTML = `
+    <span class="diablo-plate-ring">
+      <span class="diablo-plate-avatar" data-plate-portrait></span>
+      <em class="diablo-plate-lv" data-plate-level>1</em>
+    </span>
+    <span class="diablo-plate-meta">
+      <span class="diablo-plate-top">
+        <strong data-plate-name>王林 · 古神剑尊</strong>
+        <em class="diablo-plate-cr" data-plate-cr>战力 100</em>
+      </span>
+      <span class="diablo-plate-hp-track"><i data-plate-hp-fill></i><b data-plate-hp-text>100 / 100</b></span>
+      <span class="diablo-plate-bottom">
+        <span class="diablo-plate-realm" data-plate-realm>炼气初期</span>
+        <span class="diablo-plate-paragon" data-plate-paragon>征服者巅峰</span>
+      </span>
+    </span>
+  `
+  shell.append(portraitPlate)
+  const platePortraitEl = portraitPlate.querySelector<HTMLElement>('[data-plate-portrait]')!
+  const plateLevelEl = portraitPlate.querySelector<HTMLElement>('[data-plate-level]')!
+  const plateNameEl = portraitPlate.querySelector<HTMLElement>('[data-plate-name]')!
+  const plateCrEl = portraitPlate.querySelector<HTMLElement>('[data-plate-cr]')!
+  const plateHpFillEl = portraitPlate.querySelector<HTMLElement>('[data-plate-hp-fill]')!
+  const plateHpTextEl = portraitPlate.querySelector<HTMLElement>('[data-plate-hp-text]')!
+  const plateRealmEl = portraitPlate.querySelector<HTMLElement>('[data-plate-realm]')!
+  const plateParagonEl = portraitPlate.querySelector<HTMLElement>('[data-plate-paragon]')!
+
   // Top-right floating circular utility medallions (Bag/Gold, Hero Portrait, Fullscreen, Pause)
   const topRightCluster = document.createElement('div')
   topRightCluster.className = 'cinema-top-right'
@@ -655,6 +698,12 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         <span class="cinema-cd-sweep" data-dodge-fill aria-hidden="true"></span>
       </button>
       <span class="cinema-keycap">Space</span>
+    </div>
+    <div class="cinema-slot-col">
+      <button class="cinema-medallion cinema-small-medallion" type="button" data-open-helliquary-quick aria-label="地狱魔匣">
+        <span class="cinema-medallion-art">🔥</span>
+      </button>
+      <span class="cinema-keycap">H</span>
     </div>
     <div class="cinema-slot-col">
       <button class="cinema-medallion cinema-small-medallion" type="button" data-open-gems-quick aria-label="传奇宝石">
@@ -1008,6 +1057,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     <span><kbd>R</kbd> 大招</span>
     <span><kbd>1</kbd>–<kbd>4</kbd> 技能</span>
     <span><kbd>I</kbd> 装备</span>
+    <span><kbd>H</kbd> 魔匣</span>
     <span><kbd>K</kbd> 技能</span>
     <span><kbd>T</kbd> 天赋</span>
     <span><kbd>G</kbd> 宝石</span>
@@ -1051,6 +1101,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const dodgeQuickFill = bottomLeftCluster.querySelector<HTMLElement>('[data-dodge-fill]')
   const guardQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-guard-button]')
   const counterTag = bottomLeftCluster.querySelector<HTMLElement>('[data-counter-tag]')
+  const helliquaryQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-open-helliquary-quick]')
   const gemsQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-open-gems-quick]')
   const bountiesQuickButton = bottomLeftCluster.querySelector<HTMLButtonElement>('[data-open-bounties-quick]')
   const bountyQuickBadge = bottomLeftCluster.querySelector<HTMLElement>('[data-bounty-quick-badge]')
@@ -1554,6 +1605,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       profile.gems,
       combinedRunBonuses,
       profile.skillRune,
+      {
+        helliquary: getHelliquaryBonuses(profile),
+        paragonTree: profile.activeParagonTree ?? 'vanquisher',
+      },
     )
     applyDerivedStats(playerEntity, derivedStats, healToFull)
     combatSystem.setThunderEdgeEnabled(blessingTotals.lightningOn3rdHit)
@@ -2178,6 +2233,22 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           combatVfx.spawnAegisPillar(event.x, event.z, 0xffe066, 0xff9438)
           combatVfx.spawnShockwave(event.x, event.z, 0xffe478, 5.2, 0.56)
           grantReliquaryKeys(profile, 1)
+          const hqDrop = grantBossHelliquaryDrop(profile, dungeonState.id)
+          if (hqDrop.unlockedRemain) {
+            syncDerivedStats(false)
+            floatingText.spawn({ x: event.x, y: 1.1, z: event.z }, `🔥 恶魔遗骸 · ${hqDrop.unlockedRemain.zhName}!`, 'banner')
+            notifications.notify(
+              `地狱魔匣解锁 · ${hqDrop.unlockedRemain.zhName}`,
+              'legendary',
+              `+${hqDrop.scoriaGained} 地狱熔渣 · 自动镶嵌 +${hqDrop.unlockedRemain.combatRating} 战力 · 按 [H] 查看`,
+            )
+          } else {
+            notifications.notify(
+              '地狱熔渣收集',
+              'rare',
+              `击败首领获得 +${hqDrop.scoriaGained} 地狱熔渣 · 按 [H] 强化魔匣`,
+            )
+          }
           floatingText.spawn({ x: event.x, y: 0.7, z: event.z }, '+1 暗蚀秘钥!', 'banner')
           notifications.notify('获得暗蚀秘钥', 'legendary', '击败首领奖励 +1 暗蚀秘钥 · 按 [U] 开启秘匣')
         }
@@ -3331,6 +3402,56 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
+    onUpgradeHelliquary() {
+      const res = upgradeHelliquary(profile)
+      if (!res.ok) {
+        if (res.reason === 'scoria') {
+          notifications.notify('地狱熔渣不足', 'warning', '击败各大秘境首领或不朽秘境守护者收集熔渣')
+        } else if (res.reason === 'gold') {
+          notifications.notify('金币不足', 'warning', '刷怪或分解装备获取更多金币')
+        }
+        return
+      }
+      audioEngine.play('level-up')
+      syncDerivedStats(false)
+      notifications.notify(
+        `地狱魔匣强化至 Lv.${res.newLevel}!`,
+        'legendary',
+        `战力 CR 与全属性大幅提升 · 当前总战力 ${computeHeroPowerScore(profile)}`,
+      )
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onToggleRemain(remainId) {
+      const res = toggleSocketDemonicRemain(profile, remainId)
+      if (!res.ok) {
+        notifications.notify('魔匣槽位已满', 'warning', '最多同时镶嵌 5 件恶魔遗骸，请先卸下一件')
+        return
+      }
+      audioEngine.play('equip')
+      syncDerivedStats(false)
+      const def = DEMONIC_REMAINS[remainId]
+      notifications.notify(
+        res.socketed ? `已镶嵌遗骸 · ${def.zhName}` : `已卸下遗骸 · ${def.zhName}`,
+        res.socketed ? 'legendary' : 'info',
+        res.socketed ? `${def.summary}` : '遗骸已收纳回地狱魔匣',
+      )
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onSelectParagonTree(treeId: ParagonTreeId) {
+      if (!(treeId in PARAGON_TREES)) return
+      profile.activeParagonTree = treeId
+      audioEngine.play('level-up')
+      syncDerivedStats(false)
+      const def = getParagonTree(treeId)
+      notifications.notify(`巅峰专精切换 · ${def.zhName}`, 'legendary', def.summary)
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
     onToggleTelemetry: applyTelemetrySetting,
     onNewCharacter() {
       void startNewCharacter()
@@ -3453,6 +3574,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (reliquaryOverlay.isOpen) reliquaryOverlay.close()
     else openReliquaryModal()
   }
+  const handleHelliquaryQuickClick = (): void => {
+    if (runResultOverlay.isVisible) return
+    inventoryPanel.toggle('helliquary')
+  }
+  const handlePortraitPlateClick = (): void => {
+    if (runResultOverlay.isVisible) return
+    inventoryPanel.toggle('bag')
+  }
+  portraitPlate.addEventListener('click', handlePortraitPlateClick)
   bagToggle.addEventListener('click', handleBagToggle)
   reliquaryToggle.addEventListener('click', handleReliquaryToggle)
   worldMapToggle.addEventListener('click', openWorldMap)
@@ -3460,6 +3590,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   menuToggle.addEventListener('click', handleMenuToggle)
   flaskButton.addEventListener('click', handleFlaskClick)
   dodgeQuickButton?.addEventListener('click', handleDodgeQuickClick)
+  helliquaryQuickButton?.addEventListener('click', handleHelliquaryQuickClick)
   gemsQuickButton?.addEventListener('click', handleGemsQuickClick)
   bountiesQuickButton?.addEventListener('click', handleBountiesQuickClick)
   merchantPromptBtn.addEventListener('click', handleMerchantPromptClick)
@@ -3479,6 +3610,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (runResultOverlay.isVisible) return
       event.preventDefault()
       inventoryPanel.toggle('bag')
+    } else if (event.code === 'KeyH') {
+      if (runResultOverlay.isVisible) return
+      event.preventDefault()
+      inventoryPanel.toggle('helliquary')
     } else if (event.code === 'KeyK') {
       if (runResultOverlay.isVisible) return
       event.preventDefault()
@@ -4009,6 +4144,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           floatingText.spawn(playerEntity.components.transform.position, `裂隙第 ${clearedFloor} 层肃清!`, 'banner')
           if (clearedFloor % 3 === 0 || endlessRift.guardianSpawned) {
             grantReliquaryKeys(profile, 1)
+            const riftHq = grantBossHelliquaryDrop(profile, dungeonState.id)
+            if (riftHq.unlockedRemain) syncDerivedStats(false)
             const pPos = playerEntity.components.transform.position
             const legCount = endlessRift.crestTier === 'legendary' ? 2 : 1
             for (let li = 0; li < legCount; li += 1) {
@@ -4207,20 +4344,24 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       const styleBonusMult = 1
       const riftMult = endlessRift.active ? getRiftRewardMultipliers(endlessRift.floor) : null
       const midasGoldMult = activeLegendaryPowers.has('midasCrown') ? 1.35 : 1
+      const activeParagon = getParagonTree(profile.activeParagonTree)
       updateRewards(gameState, rewardState, profile, randomSource, handleRewardEvent, {
         xpMultiplier: (riftMult?.xpMultiplier ?? route.xpMultiplier)
           * (isBloodMoon ? BLOOD_MOON_MODIFIER.xpMultiplier : 1)
-          * styleBonusMult,
+          * styleBonusMult
+          * activeParagon.xpMultiplier,
         goldMultiplier: (riftMult?.goldMultiplier ?? route.xpMultiplier)
           * (isBloodMoon ? BLOOD_MOON_MODIFIER.goldMultiplier : 1)
           * styleBonusMult
-          * midasGoldMult,
+          * midasGoldMult
+          * activeParagon.goldMultiplier,
         bonusItemLevel: (riftMult?.bonusItemLevel ?? route.bonusItemLevel) + (isBloodMoon ? 1 : 0),
         fixedZoneLevel: route.fixedLevel,
         bossGuaranteedRares: route.bossGuaranteedRares,
         bossGuaranteedLegendaries: route.bossGuaranteedLegendaries ?? 0,
         legendaryBonusChance: (isBloodMoon ? BLOOD_MOON_MODIFIER.legendaryBonusChance : 0)
-          + (endlessRift.active ? Math.min(0.4, endlessRift.floor * 0.05) : 0),
+          + (endlessRift.active ? Math.min(0.4, endlessRift.floor * 0.05) : 0)
+          + activeParagon.legendaryBonusChance,
       }, delta)
 
       if (!runEnded && (gameState.mode === 'victory' || gameState.mode === 'defeat')) {
@@ -4599,6 +4740,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (renderedSkillIconsClass !== playerEntity.classId) {
       renderedSkillIconsClass = playerEntity.classId
       if (heroPortraitEl) heroPortraitEl.innerHTML = getHeroPortrait(playerEntity.classId, 44)
+      platePortraitEl.innerHTML = getHeroPortrait(playerEntity.classId, 52)
       if (classIconEl) classIconEl.innerHTML = getClassIcon(playerEntity.classId, 14)
       for (const slot of SKILL_SLOTS) {
         const ui = desktopSkillEls.get(slot)!
@@ -4665,6 +4807,19 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
 
     hudGold.textContent = `${profile.gold.toLocaleString()} 金币`
+    const plateRealm = getCultivationRealm(profile.progression.level)
+    const plateParagon = getParagonTree(profile.activeParagonTree)
+    const plateCr = computeHeroPowerScore(profile)
+    const hpRatioPlate = Math.max(0, Math.min(1, playerEntity.components.health.current / Math.max(1, playerEntity.components.health.maximum)))
+    plateLevelEl.textContent = String(profile.progression.level)
+    plateNameEl.textContent = characterName ? `${characterName} · ${classDef.name}` : classDef.name
+    plateCrEl.textContent = `战力 ${plateCr}`
+    plateHpFillEl.style.transform = `scaleX(${hpRatioPlate})`
+    plateHpTextEl.textContent = `${Math.ceil(playerEntity.components.health.current)} / ${playerEntity.components.health.maximum}`
+    plateRealmEl.textContent = plateRealm.name
+    plateParagonEl.textContent = plateParagon.zhName
+    plateParagonEl.style.borderColor = plateParagon.accentHex
+    plateParagonEl.style.color = plateParagon.accentHex
     const freeTalents = getAvailableTalentPoints(profile.progression.level, profile.talents)
     const claimableBounties = countClaimableBounties(profile.bounties)
       + countClaimableCodexTiers(profile.codex)
@@ -5253,6 +5408,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     openInventoryTab(tab = 'bag') {
       inventoryPanel.open(tab)
     },
+    grantDemoHelliquary() {
+      const hq = ensureHelliquaryState(profile)
+      hq.scoria = Math.max(hq.scoria, 85)
+      profile.gold = Math.max(profile.gold, 500)
+      grantBossHelliquaryDrop(profile, 'gloamSanctum')
+      grantBossHelliquaryDrop(profile, 'cinderVault')
+      grantBossHelliquaryDrop(profile, 'eclipseSpire')
+      syncDerivedStats(false)
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+      refreshInventoryPanel()
+    },
     restartRun,
     newCharacter: startNewCharacter,
     flushSave,
@@ -5282,6 +5449,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       window.removeEventListener('pointerdown', handleInputModePointer)
       window.removeEventListener('keydown', handleInputModeKey)
       document.removeEventListener('visibilitychange', resetTimingOnVisibilityChange)
+      portraitPlate.removeEventListener('click', handlePortraitPlateClick)
       bagToggle.removeEventListener('click', handleBagToggle)
       reliquaryToggle.removeEventListener('click', handleReliquaryToggle)
       worldMapToggle.removeEventListener('click', openWorldMap)
@@ -5289,6 +5457,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       menuToggle.removeEventListener('click', handleMenuToggle)
       flaskButton.removeEventListener('click', handleFlaskClick)
       dodgeQuickButton?.removeEventListener('click', handleDodgeQuickClick)
+      helliquaryQuickButton?.removeEventListener('click', handleHelliquaryQuickClick)
       gemsQuickButton?.removeEventListener('click', handleGemsQuickClick)
       bountiesQuickButton?.removeEventListener('click', handleBountiesQuickClick)
       merchantPromptBtn.removeEventListener('click', handleMerchantPromptClick)

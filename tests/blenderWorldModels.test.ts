@@ -52,8 +52,8 @@ test('all 3 articulated Blender boss GLB models exist on disk with valid articul
   }
 })
 
-test('all 16 sculpted Blender world prop, shrine, camp & biome landmark GLB models exist on disk', () => {
-  assert.equal(ALL_WORLD_PROP_IDS.length, 16)
+test('all 19 sculpted Blender world prop, shrine, camp & biome landmark GLB models exist on disk', () => {
+  assert.equal(ALL_WORLD_PROP_IDS.length, 19)
   for (const id of ALL_WORLD_PROP_IDS) {
     const file = resolve(process.cwd(), 'public', 'models', 'props', `${id}.glb`)
     assert.ok(existsSync(file), `Missing Blender prop GLB: ${file}`)

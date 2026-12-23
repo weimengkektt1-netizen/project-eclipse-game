@@ -29,6 +29,17 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pbr_materials_blender import apply_box_uv, make_pbr_mat
+from sculpt_helpers_blender import (
+    _finalize_sculpted_mesh,
+    sculpt_angel_wing_v3,
+    sculpt_demon_skull_head,
+    sculpt_draped_cloak,
+    sculpt_fluted_pauldron,
+    sculpt_gothic_breastplate,
+    sculpt_gothic_leg,
+    sculpt_ridged_horn,
+    sculpt_runic_blade,
+)
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ENEMIES_DIR = os.path.join(REPO_ROOT, "public", "models", "enemies")
@@ -175,178 +186,33 @@ def add_torus(parent, name, major_r, minor_r, mat, segs=24, minor_segs=10, loc=(
 
 
 def add_curved_horn(parent, name, side, scale, mat, loc=(0, 0, 0), segs=10):
-    """Sculpted curved demonic horn sweeping outward, up, and slightly forward."""
-    bm = bmesh.new()
-    n_rings = 9
-    loops = []
-    for i in range(n_rings):
-        t = i / (n_rings - 1)
-        x = side * (0.11 + 0.20 * math.sin(t * 2.15) + 0.04 * t) * scale
-        y = (-0.02 + 0.09 * t - 0.14 * (t ** 2)) * scale
-        z = (0.16 + 0.34 * (t ** 1.15)) * scale
-        r = max(0.008, (1.0 - t) ** 1.15 * 0.056) * scale
-        center = Vector((x, y, z))
-        ring = []
-        for j in range(segs):
-            a = (j / segs) * math.tau
-            ring.append(bm.verts.new(center + Vector((math.cos(a) * r, math.sin(a) * r, 0))))
-        loops.append(ring)
-    for r in range(n_rings - 1):
-        for j in range(segs):
-            nj = (j + 1) % segs
-            bm.faces.new((loops[r][j], loops[r][nj], loops[r + 1][nj], loops[r + 1][j]))
-    bm.faces.new(loops[-1])
-    return link_mesh(bm, name, mat, parent=parent, loc=loc, smooth=True)
+    """High-poly helical ridged curved demonic horn."""
+    return sculpt_ridged_horn(parent, name, side, scale, mat, loc=loc)
 
 
 def add_sculpted_pauldron(parent, name, side, mat_plate, mat_trim, scale=1.0, loc=(0, 0, 0)):
-    """Layered curved gothic dark-fantasy pauldron dome with forged rim spikes."""
-    for layer in range(3):
-        z_off = (0.04 - layer * 0.065) * scale
-        r_x = (0.19 + layer * 0.028) * scale
-        r_y = (0.18 + layer * 0.022) * scale
-        add_loft(
-            parent,
-            f"{name}_l{layer}",
-            [
-                (z_off - 0.045 * scale, r_x, r_y, 0.0),
-                (z_off + 0.01 * scale, r_x * 0.94, r_y * 0.94, 0.0),
-                (z_off + 0.055 * scale, r_x * 0.62, r_y * 0.66, 0.0),
-            ],
-            mat_trim if layer == 0 else mat_plate,
-            segs=14,
-            bevel_w=0.003,
-        ).location = (loc[0] + side * (0.03 + layer * 0.015) * scale, loc[1], loc[2])
-    # Twin forged gothic ridge spikes
-    for sp_i, sp_z in enumerate((0.11, 0.03)):
-        add_cyl(
-            parent,
-            f"{name}_sp{sp_i}",
-            0.032 * scale,
-            0.004 * scale,
-            0.14 * scale,
-            mat_trim,
-            segs=6,
-            loc=(loc[0] + side * (0.12 + sp_i * 0.06) * scale, loc[1], loc[2] + sp_z * scale),
-            rot=(0, side * (0.42 + sp_i * 0.35), 0),
-        )
+    """High-poly multi-tier fluted Gothic pauldron with swept shoulder horn."""
+    return sculpt_fluted_pauldron(parent, name, side, scale, mat_plate, mat_trim, loc=loc)
 
 
 def add_tattered_cape(parent, name, width, height, strips, mat, loc=(0, 0.22, 0.56), tilt=-0.16):
-    """Shredded gothic battle cloak composed of staggered overlapping cloth panels."""
-    for i in range(strips):
-        frac = (i / max(1, strips - 1)) - 0.5 if strips > 1 else 0.0
-        w_strip = (width / strips) * 1.12
-        h_strip = height * (0.86 + 0.14 * math.cos(frac * math.pi * 2.0))
-        x = loc[0] + frac * (width * 0.84)
-        y = loc[1] + abs(frac) * 0.06
-        z = loc[2] - h_strip * 0.5
-        add_box(
-            parent,
-            f"{name}_s{i}",
-            w_strip,
-            0.026,
-            h_strip,
-            mat,
-            loc=(x, y, z),
-            rot=(tilt - abs(frac) * 0.08, frac * 0.14, 0),
-            bevel_w=0.004,
-        )
+    """High-poly subdivided wavy draped gothic cloak with solidified cloth folds & shredded hem."""
+    return sculpt_draped_cloak(parent, name, width * 0.72, width * 1.18, height, mat, loc=loc, sweep_back=0.22, shredded=True)
 
 
 def add_angel_wing(parent, name, side, mat_bone, mat_glow, loc=(0, 0.34, 0.72), scale=1.0):
-    """Malthael / Dark Archangel sweeping 3-blade ethereal energy wing."""
-    for i in range(3):
-        span = (1.65 - i * 0.28) * scale
-        angle_z = side * (0.28 + i * 0.24)
-        angle_y = side * (0.58 + i * 0.28)
-        z_off = (0.38 - i * 0.26) * scale
-        add_sculpted_blade(
-            parent,
-            f"{name}_pinion_{i}",
-            span,
-            0.18 * scale,
-            0.045 * scale,
-            mat_bone,
-            mat_glow,
-            loc=(loc[0] + side * 0.24 * scale, loc[1] + 0.06 * i * scale, loc[2] + z_off),
-            rot=(0.24, angle_y, angle_z),
-            curved=True,
-        )
+    """High-poly 6-pinion Malthael Dark Archangel wing."""
+    return sculpt_angel_wing_v3(parent, name, side, scale, mat_bone, mat_glow, loc=loc)
 
 
 def add_armored_leg(parent, prefix, scale, mat_body, mat_armor, mat_trim, heavy=False):
-    """Articulated sculpted leg extending from hip (0,0,0) down to ground (-0.62*scale)."""
-    s = scale
-    w = 1.24 if heavy else 1.0
-    # Thigh
-    add_loft(
-        parent,
-        f"{prefix}_thigh",
-        [
-            (-0.28 * s, 0.088 * w * s, 0.092 * w * s, 0.0),
-            (-0.14 * s, 0.112 * w * s, 0.116 * w * s, -0.01 * s),
-            (0.02 * s, 0.105 * w * s, 0.108 * w * s, 0.0),
-        ],
-        mat_body,
-        segs=12,
-    )
-    # Sculpted knee-guard plate
-    add_ico(parent, f"{prefix}_knee", 0.085 * w * s, mat_trim, subdiv=1, scale=(0.95, 0.72, 1.2), loc=(0, -0.078 * w * s, -0.29 * s))
-    # Fluted greave shin
-    add_loft(
-        parent,
-        f"{prefix}_greave",
-        [
-            (-0.56 * s, 0.082 * w * s, 0.086 * w * s, 0.0),
-            (-0.44 * s, 0.104 * w * s, 0.112 * w * s, -0.012 * s),
-            (-0.30 * s, 0.098 * w * s, 0.104 * w * s, -0.008 * s),
-        ],
-        mat_armor,
-        segs=12,
-        bevel_w=0.003,
-    )
-    # Boot & toe guard (-Y is forward)
-    add_box(parent, f"{prefix}_boot", 0.16 * w * s, 0.25 * w * s, 0.11 * s, mat_armor, loc=(0, -0.048 * s, -0.57 * s), bevel_w=0.012 * s)
-    add_box(parent, f"{prefix}_toe_trim", 0.13 * w * s, 0.07 * w * s, 0.06 * s, mat_trim, loc=(0, -0.155 * w * s, -0.58 * s), bevel_w=0.008 * s)
+    """High-poly subdivided armored Gothic leg with poleyn knee, fluted greave & sabaton."""
+    return sculpt_gothic_leg(parent, prefix, scale, mat_body, mat_armor, mat_trim, heavy=heavy)
 
 
 def add_sculpted_blade(parent, name, length, width, thickness, mat_blade, mat_edge, loc=(0, 0, 0), rot=(0, 0, 0), curved=False):
-    bm = bmesh.new()
-    segs = 8
-    loops = []
-    for i in range(segs + 1):
-        t = i / segs
-        z = t * length
-        w_t = width * (1.0 - 0.18 * t) if t < 0.8 else width * max(0.04, (1.0 - t) / 0.2)
-        th_t = thickness * (1.0 - 0.55 * t)
-        y_curve = (-0.12 * math.sin(t * math.pi) * length) if curved else 0.0
-        pts = [
-            Vector((0.0, y_curve - w_t * 0.5, z)),
-            Vector((th_t * 0.5, y_curve, z)),
-            Vector((0.0, y_curve + w_t * 0.5, z)),
-            Vector((-th_t * 0.5, y_curve, z)),
-        ]
-        loops.append([bm.verts.new(p) for p in pts])
-    for r in range(segs):
-        for j in range(4):
-            nj = (j + 1) % 4
-            bm.faces.new((loops[r][j], loops[r][nj], loops[r + 1][nj], loops[r + 1][j]))
-    bm.faces.new(list(reversed(loops[0])))
-    bm.faces.new(loops[-1])
-    link_mesh(bm, name, mat_blade, parent=parent, loc=loc, rot=rot, smooth=False)
-    if mat_edge is not None:
-        add_box(
-            parent,
-            f"{name}_edge",
-            thickness * 0.55,
-            width * 0.24,
-            length * 0.78,
-            mat_edge,
-            loc=(loc[0], loc[1] - width * 0.36, loc[2] + length * 0.44),
-            rot=rot,
-            bevel_w=0.002,
-        )
+    """High-poly hexagonal fuller-grooved Gothic blade."""
+    return sculpt_runic_blade(parent, name, length, width, thickness, mat_blade, mat_edge, None, loc=loc, rot=rot, curved=curved)
 
 
 # =============================================================================
@@ -371,47 +237,12 @@ def build_ashen_reaver():
     add_armored_leg(left_leg, "ll", 1.0, m_body, m_armor, m_bronze)
     add_armored_leg(right_leg, "rl", 1.0, m_body, m_armor, m_bronze)
 
-    # Sculpted muscular lamellar cuirass + armored waist belt & demon tassets
-    add_loft(
-        torso,
-        "cuirass",
-        [
-            (-0.08, 0.19, 0.15, 0.0),
-            (0.06, 0.22, 0.18, -0.01),
-            (0.24, 0.28, 0.22, -0.02),
-            (0.45, 0.34, 0.25, -0.03),
-            (0.57, 0.31, 0.22, -0.02),
-            (0.64, 0.19, 0.16, 0.0),
-        ],
-        m_armor,
-        segs=16,
-        bevel_w=0.004,
-    )
-    # Layered bronze chest ribs & belt buckle
-    for z in (0.18, 0.31, 0.44):
-        add_torus(torso, f"rib_{z:.2f}", 0.25 + z * 0.14, 0.018, m_bronze, segs=18, loc=(0, -0.02, z))
-    add_box(torso, "tasset_front", 0.24, 0.055, 0.34, m_cloth, loc=(0, -0.19, -0.14), rot=(0.12, 0, 0), bevel_w=0.008)
-    add_tattered_cape(torso, "reaver_cape", 0.46, 0.66, 3, m_cloth, loc=(0, 0.22, 0.50), tilt=-0.18)
-    add_ico(torso, "belt_emblem", 0.068, m_glow, subdiv=1, loc=(0, -0.21, 0.04))
-
-    # Horned skull-visor demon head
-    add_loft(
-        torso,
-        "skull_helm",
-        [
-            (0.66, 0.11, 0.12, -0.04),
-            (0.76, 0.16, 0.18, -0.06),
-            (0.88, 0.17, 0.19, -0.05),
-            (0.98, 0.13, 0.15, -0.03),
-            (1.03, 0.04, 0.05, -0.02),
-        ],
-        m_bone,
-        segs=14,
-    )
-    add_box(torso, "jaw_guard", 0.22, 0.15, 0.09, m_armor, loc=(0, -0.12, 0.71), bevel_w=0.01)
+    # High-poly anatomically sculpted gothic cuirass + shredded crimson cloak + sculpted demon skull helm
+    sculpt_gothic_breastplate(torso, "reaver", 1.0, m_armor, m_bronze, m_glow)
+    add_tattered_cape(torso, "reaver_cape", 0.52, 0.72, 3, m_cloth, loc=(0, 0.21, 0.54))
+    sculpt_demon_skull_head(torso, "reaver_skull", 1.0, m_bone, m_armor, m_glow, loc=(0, -0.05, 0.82))
     for side in (-1, 1):
-        add_box(torso, f"eye_{side}", 0.062, 0.035, 0.028, m_glow, loc=(side * 0.066, -0.20, 0.84), bevel_w=0.004)
-        add_curved_horn(torso, f"horn_{side}", side, 0.85, m_bone, loc=(0, -0.04, 0.76))
+        add_curved_horn(torso, f"horn_{side}", side, 0.88, m_bone, loc=(0, -0.04, 0.78))
 
     # Arms + jagged bone-trim pauldrons + serrated blood cleaver
     for arm, side in ((left_arm, -1), (right_arm, 1)):
@@ -423,9 +254,7 @@ def build_ashen_reaver():
     # Serrated demon cleaver in right hand (+Z blade from grip at (0.03, -0.12, -0.44))
     add_cyl(right_arm, "hilt", 0.032, 0.038, 0.34, m_bronze, loc=(0.03, -0.14, -0.44))
     add_box(right_arm, "guard", 0.09, 0.24, 0.055, m_bronze, loc=(0.03, -0.14, -0.27), bevel_w=0.006)
-    add_sculpted_blade(right_arm, "cleaver_blade", 0.72, 0.19, 0.048, m_armor, m_glow, loc=(0.03, -0.14, -0.24))
-    for i in range(3):
-        add_ico(right_arm, f"notch_{i}", 0.045, m_glow, subdiv=0, loc=(0.03, -0.24, -0.05 + i * 0.18))
+    add_sculpted_blade(right_arm, "cleaver_blade", 0.78, 0.20, 0.052, m_armor, m_glow, loc=(0.03, -0.14, -0.24))
 
 
 def build_ashen_reaver_elite():
@@ -445,60 +274,19 @@ def build_ashen_reaver_elite():
     add_armored_leg(left_leg, "ll", 1.04, m_body, m_armor, m_gold, heavy=True)
     add_armored_leg(right_leg, "rl", 1.04, m_body, m_armor, m_gold, heavy=True)
 
-    # Heavy furnace-heart cuirass + back demon rune wheel
-    add_loft(
-        torso,
-        "cuirass",
-        [
-            (-0.10, 0.22, 0.18, 0.0),
-            (0.08, 0.26, 0.21, -0.01),
-            (0.28, 0.34, 0.26, -0.03),
-            (0.48, 0.40, 0.29, -0.04),
-            (0.60, 0.35, 0.25, -0.02),
-            (0.68, 0.22, 0.18, 0.0),
-        ],
-        m_armor,
-        segs=18,
-        bevel_w=0.005,
-    )
-    add_ico(torso, "furnace_heart", 0.115, m_glow, subdiv=1, loc=(0, -0.28, 0.40))
-    add_torus(torso, "heart_collar", 0.135, 0.024, m_gold, segs=18, loc=(0, -0.26, 0.40), rot=(math.pi / 2, 0, 0))
-    add_torus(torso, "demon_halo", 0.58, 0.026, m_glow, segs=28, loc=(0, 0.28, 0.64), rot=(math.pi / 2, 0, 0))
+    # High-poly anatomically sculpted warlord cuirass + crowned skull helm + shredded royal cloak
+    sculpt_gothic_breastplate(torso, "elite", 1.15, m_armor, m_gold, m_glow)
+    add_tattered_cape(torso, "elite_cape", 0.68, 0.88, 4, m_cloth, loc=(0, 0.24, 0.60))
+    add_torus(torso, "demon_halo", 0.58, 0.026, m_glow, segs=32, loc=(0, 0.28, 0.66), rot=(math.pi / 2, 0, 0))
     for i in range(6):
         a = (i / 6) * math.tau
         add_cyl(
-            torso,
-            f"halo_spike_{i}",
-            0.036,
-            0.005,
-            0.18,
-            m_gold,
-            segs=6,
-            loc=(math.cos(a) * 0.68, 0.28, 0.64 + math.sin(a) * 0.68),
-            rot=(0, -a + math.pi / 2, 0),
+            torso, f"halo_spike_{i}", 0.036, 0.005, 0.18, m_gold, segs=6,
+            loc=(math.cos(a) * 0.68, 0.28, 0.66 + math.sin(a) * 0.68), rot=(0, -a + math.pi / 2, 0),
         )
-    # Tasset plates + tattered crimson war-cloak
-    for side in (-1, 0, 1):
-        add_box(torso, f"tasset_{side}", 0.16, 0.055, 0.36, m_cloth if side == 0 else m_armor, loc=(side * 0.15, -0.21, -0.14), bevel_w=0.008)
-    add_tattered_cape(torso, "elite_cape", 0.62, 0.82, 4, m_cloth, loc=(0, 0.25, 0.56), tilt=-0.16)
-
-    # Crowned horned warlord helm
-    add_loft(
-        torso,
-        "helm",
-        [
-            (0.68, 0.14, 0.15, -0.04),
-            (0.82, 0.19, 0.20, -0.06),
-            (0.96, 0.18, 0.19, -0.05),
-            (1.08, 0.10, 0.11, -0.03),
-        ],
-        m_armor,
-        segs=16,
-    )
-    add_cyl(torso, "crown_spire", 0.065, 0.008, 0.34, m_gold, segs=6, loc=(0, -0.06, 1.18))
+    sculpt_demon_skull_head(torso, "elite_skull", 1.12, m_armor, m_armor, m_glow, loc=(0, -0.05, 0.88), crowned=True, mat_crown=m_gold)
     for side in (-1, 1):
-        add_box(torso, f"eye_{side}", 0.072, 0.038, 0.03, m_glow, loc=(side * 0.072, -0.22, 0.87), bevel_w=0.004)
-        add_curved_horn(torso, f"horn_{side}", side, 1.15, m_glow, loc=(0, -0.04, 0.78))
+        add_curved_horn(torso, f"horn_{side}", side, 1.15, m_glow, loc=(0, -0.04, 0.82))
 
     # Dragon-maw pauldrons + spiked shield + molten executioner greatsword
     for arm, side in ((left_arm, -1), (right_arm, 1)):
@@ -556,19 +344,19 @@ def build_ashen_archer():
     for i in range(3):
         add_cyl(torso, f"q_arrow_{i}", 0.012, 0.008, 0.24, m_glow, segs=6, loc=(0.17 + i * 0.02, 0.25, 0.68), rot=(0.15, -0.35, 0))
 
-    # Deep pointed gothic cultist hood + recessed shadow face & glowing violet-cursed eyes
-    add_sphere(torso, "head", 0.145, m_armor, scale=(0.88, 0.92, 1.04), loc=(0, -0.03, 0.79))
+    # Deep pointed gothic cultist hood with hollow front cowl framing blazing violet demon eyes!
+    add_sphere(torso, "head", 0.145, m_armor, scale=(0.88, 0.92, 1.04), loc=(0, -0.05, 0.80))
     for side in (-1, 1):
-        add_box(torso, f"eye_{side}", 0.052, 0.03, 0.022, m_glow, loc=(side * 0.054, -0.165, 0.80), bevel_w=0.003)
+        add_box(torso, f"eye_{side}", 0.054, 0.035, 0.026, m_glow, loc=(side * 0.056, -0.195, 0.81), rot=(0, side * 0.22, 0), bevel_w=0.003)
     add_loft(
         torso,
         "gothic_hood",
         [
-            (0.60, 0.24, 0.24, 0.02),
-            (0.76, 0.21, 0.24, 0.01),
-            (0.92, 0.19, 0.22, 0.02),
-            (1.04, 0.12, 0.16, 0.08),
-            (1.14, 0.03, 0.05, 0.16),
+            (0.60, 0.24, 0.22, 0.07),
+            (0.78, 0.22, 0.20, 0.06),
+            (0.94, 0.20, 0.22, 0.04),
+            (1.06, 0.12, 0.16, 0.10),
+            (1.18, 0.03, 0.05, 0.19),
         ],
         m_robe,
         segs=16,
@@ -741,66 +529,27 @@ def build_ashen_warden():
     add_armored_leg(left_leg, "ll", 1.72, m_body, m_armor, m_bronze, heavy=True)
     add_armored_leg(right_leg, "rl", 1.72, m_body, m_armor, m_bronze, heavy=True)
 
-    # Colossal layered furnace cuirass + demon wheel halo
-    add_loft(
-        torso,
-        "cuirass",
-        [
-            (-0.22, 0.42, 0.34, 0.0),
-            (0.05, 0.48, 0.38, -0.02),
-            (0.40, 0.58, 0.44, -0.05),
-            (0.76, 0.68, 0.49, -0.06),
-            (0.98, 0.58, 0.42, -0.04),
-            (1.12, 0.34, 0.28, 0.0),
-        ],
-        m_armor,
-        segs=20,
-        bevel_w=0.01,
-    )
-    add_ico(torso, "furnace_core", 0.24, m_fire, subdiv=2, loc=(0, -0.49, 0.64))
+    # High-poly Skeleton King / Butcher Gothic Sovereign Torso + Ribcage + Shredded Royal Crimson Cloak + Crowned Skull
+    sculpt_gothic_breastplate(torso, "warden", 1.82, m_armor, m_bronze, m_fire)
     for z in (0.46, 0.64, 0.82):
-        add_box(torso, f"cage_bar_{z:.2f}", 0.72, 0.10, 0.08, m_bronze, loc=(0, -0.47, z), bevel_w=0.014)
-    for side in (-1, 0, 1):
-        add_box(torso, f"tasset_{side}", 0.28, 0.10, 0.56, m_cloth if side == 0 else m_armor, loc=(side * 0.28, -0.38, -0.22), bevel_w=0.016)
-    add_tattered_cape(torso, "warden_royal_cape", 1.18, 1.58, 5, m_cloth, loc=(0, 0.44, 0.96), tilt=-0.16)
+        add_torus(torso, f"cage_rib_{z:.2f}", 0.52, 0.042, m_bronze, segs=22, loc=(0, -0.16, z), arc=math.pi)
+    add_tattered_cape(torso, "warden_royal_cape", 1.28, 1.72, 5, m_cloth, loc=(0, 0.42, 1.04))
 
     # Ancient Demon Overlord Back Halo Wheel
-    add_torus(torso, "wheel_outer", 1.22, 0.06, m_armor, segs=32, loc=(0, 0.54, 1.12), rot=(math.pi / 2, 0, 0))
-    add_torus(torso, "wheel_inner", 0.94, 0.032, m_fire, segs=28, loc=(0, 0.54, 1.12), rot=(math.pi / 2, 0, 0))
+    add_torus(torso, "wheel_outer", 1.22, 0.06, m_armor, segs=36, loc=(0, 0.56, 1.14), rot=(math.pi / 2, 0, 0))
+    add_torus(torso, "wheel_inner", 0.94, 0.032, m_fire, segs=32, loc=(0, 0.56, 1.14), rot=(math.pi / 2, 0, 0))
     for i in range(8):
         a = (i / 8) * math.tau
         add_cyl(
-            torso,
-            f"wheel_spoke_{i}",
-            0.075,
-            0.008,
-            0.44,
-            m_bronze,
-            segs=6,
-            loc=(math.cos(a) * 1.38, 0.54, 1.12 + math.sin(a) * 1.38),
-            rot=(0, -a + math.pi / 2, 0),
+            torso, f"wheel_spoke_{i}", 0.075, 0.008, 0.44, m_bronze, segs=6,
+            loc=(math.cos(a) * 1.38, 0.56, 1.14 + math.sin(a) * 1.38), rot=(0, -a + math.pi / 2, 0),
         )
 
-    # Towering Horned Skull-Crown Sovereign Head
-    add_loft(
-        torso,
-        "skull_head",
-        [
-            (1.12, 0.22, 0.24, -0.08),
-            (1.30, 0.30, 0.32, -0.10),
-            (1.50, 0.28, 0.30, -0.09),
-            (1.66, 0.16, 0.18, -0.06),
-        ],
-        m_bone,
-        segs=16,
-    )
-    add_box(torso, "iron_jaw", 0.36, 0.24, 0.14, m_armor, loc=(0, -0.22, 1.18), bevel_w=0.018)
-    add_torus(torso, "crown_ring", 0.33, 0.055, m_bronze, segs=20, loc=(0, -0.08, 1.50))
-    add_cyl(torso, "crown_center_spire", 0.095, 0.012, 0.52, m_bronze, segs=6, loc=(0, -0.12, 1.78))
-    add_torus(torso, "fiery_halo", 0.58, 0.042, m_fire, segs=26, loc=(0, 0.02, 1.84))
+    # High-Poly Sculpted Crowned Sovereign Skull Head
+    sculpt_demon_skull_head(torso, "warden_skull", 1.82, m_bone, m_armor, m_fire, loc=(0, -0.10, 1.38), crowned=True, mat_crown=m_bronze)
+    add_torus(torso, "fiery_halo", 0.58, 0.042, m_fire, segs=28, loc=(0, 0.02, 1.88))
     for side in (-1, 1):
-        add_box(torso, f"eye_{side}", 0.11, 0.06, 0.052, m_fire, loc=(side * 0.12, -0.37, 1.36), bevel_w=0.006)
-        add_curved_horn(torso, f"warlord_horn_{side}", side, 2.15, m_fire, loc=(0, -0.08, 1.24))
+        add_curved_horn(torso, f"warlord_horn_{side}", side, 2.20, m_fire, loc=(0, -0.08, 1.26))
 
     # Colossal arms + flared dragon pauldrons + Ancient Demon Halberd-Greatsword
     for arm, side in ((left_arm, -1), (right_arm, 1)):

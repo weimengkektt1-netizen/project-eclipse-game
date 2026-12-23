@@ -160,12 +160,12 @@ export function createGothicStoneTextures(): GothicStoneTextureSet | null {
   const fbCtx = floorBumpCanvas.getContext('2d')!
   const frCtx = floorRoughCanvas.getContext('2d')!
 
-  // Deep crisp recessed mortar bed for high-contrast architectural readability
-  fCtx.fillStyle = '#141923'
+  // Deep obsidian recessed mortar bed for authentic Diablo Immortal gothic stonework
+  fCtx.fillStyle = '#0b0c10'
   fCtx.fillRect(0, 0, size, size)
-  fbCtx.fillStyle = '#0e0e0e'
+  fbCtx.fillStyle = '#0c0c0c'
   fbCtx.fillRect(0, 0, size, size)
-  frCtx.fillStyle = '#f0f0f0' // rough matte mortar seams
+  frCtx.fillStyle = '#f2f2f2' // rough matte mortar seams
   frCtx.fillRect(0, 0, size, size)
 
   const stoneRows = 4
@@ -186,20 +186,20 @@ export function createGothicStoneTextures(): GothicStoneTextureSet | null {
       const bw = colWidth - mortar * 2 + wJitter
       const bh = rowHeight - mortar * 2
 
-      // High-contrast moonlit slate-silver to cool steel-blue flagstone palette
-      const baseLum = 104 + Math.floor(hash2d(col + 8, row, 1) * 34)
-      const coolBias = 14 + Math.floor(hash2d(col + 3, row, 5) * 12)
-      const warmDust = Math.floor(hash2d(col + 7, row, 9) * 10)
+      // Authentic Diablo Immortal weathered dark charcoal-obsidian & soot-stone flagstone palette
+      const baseLum = 56 + Math.floor(hash2d(col + 8, row, 1) * 26)
+      const coolBias = 3 + Math.floor(hash2d(col + 3, row, 5) * 7)
+      const warmDust = Math.floor(hash2d(col + 7, row, 9) * 9)
 
       const grad = fCtx.createLinearGradient(bx, by, bx + bw, by + bh)
-      grad.addColorStop(0, `rgb(${baseLum + 26 + warmDust}, ${baseLum + 32 + Math.floor(warmDust * 0.6)}, ${baseLum + 42 + coolBias})`)
-      grad.addColorStop(0.5, `rgb(${baseLum + 4}, ${baseLum + 10}, ${baseLum + 22 + coolBias})`)
-      grad.addColorStop(1, `rgb(${baseLum - 18}, ${baseLum - 12}, ${baseLum + 4 + Math.floor(coolBias * 0.6)})`)
+      grad.addColorStop(0, `rgb(${baseLum + 18 + warmDust}, ${baseLum + 16 + Math.floor(warmDust * 0.7)}, ${baseLum + 20 + coolBias})`)
+      grad.addColorStop(0.5, `rgb(${baseLum + 2}, ${baseLum + 2}, ${baseLum + 7 + coolBias})`)
+      grad.addColorStop(1, `rgb(${baseLum - 14}, ${baseLum - 13}, ${baseLum - 8 + Math.floor(coolBias * 0.5)})`)
       fCtx.fillStyle = grad
       fCtx.fillRect(bx, by, bw, bh)
 
-      // Glossy damp stone variation on roughness map (darker = glossier reflection!)
-      const rShade = 95 + Math.floor(hash2d(col + 5, row, 11) * 58)
+      // Glossy damp stone variation on roughness map (darker = glossier torchlight sheen!)
+      const rShade = 84 + Math.floor(hash2d(col + 5, row, 11) * 58)
       frCtx.fillStyle = `rgb(${rShade}, ${rShade}, ${rShade})`
       frCtx.fillRect(bx, by, bw, bh)
 
@@ -208,11 +208,11 @@ export function createGothicStoneTextures(): GothicStoneTextureSet | null {
       fbCtx.fillStyle = `rgb(${bShade}, ${bShade}, ${bShade})`
       fbCtx.fillRect(bx + 2, by + 2, bw - 4, bh - 4)
 
-      // Crisp moonlit frost/silver top-left bevel catch + deep bottom-right undercut shadow
-      fCtx.fillStyle = 'rgba(235, 244, 255, 0.36)'
+      // Subtle weathered warm-stone top-left bevel catch + deep undercut shadow
+      fCtx.fillStyle = 'rgba(186, 176, 160, 0.20)'
       fCtx.fillRect(bx, by, bw, 3)
       fCtx.fillRect(bx, by, 3, bh)
-      fCtx.fillStyle = 'rgba(8, 12, 20, 0.52)'
+      fCtx.fillStyle = 'rgba(6, 7, 10, 0.62)'
       fCtx.fillRect(bx, by + bh - 3, bw, 3)
       fCtx.fillRect(bx + bw - 3, by, 3, bh)
 

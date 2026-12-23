@@ -19,6 +19,9 @@ export type WorldPropModelId =
   | 'env_lava_obelisk'
   | 'env_astral_monolith'
   | 'env_ancient_ding'
+  | 'env_iron_gate_arch'
+  | 'env_ruined_boulder'
+  | 'env_cathedral_altar'
 
 export const ALL_WORLD_PROP_IDS: readonly WorldPropModelId[] = [
   'shrine_frenzy',
@@ -37,6 +40,9 @@ export const ALL_WORLD_PROP_IDS: readonly WorldPropModelId[] = [
   'env_lava_obelisk',
   'env_astral_monolith',
   'env_ancient_ding',
+  'env_iron_gate_arch',
+  'env_ruined_boulder',
+  'env_cathedral_altar',
 ]
 
 export const ALL_ENEMY_MODEL_IDS: readonly EnemyType[] = [

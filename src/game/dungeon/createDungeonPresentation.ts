@@ -22,6 +22,7 @@ import { DECKS } from './terrain'
 import type { DungeonGateId, DungeonState } from './types'
 import { createGothicStoneTextures } from '../visuals/proceduralTextures'
 import { getCombatVfxTextures } from '../visuals/runeTextures'
+import { loadWorldPropModel } from '../visuals/worldModelCache'
 
 interface GatePresentation {
   id: DungeonGateId
@@ -123,53 +124,61 @@ export function createDungeonPresentation(scene: Scene): DungeonPresentation {
       metalness: 0.25,
     })
 
-    // Flanking carved archway columns Framing the central runner (x = ±2.6) & outer anchors (x = ±10.5)
+    // Procedural fallback geometry (replaced asynchronously by our high-poly Blender Gothic Pointed-Arch Gatehouse!)
+    const fallbackGroup = new Group()
+    fallbackGroup.name = `gate-fallback-${definition.id}`
     for (const px of [-10.5, -2.6, 2.6, 10.5]) {
       const colH = Math.abs(px) < 4 ? definition.height + 0.9 : definition.height + 0.2
       const col = new Mesh(new BoxGeometry(0.68, colH, 0.72), pillarMat)
       col.castShadow = true
       col.position.set(px, colH / 2, 0)
-      root.add(col)
+      fallbackGroup.add(col)
 
       const cap = new Mesh(new ConeGeometry(0.48, 0.85, 4), bronzeMat)
       cap.rotation.y = Math.PI / 4
       cap.position.set(px, colH + 0.42, 0)
-      root.add(cap)
+      fallbackGroup.add(cap)
 
-      // Glowing seal crystal embedded on the inner archway pillars
       if (Math.abs(px) < 4) {
         const orb = new Mesh(new CylinderGeometry(0.14, 0.14, 0.52, 6), crestMat)
         orb.position.set(px, colH * 0.62, 0.38)
-        root.add(orb)
+        fallbackGroup.add(orb)
       }
     }
 
-    // Carved gothic arch header spanning the central passage
     const lintel = new Mesh(new BoxGeometry(6.0, 0.44, 0.84), pillarMat)
     lintel.position.set(0, definition.height + 0.65, 0)
-    root.add(lintel)
+    fallbackGroup.add(lintel)
     const goldTrim = new Mesh(new BoxGeometry(6.2, 0.12, 0.9), bronzeMat)
     goldTrim.position.set(0, definition.height + 0.44, 0)
-    root.add(goldTrim)
+    fallbackGroup.add(goldTrim)
 
-    // Forged-Iron Gothic Portcullis Spear Bars across central passage (-2.2 -> +2.2)
     const barGeo = new CylinderGeometry(0.045, 0.055, definition.height + 0.35, 6)
     const spearGeo = new ConeGeometry(0.085, 0.26, 4)
     for (let bx = -2.1; bx <= 2.15; bx += 0.6) {
       const bar = new Mesh(barGeo, ironMat)
       bar.position.set(bx, (definition.height + 0.2) * 0.5, 0)
       bar.castShadow = true
-      root.add(bar)
+      fallbackGroup.add(bar)
       const tip = new Mesh(spearGeo, bronzeMat)
       tip.position.set(bx, 0.22, 0)
       tip.rotation.x = Math.PI
-      root.add(tip)
+      fallbackGroup.add(tip)
     }
     for (const crossY of [0.85, 2.05]) {
       const crossbar = new Mesh(new BoxGeometry(4.8, 0.11, 0.14), ironMat)
       crossbar.position.set(0, crossY, 0)
-      root.add(crossbar)
+      fallbackGroup.add(crossbar)
     }
+    root.add(fallbackGroup)
+
+    // Mount sculpted Blender 5.3 Gothic Pointed-Arch Gatehouse + Wrought-Iron Portcullis!
+    void loadWorldPropModel('env_iron_gate_arch').then((archModel) => {
+      if (!archModel) return
+      fallbackGroup.visible = false
+      archModel.scale.set(1.06, 0.94, 1.0)
+      root.add(archModel)
+    })
 
     // Subtle fiery Hellfire Runic Veil behind the iron portcullis (muted opacity, zero sci-fi neon glare!)
     const barrierMat = new MeshBasicMaterial({

@@ -35,6 +35,15 @@ import { BESTIARY_IDS, createBestiaryState } from '../progression/bestiary'
 import type { BestiaryEntryId, BestiaryState } from '../progression/bestiary'
 import { createEmptyEssenceLibrary } from '../progression/essenceTransfer'
 import type { EssenceLibraryState } from '../progression/essenceTransfer'
+import {
+  DEMONIC_REMAIN_IDS,
+  MAX_HELLIQUARY_LEVEL,
+  MAX_SOCKETED_REMAINS,
+  createHelliquaryState,
+} from '../progression/helliquary'
+import type { DemonicRemainId, HelliquaryState } from '../progression/helliquary'
+import { PARAGON_TREE_IDS } from '../progression/paragonTrees'
+import type { ParagonTreeId } from '../progression/paragonTrees'
 import { LEGENDARY_POWERS } from '../loot/legendaryPowers'
 import type { LegendaryPowerId } from '../loot/legendaryPowers'
 import { isSkillRuneValidForClass } from '../progression/skillRunes'
@@ -275,6 +284,8 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
     dailyTrial: parseDailyTrial(raw.dailyTrial),
     bestiary: parseBestiary(raw.bestiary),
     essenceLibrary: parseEssenceLibrary(raw.essenceLibrary),
+    helliquary: parseHelliquary(raw.helliquary),
+    activeParagonTree: parseParagonTree(raw.activeParagonTree),
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,
@@ -560,6 +571,49 @@ function parseEssenceLibrary(raw: unknown): EssenceLibraryState {
     }
   }
   return base
+}
+
+function parseHelliquary(raw: unknown): HelliquaryState {
+  const defaults = createHelliquaryState()
+  if (!isRecord(raw)) return defaults
+  const level = isNonNegativeInteger(raw.level) && raw.level >= 1
+    ? Math.min(MAX_HELLIQUARY_LEVEL, raw.level)
+    : defaults.level
+  const scoria = isNonNegativeInteger(raw.scoria) ? Math.min(99999, raw.scoria) : defaults.scoria
+  const unlockedSet = new Set<DemonicRemainId>()
+  if (Array.isArray(raw.unlockedRemains)) {
+    for (const id of raw.unlockedRemains) {
+      if (typeof id === 'string' && DEMONIC_REMAIN_IDS.includes(id as DemonicRemainId)) {
+        unlockedSet.add(id as DemonicRemainId)
+      }
+    }
+  }
+  const socketed: DemonicRemainId[] = []
+  if (Array.isArray(raw.socketedRemains)) {
+    for (const id of raw.socketedRemains) {
+      if (
+        typeof id === 'string'
+        && unlockedSet.has(id as DemonicRemainId)
+        && !socketed.includes(id as DemonicRemainId)
+        && socketed.length < MAX_SOCKETED_REMAINS
+      ) {
+        socketed.push(id as DemonicRemainId)
+      }
+    }
+  }
+  return {
+    level,
+    scoria,
+    unlockedRemains: [...unlockedSet],
+    socketedRemains: socketed,
+  }
+}
+
+function parseParagonTree(raw: unknown): ParagonTreeId {
+  if (typeof raw === 'string' && PARAGON_TREE_IDS.includes(raw as ParagonTreeId)) {
+    return raw as ParagonTreeId
+  }
+  return 'vanquisher'
 }
 
 function parseRenderQuality(raw: unknown): RenderQualityPreset {

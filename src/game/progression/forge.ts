@@ -17,6 +17,7 @@ import type { RandomSource } from '../loot/random'
 import { allocateItemId } from '../profile/profile'
 import type { CharacterProfile } from '../profile/profile'
 import { computeDerivedStats } from './stats'
+import { getHelliquaryBonuses } from './helliquary'
 
 export const REFORGE_GOLD_COST = 80
 export const TRANSMUTE_RARE_COUNT = 3
@@ -129,6 +130,7 @@ export function reforgeCharacterItem(
 
 /** Deterministic Combat Power score used in HUD and Hall of Fame leaderboard. */
 export function computeHeroPowerScore(profile: Readonly<CharacterProfile>): number {
+  const helliquary = getHelliquaryBonuses(profile)
   const stats = computeDerivedStats(
     profile.progression.level,
     profile.inventory.equipment,
@@ -137,6 +139,7 @@ export function computeHeroPowerScore(profile: Readonly<CharacterProfile>): numb
     profile.gems,
     undefined,
     profile.skillRune,
+    { helliquary, paragonTree: profile.activeParagonTree },
   )
   return stats.maxHealth
     + stats.attackPower * 6
@@ -147,6 +150,7 @@ export function computeHeroPowerScore(profile: Readonly<CharacterProfile>): numb
     + stats.moveSpeedPercent * 2
     + stats.lightningCoreRank * 20
     + stats.seepingFangRank * 16
+    + helliquary.combatRating
 }
 
 /** Evaluates a single gear item's combat contribution (matches computeHeroPowerScore weights + Legendary bonus). */

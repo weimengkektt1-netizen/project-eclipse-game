@@ -8908,7 +8908,7 @@ body {
 .world-portal-layer {
   position: absolute;
   inset: 0;
-  z-index: 9;
+  z-index: 3;
   pointer-events: none;
   overflow: hidden;
 }
@@ -9657,4 +9657,426 @@ body {
   gap: 10px;
   font-size: 11px;
   color: #afa494;
+}
+
+/* ============================================================================
+   DIABLO IMMORTAL V3 MASTER OVERHAUL — TOP-LEFT PORTRAIT PLATE, HELLIQUARY & PARAGON
+   ============================================================================ */
+
+/* 1. True Diablo Immortal Top-Left Circular Hero Portrait Plate (Desktop) */
+.diablo-portrait-plate {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px 12px 12px 999px;
+  border: 1.5px solid rgba(216, 168, 86, 0.72);
+  background: linear-gradient(96deg, rgba(24, 16, 14, 0.94) 0%, rgba(12, 10, 16, 0.88) 72%, rgba(10, 8, 13, 0.65) 100%);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 224, 150, 0.25);
+  color: #f6e7c8;
+  cursor: pointer;
+  pointer-events: auto;
+  text-align: left;
+  transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.diablo-portrait-plate:hover {
+  border-color: #ffe08a;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.85), 0 0 16px rgba(255, 186, 72, 0.32);
+  transform: translateY(-1px);
+}
+
+.diablo-plate-ring {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid #d9a752;
+  background: radial-gradient(circle at 50% 45%, #2a1d14, #09070b);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.85), 0 0 12px rgba(232, 168, 62, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diablo-plate-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diablo-plate-avatar img,
+.diablo-plate-avatar svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.diablo-plate-lv {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 5px;
+  border: 1.5px solid #ffdf8c;
+  background: linear-gradient(180deg, #5e3812, #241307);
+  color: #fff2cc;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.diablo-plate-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 168px;
+}
+
+.diablo-plate-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.diablo-plate-top strong {
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #fff2d6;
+  white-space: nowrap;
+}
+
+.diablo-plate-cr {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 204, 102, 0.55);
+  background: rgba(132, 82, 20, 0.42);
+  color: #ffe28e;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.diablo-plate-hp-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 162, 84, 0.45);
+  background: rgba(12, 6, 8, 0.92);
+  overflow: hidden;
+}
+
+.diablo-plate-hp-track i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #7e0c18, #d62430, #ff564e);
+  transition: transform 140ms ease-out;
+}
+
+.diablo-plate-hp-track b {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff6ea;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+.diablo-plate-bottom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+}
+
+.diablo-plate-realm {
+  color: #cfc1a8;
+  font-weight: 600;
+}
+
+.diablo-plate-paragon {
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 110, 66, 0.65);
+  background: rgba(20, 12, 16, 0.78);
+  color: #ff9a68;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* Push Desktop Quest/Zone Tracker neatly beneath the Top-Left Portrait Plate */
+.game-shell:not([data-ui-mode="touch"]) .dungeon-hud {
+  top: calc(82px + env(safe-area-inset-top, 0px)) !important;
+  left: calc(20px + env(safe-area-inset-left, 0px)) !important;
+}
+
+/* Hide Desktop Portrait Plate on Touch devices so Mobile Top-Left stays ultra-clean & zero-overlap */
+.game-shell[data-ui-mode="touch"] .diablo-portrait-plate {
+  display: none !important;
+}
+
+/* 2. Helliquary (地狱魔匣) Tab */
+.helliquary-body {
+  padding: 14px 18px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.helliquary-body[hidden] {
+  display: none !important;
+}
+
+.helliquary-upgrade-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.helliquary-scoria-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 134, 48, 0.68);
+  background: linear-gradient(180deg, rgba(110, 38, 12, 0.8), rgba(44, 14, 8, 0.9));
+  color: #ffd59a;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.helliquary-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 152, 62, 0.42);
+  background: linear-gradient(90deg, rgba(58, 22, 14, 0.65), rgba(18, 12, 20, 0.85));
+  font-size: 12px;
+  color: #d6c8b4;
+}
+
+.helliquary-summary-bar strong {
+  color: #ffcf6c;
+  margin-left: 4px;
+}
+
+.helliquary-remains-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.helliquary-remain-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(180, 156, 120, 0.24);
+  background: rgba(16, 12, 20, 0.86);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.helliquary-remain-card.is-unlocked {
+  border-color: rgba(255, 156, 58, 0.56);
+}
+
+.helliquary-remain-card.is-socketed {
+  border-color: #ffbf48;
+  background: linear-gradient(155deg, rgba(92, 42, 16, 0.72), rgba(24, 14, 18, 0.92));
+  box-shadow: 0 0 18px rgba(255, 134, 42, 0.28);
+}
+
+.helliquary-remain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.helliquary-remain-head strong {
+  font-size: 13px;
+  color: #ffe2a4;
+}
+
+.helliquary-cr-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(168, 92, 24, 0.42);
+  border: 1px solid rgba(255, 198, 94, 0.55);
+  color: #ffe28c;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.helliquary-remain-source {
+  font-size: 10px;
+  color: #a99b88;
+}
+
+.helliquary-remain-stats {
+  margin: 2px 0 4px;
+  font-size: 11px;
+  color: #e4d8c4;
+  line-height: 1.4;
+}
+
+.helliquary-remain-foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 3. Diablo Immortal 3-Branch Paragon Specialization Bar (in Talents Tab) */
+.paragon-tree-section {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(226, 178, 94, 0.42);
+  background: linear-gradient(180deg, rgba(28, 19, 26, 0.88), rgba(13, 10, 18, 0.92));
+}
+
+.paragon-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.paragon-section-head strong {
+  font-size: 13px;
+  color: #ffe29a;
+}
+
+.paragon-section-head span {
+  font-size: 11px;
+  color: #b7aa98;
+}
+
+.paragon-tree-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.paragon-tree-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 170, 130, 0.28);
+  background: rgba(15, 12, 20, 0.85);
+  color: #e6dac6;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.paragon-tree-card:hover {
+  border-color: var(--paragon-accent, #ffd87a);
+  transform: translateY(-1px);
+}
+
+.paragon-tree-card.is-active {
+  border-color: var(--paragon-accent, #ffd87a);
+  background: linear-gradient(145deg, rgba(64, 34, 24, 0.72), rgba(18, 13, 22, 0.94));
+  box-shadow: 0 0 16px rgba(255, 168, 64, 0.25);
+}
+
+.paragon-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.paragon-tree-head strong {
+  font-size: 13px;
+  color: var(--paragon-accent, #ffe29a);
+}
+
+.paragon-tree-head span {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #b8ac9a;
+}
+
+.paragon-tree-card p {
+  margin: 0;
+  font-size: 11px;
+  color: #d6cab6;
+  line-height: 1.4;
+}
+
+/* 4. Visual Audit Polish — 7-Tab Hero Codex Header Fit + Mobile Zero-Overlap Guards */
+.inventory-panel {
+  width: min(1090px, 95vw) !important;
+}
+
+.inventory-header {
+  gap: 8px !important;
+  flex-wrap: nowrap;
+}
+
+.inventory-tabs {
+  gap: 4px !important;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.inventory-tab {
+  padding: 5px 7px !important;
+  gap: 4px !important;
+  font-size: 10px !important;
+}
+
+.inventory-xp {
+  flex: 0 1 92px !important;
+  min-width: 78px !important;
+}
+
+.inventory-gold,
+.inventory-close {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.game-shell[data-ui-mode="touch"] .combat-hud.cinema-vitality-bar,
+.game-shell[data-ui-mode="touch"] .dungeon-hud {
+  z-index: 16 !important;
+}
+
+@media (max-width: 520px) {
+  .game-shell[data-ui-mode="touch"] .dungeon-hud-cr {
+    display: none !important;
+  }
 }

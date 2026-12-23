@@ -14,6 +14,15 @@ import {
 } from '../src/game/progression/essenceTransfer.ts'
 import { createSaveEnvelope, parseSave } from '../src/game/persistence/saveSchema.ts'
 import {
+  getHelliquaryBonuses,
+  grantBossHelliquaryDrop,
+  toggleSocketDemonicRemain,
+  upgradeHelliquary,
+} from '../src/game/progression/helliquary.ts'
+import { getParagonTree } from '../src/game/progression/paragonTrees.ts'
+import { computeDerivedStats } from '../src/game/progression/stats.ts'
+import { computeHeroPowerScore } from '../src/game/progression/forge.ts'
+import {
   createCombatOrbState,
   spawnCombatOrb,
   updateCombatOrbs,
@@ -51,6 +60,9 @@ test('V2 Blender 5.3 Dark-Gothic PBR creature, treasureGoblin, boss & prop GLBs 
     'public/models/props/env_brazier.glb',
     'public/models/props/env_guardian_statue.glb',
     'public/models/props/portal_gate.glb',
+    'public/models/props/env_iron_gate_arch.glb',
+    'public/models/props/env_ruined_boulder.glb',
+    'public/models/props/env_cathedral_altar.glb',
   ]
   for (const rel of paths) {
     const abs = resolve(rel)
@@ -174,4 +186,86 @@ test('Open-World Treasure Goblin flees dropping coins and Cursed Chest completes
   assert.equal(registerCursedChestKill(ev), false)
   assert.equal(registerCursedChestKill(ev), true)
   assert.equal(ev.cursedChest.completed, true)
+})
+
+test('Diablo Immortal V3 Helliquary (地狱魔匣) upgrades, boss Demonic Remains, CR boost, and save persistence', () => {
+  const roster = createRosterState('barbarian', 'gloamSanctum')
+  const profile = roster.characters.barbarian
+  profile.gold = 1000
+  const baseCr = computeHeroPowerScore(profile)
+
+  // Defeat Gloam Sanctum & Cinder Vault bosses -> gain Scoria & auto-socket Demonic Remains
+  const drop1 = grantBossHelliquaryDrop(profile, 'gloamSanctum')
+  assert.equal(drop1.unlockedRemain?.id, 'wardenHorn')
+  assert.ok(drop1.scoriaGained >= 16)
+  const drop2 = grantBossHelliquaryDrop(profile, 'cinderVault')
+  assert.equal(drop2.unlockedRemain?.id, 'colossusCore')
+
+  // Upgrade Helliquary Lv.1 -> Lv.2
+  const upg = upgradeHelliquary(profile)
+  assert.equal(upg.ok, true)
+  assert.equal(upg.newLevel, 2)
+
+  const bonuses = getHelliquaryBonuses(profile)
+  assert.ok(bonuses.combatRating >= 14 + 22 + 38)
+  const boostedCr = computeHeroPowerScore(profile)
+  assert.ok(boostedCr > baseCr + 80, `Helliquary must noticeably raise Combat Rating (${baseCr} -> ${boostedCr})`)
+
+  // Toggle unsocket & re-socket
+  const unsocket = toggleSocketDemonicRemain(profile, 'wardenHorn')
+  assert.equal(unsocket.ok, true)
+  assert.equal(unsocket.socketed, false)
+  const resocket = toggleSocketDemonicRemain(profile, 'wardenHorn')
+  assert.equal(resocket.ok, true)
+  assert.equal(resocket.socketed, true)
+
+  // Save/reload persistence
+  const env = createSaveEnvelope(roster)
+  const parsed = parseSave(env)
+  assert.equal(parsed.ok, true)
+  if (parsed.ok) {
+    const reloaded = parsed.roster.characters.barbarian
+    assert.equal(reloaded.helliquary?.level, 2)
+    assert.equal(reloaded.helliquary?.socketedRemains.includes('wardenHorn'), true)
+    assert.equal(reloaded.helliquary?.socketedRemains.includes('colossusCore'), true)
+  }
+})
+
+test('Diablo Immortal V3 3-Branch Paragon Trees modify combat/loot stats and persist across saves', () => {
+  const roster = createRosterState('wizard', 'gloamSanctum')
+  const profile = roster.characters.wizard
+
+  const vanqStats = computeDerivedStats(
+    profile.progression.level,
+    profile.inventory.equipment,
+    profile.classId,
+    profile.talents,
+    profile.gems,
+    undefined,
+    profile.skillRune,
+    { paragonTree: 'vanquisher' },
+  )
+  const survStats = computeDerivedStats(
+    profile.progression.level,
+    profile.inventory.equipment,
+    profile.classId,
+    profile.talents,
+    profile.gems,
+    undefined,
+    profile.skillRune,
+    { paragonTree: 'survivor' },
+  )
+  assert.ok(vanqStats.damagePercent > survStats.damagePercent, 'Vanquisher must deal more damage than Survivor')
+  assert.ok(survStats.maxHealth > vanqStats.maxHealth + 50, 'Survivor must grant higher max health')
+
+  profile.activeParagonTree = 'treasureHunter'
+  const th = getParagonTree(profile.activeParagonTree)
+  assert.ok(th.goldMultiplier > 1.3 && th.xpMultiplier > 1.2 && th.legendaryBonusChance > 0.1)
+
+  const env = createSaveEnvelope(roster)
+  const parsed = parseSave(env)
+  assert.equal(parsed.ok, true)
+  if (parsed.ok) {
+    assert.equal(parsed.roster.characters.wizard.activeParagonTree, 'treasureHunter')
+  }
 })

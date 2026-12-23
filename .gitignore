@@ -36,6 +36,7 @@ dist-ssr
 # Installed assistant skill checkout; it is a separate nested Git repository
 .github/skills/guizang-game-skill/
 
-# Python bytecode caches from Blender scripts
+# Python bytecode caches & local Cycles preview renders from Blender scripts
 __pycache__/
 *.pyc
+scripts/_blender_previews/

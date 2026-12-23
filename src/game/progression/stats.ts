@@ -9,6 +9,9 @@ import { computeEquipmentSetBonuses } from './setBonus'
 import type { RunBlessingTotals } from './blessings'
 import { SKILL_RUNES, isSkillRuneValidForClass } from './skillRunes'
 import type { SkillRuneId } from './skillRunes'
+import type { HelliquaryBonuses } from './helliquary'
+import { getParagonTree } from './paragonTrees'
+import type { ParagonTreeId } from './paragonTrees'
 import { EQUIPMENT_SLOTS, STAT_KEYS, getItemStatTotals } from '../loot/items'
 import type { EquipmentSlot, ItemInstance, StatKey } from '../loot/items'
 
@@ -30,7 +33,12 @@ export interface DerivedStats {
   seepingFangRank: number
 }
 
-/** The single derived-stat calculation: class base + level + equipped gear + talents + legendary gems. */
+export interface DerivedEndgameBonuses {
+  helliquary?: Readonly<HelliquaryBonuses> | null
+  paragonTree?: ParagonTreeId | null
+}
+
+/** The single derived-stat calculation: class base + level + equipped gear + talents + legendary gems + helliquary + paragon. */
 export function computeDerivedStats(
   level: number,
   equipment: Readonly<Record<EquipmentSlot, ItemInstance | null>>,
@@ -39,6 +47,7 @@ export function computeDerivedStats(
   gems?: Readonly<GemLoadoutState>,
   blessings?: Readonly<RunBlessingTotals>,
   skillRune?: SkillRuneId | null,
+  endgame?: DerivedEndgameBonuses,
 ): DerivedStats {
   const levelsAboveOne = Math.max(0, level - 1)
   const totals: Record<StatKey, number> = {
@@ -60,6 +69,8 @@ export function computeDerivedStats(
   const runeBonuses = isSkillRuneValidForClass(classId, skillRune)
     ? SKILL_RUNES[skillRune].bonuses
     : {}
+  const helliquary = endgame?.helliquary ?? null
+  const paragon = endgame?.paragonTree ? getParagonTree(endgame.paragonTree) : null
 
   const damagePercent = levelsAboveOne * LEVEL_BONUSES.damagePercentPerLevel
     + totals.damagePercent
@@ -68,6 +79,8 @@ export function computeDerivedStats(
     + setBonuses.damagePercent
     + (blessings?.damagePercent ?? 0)
     + (runeBonuses.damagePercent ?? 0)
+    + Math.round(helliquary?.damagePercent ?? 0)
+    + (paragon?.damagePercentBonus ?? 0)
   const cooldownReduction = Math.min(
     50,
     talentBonuses.cooldownReduction
@@ -88,8 +101,14 @@ export function computeDerivedStats(
       + gemBonuses.maxHealth
       + setBonuses.maxHealth
       + (blessings?.maxHealth ?? 0)
-      + (runeBonuses.maxHealth ?? 0),
-    attackPower: totals.attackPower + talentBonuses.attackPower + gemBonuses.attackPower,
+      + (runeBonuses.maxHealth ?? 0)
+      + (helliquary?.maxHealth ?? 0)
+      + (paragon?.maxHealthBonus ?? 0),
+    attackPower: totals.attackPower
+      + talentBonuses.attackPower
+      + gemBonuses.attackPower
+      + (helliquary?.attackPower ?? 0)
+      + (paragon?.attackPowerBonus ?? 0),
     damagePercent,
     damageMultiplier: 1 + damagePercent / 100,
     critChance: Math.min(
@@ -100,14 +119,17 @@ export function computeDerivedStats(
         + gemBonuses.critChance
         + setBonuses.critChance
         + (blessings?.critChance ?? 0)
-        + (runeBonuses.critChance ?? 0),
+        + (runeBonuses.critChance ?? 0)
+        + (helliquary?.critChance ?? 0)
+        + (paragon?.critChanceBonus ?? 0),
     ),
     lifeOnKill: totals.lifeOnKill
       + talentBonuses.lifeOnKill
       + gemBonuses.lifeOnKill
       + setBonuses.lifeOnKill
       + (blessings?.lifeOnKill ?? 0)
-      + (runeBonuses.lifeOnKill ?? 0),
+      + (runeBonuses.lifeOnKill ?? 0)
+      + (paragon?.lifeOnKillBonus ?? 0),
     cooldownReduction,
     moveSpeedPercent,
     moveSpeedMultiplier: 1 + moveSpeedPercent / 100,

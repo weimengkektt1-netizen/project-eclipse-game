@@ -237,7 +237,7 @@ def _synthesize_maps(preset, res=192):
 
 
 def make_pbr_mat(name, preset, tint=(1.0, 1.0, 1.0), metallic_override=None, roughness_scale=1.0,
-                 emission=None, emission_strength=0.0, res=192):
+                 emission=None, emission_strength=0.0, res=256):
     """Builds a Blender Principled BSDF material with packed Albedo + Roughness + Normal images."""
     albedo, rough_rgb, normal, default_metal = _synthesize_maps(preset, res=res)
     albedo[..., 0] = np.clip(albedo[..., 0] * tint[0], 0.0, 1.0)
