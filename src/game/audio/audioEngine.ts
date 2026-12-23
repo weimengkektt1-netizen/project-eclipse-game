@@ -17,6 +17,12 @@ export type GameAudioCue =
   | 'boss-enrage-sting'
   | 'parry-glint'
   | 'urn-break'
+  | 'legendary-drop'
+  | 'health-globe'
+  | 'rift-orb'
+  | 'goblin-laugh'
+  | 'essence-extract'
+  | 'waypoint-warp'
 
 export interface AudioSettings {
   muted: boolean
@@ -411,6 +417,41 @@ export class AudioEngine implements CombatAudioSink {
         this.playNoise(t, 0.14, 1900, 0.2)
         this.playTone(t, 'triangle', 420, 140, 0.11, 0.15)
         this.playTone(t + 0.05, 'sine', 1320, 1760, 0.09, 0.1)
+        return
+      case 'legendary-drop':
+        // Iconic Diablo Immortal soaring orange-beam gong + crystalline chime chord!
+        this.playTone(t, 'sine', 146.83, 144, 0.95, 0.24)
+        this.playTone(t + 0.02, 'triangle', 587.33, 587.33, 0.82, 0.18)
+        this.playTone(t + 0.09, 'sine', 880, 1174.66, 0.72, 0.15)
+        this.playTone(t + 0.17, 'sine', 1760, 1760, 0.64, 0.11)
+        return
+      case 'health-globe':
+        // Warm crimson liquid gulp + vitality shimmer
+        this.playTone(t, 'sine', 290, 520, 0.14, 0.16)
+        this.playTone(t + 0.06, 'triangle', 520, 740, 0.14, 0.11)
+        return
+      case 'rift-orb':
+        // Ethereal purple Elder Rift progress orb chime
+        this.playTone(t, 'sine', 660, 990, 0.18, 0.15)
+        this.playTone(t + 0.05, 'triangle', 990, 1320, 0.16, 0.11)
+        return
+      case 'goblin-laugh':
+        // Mischievous Treasure Goblin giggle + gold coin clink
+        this.playTone(t, 'triangle', 740, 960, 0.09, 0.14)
+        this.playTone(t + 0.11, 'triangle', 840, 1120, 0.09, 0.14)
+        this.playTone(t + 0.22, 'sine', 1620, 2140, 0.11, 0.11)
+        return
+      case 'essence-extract':
+        // Deep Horadric Essence extraction resonance & crystalline seal
+        this.playTone(t, 'sawtooth', 165, 330, 0.42, 0.14)
+        this.playTone(t + 0.08, 'sine', 523.25, 1046.5, 0.48, 0.15)
+        this.playTone(t + 0.18, 'triangle', 783.99, 1567.98, 0.36, 0.11)
+        return
+      case 'waypoint-warp':
+        // Swirling Sanctuary Waypoint portal teleportation whoosh
+        this.playNoise(t, 0.32, 1600, 0.18)
+        this.playTone(t, 'sine', 220, 660, 0.36, 0.16)
+        this.playTone(t + 0.1, 'triangle', 440, 880, 0.3, 0.12)
         return
     }
   }

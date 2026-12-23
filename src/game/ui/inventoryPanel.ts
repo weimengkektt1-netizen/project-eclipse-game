@@ -12,7 +12,9 @@ import {
 } from '../loot/items'
 import type { EquipmentSlot, ItemInstance } from '../loot/items'
 import { getGearVisualSpec, resolveItemVisualId } from '../loot/gearVisuals'
-import { getLegendaryPowerForItem } from '../loot/legendaryPowers'
+import { getLegendaryPowerForItem, LEGENDARY_POWERS } from '../loot/legendaryPowers'
+import type { LegendaryPowerId } from '../loot/legendaryPowers'
+import { ensureEssenceLibrary, getAllPowersForSlot } from '../progression/essenceTransfer'
 import { getXpProgress } from '../progression/progression'
 import { REFORGE_GOLD_COST, TRANSMUTE_RARE_COUNT, computeHeroPowerScore, scoreItemPower } from '../progression/forge'
 import { HERO_TRANSMOGS, HERO_TRANSMOG_IDS } from '../progression/reliquary'
@@ -63,7 +65,7 @@ import { createHeroShowcase } from './heroPreviewCanvas'
 import type { CharacterProfile } from '../profile/profile'
 import type { PlayerClassId } from '../simulation/types'
 
-export type CharacterModalTab = 'bag' | 'skills' | 'talents' | 'gems' | 'bounties'
+export type CharacterModalTab = 'bag' | 'essence' | 'skills' | 'talents' | 'gems' | 'bounties'
 
 export interface InventoryPanelCallbacks {
   onEquip(id: string): void
@@ -71,6 +73,8 @@ export interface InventoryPanelCallbacks {
   onUpgrade(id: string): void
   onReforge(id: string): void
   onSalvage(id: string): void
+  onExtractEssence?(id: string): void
+  onInheritEssence?(slot: EquipmentSlot, powerId: LegendaryPowerId | null): void
   onToggleLock?(id: string): void
   onBatchSalvageLow(): void
   onTransmuteRares?(): void
@@ -153,6 +157,7 @@ export function createInventoryPanel(
         </div>
         <div class="inventory-tabs" role="tablist">
           <button class="inventory-tab is-active" type="button" data-action="tab" data-tab="bag">装备 <kbd>I</kbd></button>
+          <button class="inventory-tab" type="button" data-action="tab" data-tab="essence" data-essence-tab>精华</button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="skills">技能 <kbd>K</kbd></button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="talents" data-talent-tab>天赋 <kbd>T</kbd></button>
           <button class="inventory-tab" type="button" data-action="tab" data-tab="gems" data-gems-tab>宝石 <kbd>G</kbd></button>
@@ -188,6 +193,15 @@ export function createInventoryPanel(
           <div class="inventory-grid" data-grid></div>
         </div>
         <div class="inventory-column inventory-detail" data-detail></div>
+      </div>
+      <div class="essence-body" data-essence-view hidden>
+        <div class="talent-toolbar">
+          <div class="talent-points-info">
+            <strong data-essence-heading>传奇精华萃取与继承 · Essence Transfer</strong>
+            <span>萃取行囊中的传奇装备永久收录异能，随后可随时免费将已解锁精华继承至当前装备，自由切换构筑！</span>
+          </div>
+        </div>
+        <div class="essence-slots-grid" data-essence-grid></div>
       </div>
       <div class="skills-body" data-skills-view hidden>
         <div class="skills-toolbar">
@@ -283,6 +297,10 @@ export function createInventoryPanel(
   const xpFill = query('[data-xp-fill]')
   const goldDisplay = query('[data-gold-display]')
   const bagView = query('[data-bag-view]')
+  const essenceView = query('[data-essence-view]')
+  const essenceTabButton = query<HTMLButtonElement>('[data-essence-tab]')
+  const essenceHeading = query('[data-essence-heading]')
+  const essenceGrid = query('[data-essence-grid]')
   const skillsView = query('[data-skills-view]')
   const skillsHeading = query('[data-skills-heading]')
   const skillsMeta = query('[data-skills-meta]')
@@ -495,6 +513,20 @@ export function createInventoryPanel(
           callbacks.onToggleLock?.(id)
         }
         break
+      case 'extractEssence':
+        if (id) {
+          if (selectedId === id) selectedId = null
+          callbacks.onExtractEssence?.(id)
+        }
+        break
+      case 'inheritEssence': {
+        const slot = target.dataset.slot as EquipmentSlot | undefined
+        const rawPower = target.dataset.powerId
+        if (slot) {
+          callbacks.onInheritEssence?.(slot, rawPower ? (rawPower as LegendaryPowerId) : null)
+        }
+        break
+      }
       case 'salvage':
         if (!id) break
         if (pendingDiscardId === id) {
@@ -623,14 +655,84 @@ export function createInventoryPanel(
     bountiesTabButton.innerHTML = totalBountyBadges > 0
       ? `悬赏 <em class="talent-tab-badge">!${totalBountyBadges}</em> <kbd>B</kbd>`
       : `悬赏 <kbd>B</kbd>`
+    const essenceLib = profile.essenceLibrary ?? { extracted: { weapon: [], armor: [], amulet: [] }, inherited: {} }
+    const totalExtracted = EQUIPMENT_SLOTS.reduce((acc, s) => acc + (essenceLib.extracted[s]?.length ?? 0), 0)
+    const totalPossibleEssences = Object.keys(LEGENDARY_POWERS).length
+    essenceTabButton.innerHTML = totalExtracted > 0
+      ? `精华 <em class="gem-tab-badge">${totalExtracted}/${totalPossibleEssences}</em>`
+      : '精华'
     for (const btn of tabButtons) {
       btn.classList.toggle('is-active', btn.dataset.tab === activeTab)
     }
     bagView.hidden = activeTab !== 'bag'
+    essenceView.hidden = activeTab !== 'essence'
     skillsView.hidden = activeTab !== 'skills'
     talentView.hidden = activeTab !== 'talents'
     gemsView.hidden = activeTab !== 'gems'
     bountiesView.hidden = activeTab !== 'bounties'
+
+    // Render Diablo Immortal Essence Transfer tab
+    if (activeTab === 'essence') {
+      const lib = ensureEssenceLibrary(profile as CharacterProfile)
+      essenceHeading.textContent = `传奇精华库 · 已萃取 ${totalExtracted} / ${totalPossibleEssences} 种异能`
+      essenceGrid.replaceChildren(...EQUIPMENT_SLOTS.map((slot) => {
+        const col = document.createElement('section')
+        col.className = 'essence-slot-card'
+        const eq = inventory.equipment[slot]
+        const inheritedId = lib.inherited[slot]
+        const innatePower = eq ? getLegendaryPowerForItem(eq) : null
+        const header = document.createElement('div')
+        header.className = 'essence-slot-head'
+        header.innerHTML = `
+          <strong>${SLOT_SHORT[slot]}精华槽</strong>
+          <span>${eq ? `已穿戴：${eq.name}` : '未穿戴装备'}${inheritedId ? ` · 当前继承「${LEGENDARY_POWERS[inheritedId].zhName}」` : innatePower ? ` · 原生「${innatePower.zhName}」` : ''}</span>
+        `
+        col.append(header)
+
+        // Extractable legendaries in bag for this slot
+        const extractables = inventory.items.filter((it) => {
+          const p = getLegendaryPowerForItem(it)
+          return it.slot === slot && p && !it.locked && !lib.extracted[slot].includes(p.id)
+        })
+        if (extractables.length > 0) {
+          const extractRow = document.createElement('div')
+          extractRow.className = 'essence-extract-row'
+          for (const donor of extractables) {
+            const p = getLegendaryPowerForItem(donor)!
+            const btn = document.createElement('button')
+            btn.type = 'button'
+            btn.className = 'diablo-gold-btn essence-extract-btn'
+            btn.dataset.action = 'extractEssence'
+            btn.dataset.itemId = donor.id
+            btn.textContent = `✦ 萃取「${p.zhName}」（消耗 ${donor.name}）`
+            extractRow.append(btn)
+          }
+          col.append(extractRow)
+        }
+
+        const list = document.createElement('div')
+        list.className = 'essence-power-list'
+        for (const pId of getAllPowersForSlot(slot)) {
+          const def = LEGENDARY_POWERS[pId]
+          const unlocked = lib.extracted[slot].includes(pId)
+          const active = inheritedId === pId
+          const row = document.createElement('div')
+          row.className = `essence-power-item${unlocked ? ' is-unlocked' : ' is-locked'}${active ? ' is-inherited' : ''}`
+          row.innerHTML = `
+            <div>
+              <strong>${unlocked ? '✦' : '🔒'} ${def.zhName}</strong>
+              <p>${def.summary}</p>
+            </div>
+            ${unlocked
+              ? `<button type="button" class="${active ? 'inventory-button inventory-button-quiet' : 'diablo-gold-btn'}" data-action="inheritEssence" data-slot="${slot}" data-power-id="${active ? '' : pId}" ${!eq ? 'disabled' : ''}>${active ? '还原原异能' : '免费继承'}</button>`
+              : '<span class="essence-locked-tag">掉落传奇后萃取</span>'}
+          `
+          list.append(row)
+        }
+        col.append(list)
+        return col
+      }))
+    }
 
     // Render Legendary Gems tab
     craftGemButton.disabled = profile.gold < GEM_CRAFT_COST
@@ -1090,10 +1192,17 @@ export function createInventoryPanel(
     if (!isEquipped) {
       const equipped = inventory.equipment[item.slot]
       const delta = compareWithEquipped(item, equipped)
+      const crDiff = scoreItemPower(item) - (equipped ? scoreItemPower(equipped) : 0)
       const compare = document.createElement('div')
       compare.className = 'inventory-compare'
       const heading = document.createElement('span')
-      heading.textContent = equipped ? `对比已穿戴 · ${equipped.name}` : '对比空槽位'
+      heading.className = 'compare-cr-head'
+      const crSpan = crDiff === 0
+        ? '<em class="cr-same">战力持平</em>'
+        : crDiff > 0
+          ? `<em class="is-gain">▲ +${crDiff} 战力 CR</em>`
+          : `<em class="is-loss">▼ ${crDiff} 战力 CR</em>`
+      heading.innerHTML = `${equipped ? `对比已穿戴 · ${equipped.name}` : '对比空槽位'} · ${crSpan}`
       compare.append(heading)
       for (const stat of STAT_KEYS) {
         if (delta[stat] === 0) continue
@@ -1104,7 +1213,7 @@ export function createInventoryPanel(
       }
       if (compare.children.length === 1) {
         const same = document.createElement('span')
-        same.textContent = '属性无变化'
+        same.textContent = '基础属性无变化'
         compare.append(same)
       }
       nodes.push(compare)
@@ -1163,6 +1272,22 @@ export function createInventoryPanel(
     actions.append(lockBtn)
 
     if (!isEquipped) {
+      if (legPower) {
+        const extractedList = profile.essenceLibrary?.extracted?.[item.slot] ?? []
+        const alreadyKnown = extractedList.includes(legPower.id)
+        const extractBtn = document.createElement('button')
+        extractBtn.type = 'button'
+        extractBtn.className = 'inventory-button inventory-button-essence'
+        extractBtn.dataset.action = 'extractEssence'
+        extractBtn.dataset.itemId = item.id
+        extractBtn.disabled = Boolean(item.locked) || alreadyKnown
+        extractBtn.textContent = alreadyKnown
+          ? `✦ 精华已收录 (${legPower.zhName})`
+          : item.locked
+            ? '解锁后可萃取精华'
+            : `✦ 萃取精华 (${legPower.zhName})`
+        actions.append(extractBtn)
+      }
       const salvageValue = getSalvageGoldValue(item)
       const salvage = document.createElement('button')
       salvage.type = 'button'

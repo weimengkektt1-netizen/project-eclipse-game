@@ -33,6 +33,10 @@ import { DAILY_TRIAL_DAYS, createDailyTrialState } from '../progression/dailyTri
 import type { DailyTrialState } from '../progression/dailyTrial'
 import { BESTIARY_IDS, createBestiaryState } from '../progression/bestiary'
 import type { BestiaryEntryId, BestiaryState } from '../progression/bestiary'
+import { createEmptyEssenceLibrary } from '../progression/essenceTransfer'
+import type { EssenceLibraryState } from '../progression/essenceTransfer'
+import { LEGENDARY_POWERS } from '../loot/legendaryPowers'
+import type { LegendaryPowerId } from '../loot/legendaryPowers'
 import { isSkillRuneValidForClass } from '../progression/skillRunes'
 import type { SkillRuneId } from '../progression/skillRunes'
 import {
@@ -270,6 +274,7 @@ export function validateProfile(raw: unknown, expectedClassId?: PlayerClassId): 
       : null,
     dailyTrial: parseDailyTrial(raw.dailyTrial),
     bestiary: parseBestiary(raw.bestiary),
+    essenceLibrary: parseEssenceLibrary(raw.essenceLibrary),
     dungeon: {
       clears: isNonNegativeInteger(dungeonRaw.clears) ? dungeonRaw.clears : 0,
       defeats: isNonNegativeInteger(dungeonRaw.defeats) ? dungeonRaw.defeats : 0,
@@ -524,6 +529,37 @@ function parseBestiary(raw: unknown): BestiaryState {
     }
   }
   return { kills, claimed: [...claimedSet] }
+}
+
+function parseEssenceLibrary(raw: unknown): EssenceLibraryState {
+  const base = createEmptyEssenceLibrary()
+  if (!isRecord(raw)) return base
+  if (isRecord(raw.extracted)) {
+    for (const slot of EQUIPMENT_SLOTS) {
+      const list = raw.extracted[slot]
+      if (!Array.isArray(list)) continue
+      const seen = new Set<LegendaryPowerId>()
+      for (const entry of list) {
+        if (typeof entry === 'string') {
+          const def = LEGENDARY_POWERS[entry as LegendaryPowerId]
+          if (def && def.slot === slot) seen.add(entry as LegendaryPowerId)
+        }
+      }
+      base.extracted[slot] = [...seen]
+    }
+  }
+  if (isRecord(raw.inherited)) {
+    for (const slot of EQUIPMENT_SLOTS) {
+      const entry = raw.inherited[slot]
+      if (typeof entry === 'string') {
+        const def = LEGENDARY_POWERS[entry as LegendaryPowerId]
+        if (def && def.slot === slot && base.extracted[slot].includes(entry as LegendaryPowerId)) {
+          base.inherited[slot] = entry as LegendaryPowerId
+        }
+      }
+    }
+  }
+  return base
 }
 
 function parseRenderQuality(raw: unknown): RenderQualityPreset {

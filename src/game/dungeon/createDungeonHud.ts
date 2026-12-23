@@ -2,6 +2,13 @@ import type { BossAttackType, GameState } from '../simulation/types'
 import { getDungeonRoute } from './dungeonRoutes'
 import type { DungeonState } from './types'
 
+export interface DungeonHudExtras {
+  respawn?: { nextSeconds: number; activeAmbient: number; maxAmbient: number } | null
+  combatRating?: number
+  riftProgress?: { floor: number; pct: number; crestLabel: string; guardianActive: boolean } | null
+  worldEventText?: string | null
+}
+
 export interface DungeonHud {
   element: HTMLElement
   update(
@@ -9,6 +16,7 @@ export interface DungeonHud {
     dungeon: Readonly<DungeonState>,
     runElapsedSeconds?: number,
     respawnInfo?: { nextSeconds: number; activeAmbient: number; maxAmbient: number },
+    extras?: DungeonHudExtras,
   ): void
 }
 
@@ -30,12 +38,18 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
     <div class="dungeon-hud-heading">
       <span data-dungeon-name>幽暗圣所</span>
       <span class="dungeon-hud-level" data-dungeon-level>Lv.1 · 炼气期</span>
+      <span class="dungeon-hud-cr" data-dungeon-cr hidden>CR 100</span>
       <span class="dungeon-hud-bloodmoon" data-blood-moon-badge hidden>血月降临</span>
       <span class="dungeon-hud-timer" data-dungeon-timer>00:00</span>
       <span class="dungeon-hud-marker" aria-hidden="true"></span>
     </div>
     <strong class="dungeon-hud-room" data-dungeon-room>沉没圣门</strong>
     <span class="dungeon-hud-objective" data-dungeon-objective>前往灰烬庭院</span>
+    <div class="dungeon-rift-tracker" data-rift-tracker hidden>
+      <div class="dungeon-rift-head"><span data-rift-label>不朽秘境进度</span><strong data-rift-pct>0%</strong></div>
+      <div class="dungeon-rift-bar"><span data-rift-fill></span></div>
+    </div>
+    <span class="dungeon-world-event" data-world-event hidden>✦ 宝藏哥布林现身!</span>
     <span class="dungeon-hud-respawn" data-dungeon-respawn hidden>野外刷新 10s · 0/8</span>
     <div class="expedition-map" data-expedition-map aria-label="秘境进度">
       <span class="exp-node" data-exp-step="0" title="沉没圣门"><i></i><em>圣门</em></span>
@@ -65,10 +79,16 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
 
   const name = requireElement<HTMLElement>(element, '[data-dungeon-name]')
   const levelBadge = requireElement<HTMLElement>(element, '[data-dungeon-level]')
+  const crBadge = requireElement<HTMLElement>(element, '[data-dungeon-cr]')
   const bloodMoonBadge = requireElement<HTMLElement>(element, '[data-blood-moon-badge]')
   const timer = requireElement<HTMLElement>(element, '[data-dungeon-timer]')
   const room = requireElement<HTMLElement>(element, '[data-dungeon-room]')
   const objective = requireElement<HTMLElement>(element, '[data-dungeon-objective]')
+  const riftTracker = requireElement<HTMLElement>(element, '[data-rift-tracker]')
+  const riftLabel = requireElement<HTMLElement>(element, '[data-rift-label]')
+  const riftPct = requireElement<HTMLElement>(element, '[data-rift-pct]')
+  const riftFill = requireElement<HTMLElement>(element, '[data-rift-fill]')
+  const worldEventBadge = requireElement<HTMLElement>(element, '[data-world-event]')
   const respawnBadge = requireElement<HTMLElement>(element, '[data-dungeon-respawn]')
   const expNodes = Array.from(element.querySelectorAll<HTMLElement>('[data-exp-step]'))
   const bossHud = requireElement<HTMLElement>(element, '[data-boss-hud]')
@@ -81,15 +101,38 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
 
   return {
     element,
-    update(game, dungeon, runElapsedSeconds = 0, respawnInfo) {
+    update(game, dungeon, runElapsedSeconds = 0, respawnInfo, extras) {
       const route = getDungeonRoute(dungeon.id)
       name.textContent = route.zhName
       levelBadge.textContent = `Lv.${route.fixedLevel} · ${route.realmLabel}`
+      if (typeof extras?.combatRating === 'number') {
+        crBadge.hidden = false
+        crBadge.textContent = `战力 ${extras.combatRating}`
+      } else {
+        crBadge.hidden = true
+      }
       bloodMoonBadge.hidden = !dungeon.bloodMoon
       element.dataset.bloodMoon = String(dungeon.bloodMoon)
       timer.textContent = formatRunTime(runElapsedSeconds)
       room.textContent = `${route.zhRooms[dungeon.phase]} · ${route.mapSizeLabel}`
-      objective.textContent = getObjective(game, dungeon)
+      objective.textContent = `◆ ${getObjective(game, dungeon)}`
+      if (extras?.riftProgress) {
+        riftTracker.hidden = false
+        riftLabel.textContent = extras.riftProgress.guardianActive
+          ? `不朽秘境 第 ${extras.riftProgress.floor} 层 · 守护者降临!`
+          : `不朽秘境 第 ${extras.riftProgress.floor} 层 · ${extras.riftProgress.crestLabel}`
+        riftPct.textContent = `${Math.round(extras.riftProgress.pct)}%`
+        riftFill.style.transform = `scaleX(${Math.max(0, Math.min(1, extras.riftProgress.pct / 100))})`
+      } else {
+        riftTracker.hidden = true
+      }
+      if (extras?.worldEventText) {
+        worldEventBadge.hidden = false
+        worldEventBadge.textContent = extras.worldEventText
+      } else {
+        worldEventBadge.hidden = true
+        worldEventBadge.textContent = ''
+      }
       if (respawnInfo) {
         respawnBadge.hidden = false
         respawnBadge.textContent = respawnInfo.activeAmbient >= respawnInfo.maxAmbient

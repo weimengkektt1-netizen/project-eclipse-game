@@ -9,6 +9,8 @@ import type { EnemyType, EntityId, GameState } from '../simulation/types'
 import type { DungeonWorldRuntime } from './dungeonWorld'
 import { BLOOD_MOON_MODIFIER, DUNGEON_IDS } from './dungeonRoutes'
 
+export type RiftCrestTier = 'none' | 'rare' | 'legendary'
+
 export interface EndlessRiftState {
   terrain?: ArenaWorld
   active: boolean
@@ -16,6 +18,10 @@ export interface EndlessRiftState {
   waveEntityIds: EntityId[]
   intermissionRemaining: number
   totalFloorsCleared: number
+  /** Diablo Immortal Elder Rift Crest modifier & 0..100% Progress Orb meter */
+  crestTier: RiftCrestTier
+  riftProgress: number
+  guardianSpawned: boolean
 }
 
 export function createEndlessRiftState(): EndlessRiftState {
@@ -25,6 +31,9 @@ export function createEndlessRiftState(): EndlessRiftState {
     waveEntityIds: [],
     intermissionRemaining: 0,
     totalFloorsCleared: 0,
+    crestTier: 'none',
+    riftProgress: 0,
+    guardianSpawned: false,
   }
 }
 
@@ -35,6 +44,15 @@ export function resetEndlessRiftState(state: EndlessRiftState): void {
   state.waveEntityIds.length = 0
   state.intermissionRemaining = 0
   state.totalFloorsCleared = 0
+  state.crestTier = 'none'
+  state.riftProgress = 0
+  state.guardianSpawned = false
+}
+
+export function addRiftProgress(state: EndlessRiftState, amount: number): boolean {
+  if (!state.active || state.guardianSpawned) return false
+  state.riftProgress = Math.min(100, Math.max(0, state.riftProgress + amount))
+  return state.riftProgress >= 100
 }
 
 export function getRiftRewardMultipliers(floor: number): {
@@ -55,12 +73,16 @@ export function startEndlessRift(
   rift: EndlessRiftState,
   world: DungeonWorldRuntime,
   bloodMoon: boolean,
+  crestTier: RiftCrestTier = 'none',
 ): void {
   resetEndlessRiftState(rift)
   rift.active = true
   rift.terrain = world.collisionWorld
   rift.floor = 1
-  // Open all gates so the entire cathedral becomes a grand Endless Arena
+  rift.crestTier = crestTier
+  rift.riftProgress = 0
+  rift.guardianSpawned = false
+  // Open all gates so the entire cathedral becomes a grand Elder Rift Arena
   world.openGate('combatGate')
   world.openGate('bossGate')
   world.openGate('exitGate')
@@ -84,9 +106,11 @@ export function spawnRiftFloor(
   const px = player.components.transform.position.x
   const pz = player.components.transform.position.z
   const hpMult = (1 + (rift.floor - 1) * 0.2) * (bloodMoon ? BLOOD_MOON_MODIFIER.enemyHealthMultiplier : 1)
-  const isGuardianFloor = rift.floor % 3 === 0
+  const isGuardianFloor = rift.floor % 3 === 0 || (rift.riftProgress >= 100 && !rift.guardianSpawned)
 
   if (isGuardianFloor) {
+    rift.guardianSpawned = true
+    rift.riftProgress = 100
     const bossId = allocateEntityId(game)
     const bz = pz > 0 ? -5.5 : 5.5
     const route = DUNGEON_IDS[(rift.floor / 3 - 1) % DUNGEON_IDS.length]
@@ -146,6 +170,10 @@ export function updateEndlessRift(
   if (rift.intermissionRemaining > 0) {
     rift.intermissionRemaining = Math.max(0, rift.intermissionRemaining - Math.max(0, deltaSeconds))
     if (rift.intermissionRemaining === 0) {
+      if (rift.guardianSpawned) {
+        rift.guardianSpawned = false
+        rift.riftProgress = 0
+      }
       rift.floor += 1
       spawnRiftFloor(game, rift, bloodMoon)
       return { floorCleared: null, nextFloorSpawned: rift.floor }

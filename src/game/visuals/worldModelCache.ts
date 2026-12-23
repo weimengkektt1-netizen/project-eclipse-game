@@ -127,6 +127,12 @@ export async function loadBossBlenderModel(type: BossType): Promise<Group | null
   return cloneWithFreshMaterials(template, true)
 }
 
+export async function loadTreasureGoblinModel(): Promise<Group | null> {
+  const template = await loadCachedTemplate('models/enemies/treasureGoblin.glb')
+  if (!template) return null
+  return cloneWithFreshMaterials(template, true)
+}
+
 export interface BlenderCreatureTintEntry {
   material: MeshStandardMaterial
   baseEmissive: Color

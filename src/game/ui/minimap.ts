@@ -22,6 +22,8 @@ export interface MinimapExtras {
   showMerchant?: boolean
   showCamp?: boolean
   endlessRiftActive?: boolean
+  goblinPos?: { x: number; z: number } | null
+  cursedChestPos?: { x: number; z: number; triggered: boolean } | null
 }
 
 export interface TacticalMinimap {
@@ -42,19 +44,32 @@ const CANVAS_H = 128
  * Diablo Immortal style tactical corner minimap rendered on a lightweight 2D canvas
  * (zero extra WebGL draw calls) with Shrines, Ritual Beacon, Merchant Camp, and Elite Affix pings.
  */
-export function createTacticalMinimap(container: HTMLElement, world: ArenaWorld): TacticalMinimap {
+export function createTacticalMinimap(
+  container: HTMLElement,
+  world: ArenaWorld,
+  onOpenWorldMap?: () => void,
+): TacticalMinimap {
   const panel = document.createElement('section')
   panel.className = 'minimap-panel'
   panel.setAttribute('aria-label', '秘境战术小地图')
   panel.innerHTML = `
     <div class="minimap-header"><span data-minimap-title>秘境雷达</span><em data-minimap-foes>0 敌</em></div>
-    <canvas class="minimap-canvas" width="${CANVAS_W}" height="${CANVAS_H}"></canvas>
+    <canvas class="minimap-canvas" width="${CANVAS_W}" height="${CANVAS_H}" title="点击打开世界大地图 [M]"></canvas>
+    <button class="minimap-world-btn" type="button" data-open-world-map>✦ 世界地图 <kbd>M</kbd></button>
   `
   container.append(panel)
 
   const canvas = panel.querySelector<HTMLCanvasElement>('.minimap-canvas')!
   const titleLabel = panel.querySelector<HTMLElement>('[data-minimap-title]')!
   const foesLabel = panel.querySelector<HTMLElement>('[data-minimap-foes]')!
+  const worldMapBtn = panel.querySelector<HTMLButtonElement>('[data-open-world-map]')!
+  const handleWorldMapClick = (): void => { onOpenWorldMap?.() }
+  worldMapBtn.hidden = !onOpenWorldMap
+  if (onOpenWorldMap) {
+    worldMapBtn.addEventListener('click', handleWorldMapClick)
+    canvas.addEventListener('click', handleWorldMapClick)
+    canvas.style.cursor = 'pointer'
+  }
   const ctx = canvas.getContext('2d')
 
   const pad = 8
@@ -236,20 +251,63 @@ export function createTacticalMinimap(container: HTMLElement, world: ArenaWorld)
         ctx.fill()
       }
 
-      // Ground loot drops
+      // Ground loot drops (Diablo Immortal golden ★ star for Legendary drops!)
       for (const drop of drops) {
         const x = mapX(drop.x)
         const y = mapZ(drop.z)
-        ctx.fillStyle = drop.item.rarity === 'legendary'
-          ? '#ff9338'
-          : drop.item.rarity === 'rare'
+        if (drop.item.rarity === 'legendary') {
+          ctx.fillStyle = '#ff9824'
+          ctx.strokeStyle = '#fff3c4'
+          ctx.lineWidth = 0.8
+          ctx.beginPath()
+          for (let k = 0; k < 5; k += 1) {
+            const aOut = (k / 5) * Math.PI * 2 - Math.PI / 2
+            const aIn = aOut + Math.PI / 5
+            const ox = x + Math.cos(aOut) * 5.2
+            const oy = y + Math.sin(aOut) * 5.2
+            const ix = x + Math.cos(aIn) * 2.2
+            const iy = y + Math.sin(aIn) * 2.2
+            if (k === 0) ctx.moveTo(ox, oy)
+            else ctx.lineTo(ox, oy)
+            ctx.lineTo(ix, iy)
+          }
+          ctx.closePath()
+          ctx.fill()
+          ctx.stroke()
+        } else {
+          ctx.fillStyle = drop.item.rarity === 'rare'
             ? '#f5c75c'
             : drop.item.rarity === 'magic'
               ? '#6fa6e0'
               : '#cfc8bb'
+          ctx.beginPath()
+          ctx.arc(x, y, 2.2, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+
+      // Dynamic World Event markers (Treasure Goblin gold coin / Cursed Chest crimson diamond)
+      if (extras?.goblinPos) {
+        const gx = mapX(extras.goblinPos.x)
+        const gy = mapZ(extras.goblinPos.z)
+        ctx.fillStyle = '#ffe052'
+        ctx.strokeStyle = '#ff6a18'
+        ctx.lineWidth = 1.4
         ctx.beginPath()
-        ctx.arc(x, y, drop.item.rarity === 'legendary' ? 3.4 : 2.1, 0, Math.PI * 2)
+        ctx.arc(gx, gy, 4.6, 0, Math.PI * 2)
         ctx.fill()
+        ctx.stroke()
+      }
+      if (extras?.cursedChestPos) {
+        const cx = mapX(extras.cursedChestPos.x)
+        const cy = mapZ(extras.cursedChestPos.z)
+        ctx.fillStyle = extras.cursedChestPos.triggered ? '#ff3848' : '#d84cff'
+        ctx.strokeStyle = '#ffe6a0'
+        ctx.lineWidth = 1.1
+        ctx.beginPath()
+        ctx.rect(cx - 3.6, cy - 3.6, 7.2, 7.2)
+        ctx.fill()
+        ctx.stroke()
       }
 
       // Live hostiles
@@ -314,6 +372,8 @@ export function createTacticalMinimap(container: HTMLElement, world: ArenaWorld)
       ctx.restore()
     },
     dispose() {
+      worldMapBtn.removeEventListener('click', handleWorldMapClick)
+      canvas.removeEventListener('click', handleWorldMapClick)
       panel.remove()
     },
   }

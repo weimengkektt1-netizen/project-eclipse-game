@@ -20,6 +20,8 @@ import { createDailyTrialState } from '../progression/dailyTrial'
 import type { DailyTrialState } from '../progression/dailyTrial'
 import { createBestiaryState } from '../progression/bestiary'
 import type { BestiaryState } from '../progression/bestiary'
+import { createEmptyEssenceLibrary } from '../progression/essenceTransfer'
+import type { EssenceLibraryState } from '../progression/essenceTransfer'
 import type { SkillRuneId } from '../progression/skillRunes'
 import type { DungeonId, DungeonPhase } from '../dungeon/types'
 import type { PlayerClassId } from '../simulation/types'
@@ -75,6 +77,8 @@ export interface CharacterProfile {
   dailyTrial?: DailyTrialState
   /** Sanctum Bestiary kill counts & tactical mastery claims. */
   bestiary?: BestiaryState
+  /** Diablo Immortal Legendary Essence Transfer library & inherited slot overrides. */
+  essenceLibrary?: EssenceLibraryState
   dungeon: {
     clears: number
     defeats: number
@@ -109,6 +113,7 @@ export function createCharacterProfile(classId: PlayerClassId = 'barbarian'): Ch
     skillRune: null,
     dailyTrial: createDailyTrialState(),
     bestiary: createBestiaryState(),
+    essenceLibrary: createEmptyEssenceLibrary(),
     dungeon: { clears: 0, defeats: 0, furthestCheckpoint: 'none', fastestClearSeconds: null, bestRiftFloor: 0 },
     settings: { showTelemetry: false, renderQuality: 'balanced', audio: { ...DEFAULT_AUDIO_SETTINGS } },
   }

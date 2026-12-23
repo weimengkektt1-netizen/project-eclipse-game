@@ -1,4 +1,5 @@
 import { DUNGEON_IDS, getDungeonRoute } from '../dungeon/dungeonRoutes'
+import type { RiftCrestTier } from '../dungeon/endlessRift'
 import type { DungeonId } from '../dungeon/types'
 
 export interface WaystoneOverlayView {
@@ -6,12 +7,13 @@ export interface WaystoneOverlayView {
   bloodMoon: boolean
   bestRiftFloor: number
   clears: number
+  reliquaryKeys?: number
 }
 
 export interface WaystoneOverlayCallbacks {
   onSelectDungeon(id: DungeonId): void
   onToggleBloodMoon(enabled: boolean): void
-  onStartEndlessRift(): void
+  onStartEndlessRift(crestTier?: RiftCrestTier): void
   onStartBossRush?(): void
   onOpenChange(open: boolean): void
 }
@@ -88,9 +90,15 @@ export function createWaystoneOverlay(
           <input type="checkbox" data-way-bm />
           <span>血月降临试炼（敌人生命 +40% · 经验/金币 +60% · 传奇掉率 +25%）</span>
         </label>
+        <div class="waystone-crest-bar" role="group" aria-label="不朽秘境钥石选择">
+          <span class="waystone-crest-label" data-crest-keys>不朽秘境钥石槽（持有 0 秘钥）：</span>
+          <button class="waystone-crest-pill is-active" type="button" data-crest-choice="none">无钥石 · 自由刷层</button>
+          <button class="waystone-crest-pill" type="button" data-crest-choice="rare">稀有不朽钥石 (-1 秘钥 · 守护者必掉传奇)</button>
+          <button class="waystone-crest-pill is-legendary" type="button" data-crest-choice="legendary">✦ 传奇不朽钥石 (-2 秘钥 · 传奇宝石+双传奇)</button>
+        </div>
         <div class="waystone-mode-buttons">
           <button class="diablo-gold-btn waystone-rift-btn" type="button" data-way-rift>
-            ✦ 跃迁无尽暗蚀裂隙
+            ✦ 跃迁不朽秘境 (Elder Rift)
           </button>
           <button class="inventory-button waystone-rush-btn" type="button" data-way-rush>
             ⚔ 首领连战 · 三王试炼 (+3 秘钥 · 双传奇)
@@ -105,8 +113,23 @@ export function createWaystoneOverlay(
   const bmInput = overlay.querySelector<HTMLInputElement>('[data-way-bm]')!
   const riftBtn = overlay.querySelector<HTMLButtonElement>('[data-way-rift]')!
   const closeBtn = overlay.querySelector<HTMLButtonElement>('[data-way-close]')!
+  const crestKeysLabel = overlay.querySelector<HTMLElement>('[data-crest-keys]')!
+  const crestButtons = [...overlay.querySelectorAll<HTMLButtonElement>('[data-crest-choice]')]
 
   let isOpen = false
+  let selectedCrest: RiftCrestTier = 'none'
+  let availableKeys = 0
+
+  const syncCrestButtons = (): void => {
+    crestKeysLabel.textContent = `不朽秘境钥石槽（当前持有 ${availableKeys} 把暗蚀秘钥）：`
+    for (const btn of crestButtons) {
+      const choice = btn.dataset.crestChoice as RiftCrestTier
+      const cost = choice === 'legendary' ? 2 : choice === 'rare' ? 1 : 0
+      btn.disabled = availableKeys < cost
+      if (btn.disabled && selectedCrest === choice) selectedCrest = 'none'
+      btn.classList.toggle('is-active', selectedCrest === choice)
+    }
+  }
 
   const setOpen = (open: boolean): void => {
     if (open === isOpen) return
@@ -117,9 +140,11 @@ export function createWaystoneOverlay(
 
   function render(view: WaystoneOverlayView): void {
     bmInput.checked = view.bloodMoon
+    availableKeys = view.reliquaryKeys ?? 0
+    syncCrestButtons()
     riftBtn.textContent = view.bestRiftFloor > 0
-      ? `✦ 开启无尽暗蚀裂隙（最高第 ${view.bestRiftFloor} 层）`
-      : '✦ 开启无尽暗蚀裂隙 · 每 3 层必掉传奇与秘钥'
+      ? `✦ 开启不朽秘境（最高第 ${view.bestRiftFloor} 层）`
+      : '✦ 开启不朽秘境 · 拾取进度球召唤秘境守护者'
 
     gridEl.replaceChildren(...DUNGEON_IDS.map((id) => {
       const route = getDungeonRoute(id)
@@ -154,9 +179,15 @@ export function createWaystoneOverlay(
       callbacks.onSelectDungeon(routeBtn.dataset.wayRoute as DungeonId)
       return
     }
+    const crestBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-crest-choice]') : null
+    if (crestBtn && !crestBtn.disabled && crestBtn.dataset.crestChoice) {
+      selectedCrest = crestBtn.dataset.crestChoice as RiftCrestTier
+      syncCrestButtons()
+      return
+    }
     if (event.target instanceof Element && event.target.closest('[data-way-rift]')) {
       setOpen(false)
-      callbacks.onStartEndlessRift()
+      callbacks.onStartEndlessRift(selectedCrest)
       return
     }
     if (event.target instanceof Element && event.target.closest('[data-way-rush]')) {

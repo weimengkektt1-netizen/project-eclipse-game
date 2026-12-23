@@ -15,6 +15,12 @@ export default defineConfig(({ command }) => ({
             {
               name: 'vendor-three',
               test: /node_modules[\\/]three/,
+              priority: 8,
+            },
+            {
+              name: 'game-ui',
+              test: /src[\\/]game[\\/]ui[\\/]/,
+              priority: 4,
             },
           ],
         },

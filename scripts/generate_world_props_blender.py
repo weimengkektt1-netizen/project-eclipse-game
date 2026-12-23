@@ -23,6 +23,9 @@ import os
 import sys
 from mathutils import Euler, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pbr_materials_blender import apply_box_uv, make_pbr_mat
+
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PROPS_DIR = os.path.join(REPO_ROOT, "public", "models", "props")
 PREVIEW_DIR = os.path.join(REPO_ROOT, "scripts", "_blender_previews")
@@ -53,6 +56,7 @@ def link_mesh(bm, name, mat, loc=(0, 0, 0), rot=(0, 0, 0), bevel_w=0.0, smooth=T
             bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel_w, segments=2, affect="EDGES", clamp_overlap=True)
         except Exception:
             pass
+    apply_box_uv(bm, uv_scale=0.85)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -198,11 +202,11 @@ def add_lotus_plinth(prefix, r_outer, h_total, mat_stone, mat_gold):
 # =============================================================================
 
 def build_shrine_frenzy():
-    """狂怒圣坛: Demon War-Sword embedded upright in a cracked lotus-stone altar with glowing flame runes."""
-    m_stone = make_mat("stone", (0.14, 0.14, 0.18), metallic=0.35, roughness=0.64)
-    m_bronze = make_mat("bronze", (0.76, 0.48, 0.22), metallic=0.86, roughness=0.28)
-    m_blade = make_mat("blade", (0.20, 0.14, 0.16), metallic=0.88, roughness=0.24)
-    m_fire = make_mat("fire", (1.0, 0.40, 0.12), metallic=0.1, roughness=0.2, emission=(1.0, 0.28, 0.06), emission_strength=2.4)
+    """狂怒圣坛: Demon War-Sword embedded upright in a cracked dark-gothic altar with glowing flame runes."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(0.95, 0.88, 0.88))
+    m_bronze = make_pbr_mat("bronze", "ancient_bronze", tint=(1.05, 0.92, 0.80))
+    m_blade = make_pbr_mat("blade", "dark_iron", tint=(1.0, 0.90, 0.92))
+    m_fire = make_mat("fire", (1.0, 0.40, 0.10), metallic=0.1, roughness=0.18, emission=(1.0, 0.28, 0.05), emission_strength=2.6)
 
     add_lotus_plinth("frenzy", 0.94, 0.42, m_stone, m_bronze)
     # Cracked obsidian seal mound
@@ -217,10 +221,10 @@ def build_shrine_frenzy():
 
 
 def build_shrine_protection():
-    """圣盾圣坛: Jade-and-gold celestial aegis stele framed by twin carved stone guardian wings."""
-    m_stone = make_mat("stone", (0.14, 0.19, 0.24), metallic=0.35, roughness=0.58)
-    m_gold = make_mat("gold", (0.86, 0.72, 0.34), metallic=0.88, roughness=0.24)
-    m_jade = make_mat("jade", (0.28, 0.74, 0.88), metallic=0.2, roughness=0.22, emission=(0.20, 0.64, 0.95), emission_strength=2.0)
+    """圣盾圣坛: Gothic celestial aegis stele framed by twin carved stone guardian wings."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(0.88, 0.96, 1.06))
+    m_gold = make_pbr_mat("gold", "tarnished_gold", tint=(1.02, 0.94, 0.82))
+    m_jade = make_mat("jade", (0.28, 0.74, 0.92), metallic=0.2, roughness=0.18, emission=(0.20, 0.64, 0.98), emission_strength=2.2)
 
     add_lotus_plinth("prot", 0.92, 0.40, m_stone, m_gold)
     add_loft("pedestal", [(0.40, 0.36, 0.30), (1.12, 0.24, 0.20), (1.30, 0.34, 0.26)], m_stone, segs=8, bevel_w=0.01)
@@ -234,10 +238,10 @@ def build_shrine_protection():
 
 
 def build_shrine_haste():
-    """迅捷圣坛: Slender carved Xianxia stone pagoda lantern with upturned eaves & gale crystal."""
-    m_stone = make_mat("stone", (0.14, 0.22, 0.22), metallic=0.28, roughness=0.62)
-    m_gold = make_mat("gold", (0.80, 0.72, 0.40), metallic=0.82, roughness=0.28)
-    m_gale = make_mat("gale", (0.34, 0.96, 0.80), metallic=0.12, roughness=0.16, emission=(0.20, 0.92, 0.74), emission_strength=2.4)
+    """迅捷圣坛: Carved dark-gothic lantern shrine with emerald gale crystal."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(0.86, 1.02, 0.98))
+    m_gold = make_pbr_mat("gold", "tarnished_gold", tint=(0.98, 0.94, 0.82))
+    m_gale = make_mat("gale", (0.34, 0.96, 0.80), metallic=0.12, roughness=0.16, emission=(0.20, 0.92, 0.74), emission_strength=2.5)
 
     add_lotus_plinth("haste", 0.88, 0.36, m_stone, m_gold)
     add_loft("shaft", [(0.36, 0.28, 0.28), (0.85, 0.18, 0.18), (1.36, 0.24, 0.24)], m_stone, segs=8, bevel_w=0.008)
@@ -254,9 +258,9 @@ def build_shrine_haste():
 
 def build_shrine_greed():
     """贪婪圣坛: Overflowing ancient golden treasure tripod cauldron (聚宝鼎)."""
-    m_stone = make_mat("stone", (0.18, 0.15, 0.14), metallic=0.35, roughness=0.60)
-    m_bronze = make_mat("bronze", (0.76, 0.54, 0.22), metallic=0.86, roughness=0.28)
-    m_gold = make_mat("gold", (1.0, 0.82, 0.28), metallic=0.92, roughness=0.18, emission=(0.95, 0.68, 0.12), emission_strength=1.2)
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(1.02, 0.92, 0.86))
+    m_bronze = make_pbr_mat("bronze", "ancient_bronze", tint=(1.04, 0.92, 0.78))
+    m_gold = make_pbr_mat("gold", "tarnished_gold", tint=(1.15, 1.02, 0.74), emission=(0.95, 0.68, 0.12), emission_strength=0.95)
 
     add_lotus_plinth("greed", 0.92, 0.36, m_stone, m_bronze)
     # Tripod legs
@@ -291,11 +295,11 @@ def build_shrine_greed():
 # =============================================================================
 
 def build_camp_reliquary():
-    """暗蚀仙匣: Sculpted curved-lid lacquered Xianxia imperial treasure chest on lotus pedestal."""
-    m_stone = make_mat("stone", (0.11, 0.13, 0.18), metallic=0.48, roughness=0.46)
-    m_lacquer = make_mat("lacquer", (0.34, 0.10, 0.14), metallic=0.42, roughness=0.30)
-    m_gold = make_mat("gold", (0.90, 0.72, 0.34), metallic=0.90, roughness=0.22)
-    m_glow = make_mat("glow", (1.0, 0.82, 0.36), metallic=0.1, roughness=0.18, emission=(1.0, 0.72, 0.18), emission_strength=2.2)
+    """暗蚀仙匣 / 赫拉迪姆秘宝箱: Ornate dark-iron & crimson gilded treasure chest on carved gothic dais."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(0.92, 0.90, 0.96))
+    m_lacquer = make_pbr_mat("lacquer", "crimson_cloth", tint=(1.05, 0.84, 0.84), metallic_override=0.32, roughness_scale=0.45)
+    m_gold = make_pbr_mat("gold", "tarnished_gold", tint=(1.06, 0.96, 0.80))
+    m_glow = make_mat("glow", (1.0, 0.82, 0.36), metallic=0.1, roughness=0.16, emission=(1.0, 0.70, 0.16), emission_strength=2.4)
 
     add_lotus_plinth("rel", 0.92, 0.30, m_stone, m_gold)
     # Tapered imperial chest body
@@ -311,10 +315,10 @@ def build_camp_reliquary():
 
 
 def build_camp_waystone():
-    """星界传道碑: Tall carved Xianxia sword-stele monolith inscribed with recessed golden spirit channels."""
-    m_stone = make_mat("stone", (0.12, 0.15, 0.22), metallic=0.42, roughness=0.48)
-    m_gold = make_mat("gold", (0.86, 0.70, 0.36), metallic=0.88, roughness=0.24)
-    m_cyan = make_mat("cyan", (0.42, 0.88, 1.0), metallic=0.12, roughness=0.16, emission=(0.24, 0.78, 1.0), emission_strength=2.5)
+    """不朽秘境传道碑: Carved gothic monolith inscribed with glowing Elder Rift spirit channels."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(0.88, 0.92, 1.06))
+    m_gold = make_pbr_mat("gold", "tarnished_gold", tint=(1.02, 0.94, 0.82))
+    m_cyan = make_mat("cyan", (0.42, 0.86, 1.0), metallic=0.12, roughness=0.16, emission=(0.24, 0.76, 1.0), emission_strength=2.6)
 
     add_lotus_plinth("way", 0.90, 0.34, m_stone, m_gold)
     # Pointed beveled sword-stele body
@@ -339,11 +343,11 @@ def build_camp_waystone():
 
 
 def build_camp_campfire():
-    """青铜三足炼丹火鼎: Authentic Xianxia three-legged bronze alchemy incense cauldron."""
-    m_stone = make_mat("stone", (0.14, 0.14, 0.18), metallic=0.32, roughness=0.66)
-    m_bronze = make_mat("bronze", (0.34, 0.25, 0.16), metallic=0.78, roughness=0.36)
-    m_gold = make_mat("gold", (0.84, 0.64, 0.30), metallic=0.88, roughness=0.26)
-    m_ember = make_mat("ember", (1.0, 0.42, 0.10), metallic=0.05, roughness=0.3, emission=(1.0, 0.28, 0.04), emission_strength=2.6)
+    """圣所铁匠熔炉火鼎: Forged dark-bronze sacrificial brazier cauldron with glowing charcoal bed."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(0.94, 0.90, 0.90))
+    m_bronze = make_pbr_mat("bronze", "ancient_bronze", tint=(0.96, 0.88, 0.80))
+    m_gold = make_pbr_mat("gold", "tarnished_gold", tint=(1.02, 0.92, 0.78))
+    m_ember = make_mat("ember", (1.0, 0.40, 0.08), metallic=0.05, roughness=0.28, emission=(1.0, 0.28, 0.04), emission_strength=2.8)
 
     add_cyl("hearth_pad", 0.94, 1.02, 0.12, m_stone, segs=16, loc=(0, 0, 0.06), bevel_w=0.01)
     for i in range(3):
@@ -374,10 +378,10 @@ def build_camp_campfire():
 # =============================================================================
 
 def build_portal_gate():
-    """跨界飞檐石牌坊: Authentic Xianxia curved-eaves paifang archway wrapping the GLSL swirling portal vortex."""
-    m_stone = make_mat("stone", (0.14, 0.16, 0.22), metallic=0.42, roughness=0.52)
-    m_bronze = make_mat("bronze", (0.82, 0.62, 0.28), metallic=0.88, roughness=0.26)
-    m_roof = make_mat("roof", (0.10, 0.13, 0.19), metallic=0.56, roughness=0.38)
+    """跨界哥特传送古门: Carved weathered gothic stone portal archway with gilded rune bands & spiked crest."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(0.92, 0.92, 0.98))
+    m_bronze = make_pbr_mat("bronze", "tarnished_gold", tint=(0.98, 0.90, 0.78))
+    m_roof = make_pbr_mat("roof", "dark_iron", tint=(0.92, 0.94, 1.0))
 
     # Stepped lotus portal dais (radius 1.75m, height 0.28m)
     add_loft("dais", [(0.0, 1.82, 1.82), (0.14, 1.70, 1.70), (0.18, 1.52, 1.52), (0.28, 1.42, 1.42)], m_stone, segs=20, bevel_w=0.01)
@@ -406,44 +410,54 @@ def build_portal_gate():
 
 
 def build_env_pillar():
-    """雕龙盘柱: Fluted ancient temple column with stepped lotus base, bronze bands & flared dougong capital (height 5.2m)."""
-    m_stone = make_mat("stone", (0.18, 0.20, 0.25), metallic=0.28, roughness=0.62)
-    m_bronze = make_mat("bronze", (0.76, 0.56, 0.26), metallic=0.84, roughness=0.30)
+    """哥特雕纹圣堂巨柱: Clustered gothic cathedral stone column with 8 vertical ribs, stepped plinth, iron bands & carved capital (height 5.2m)."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(0.94, 0.94, 1.0))
+    m_iron = make_pbr_mat("iron", "dark_iron", tint=(0.95, 0.95, 1.0))
+    m_bronze = make_pbr_mat("bronze", "ancient_bronze", tint=(1.04, 0.92, 0.78))
 
-    add_loft("plinth", [(0.0, 0.96, 0.96), (0.36, 0.88, 0.88), (0.68, 0.66, 0.66)], m_stone, segs=8, bevel_w=0.018)
-    add_cyl("shaft", 0.54, 0.48, 3.85, m_stone, segs=12, loc=(0, 0, 2.58))
+    add_loft("plinth", [(0.0, 1.02, 1.02), (0.34, 0.92, 0.92), (0.68, 0.68, 0.68)], m_stone, segs=8, bevel_w=0.02)
+    add_cyl("shaft", 0.50, 0.46, 3.85, m_stone, segs=16, loc=(0, 0, 2.58))
+    # 8 clustered Gothic vertical stone engaged ribs around shaft (destroys smooth cylinder look!)
+    for i in range(8):
+        a = (i / 8) * math.tau
+        add_cyl(f"rib_{i}", 0.11, 0.095, 3.76, m_stone, segs=8, loc=(math.cos(a) * 0.46, math.sin(a) * 0.46, 2.58))
     for z in (0.76, 2.10, 3.55, 4.44):
-        add_torus(f"band_{z:.2f}", 0.55, 0.048, m_bronze, segs=18, loc=(0, 0, z))
-    # Flared dougong capital
-    add_loft("capital", [(4.48, 0.52, 0.52), (4.86, 0.86, 0.86), (5.20, 0.98, 0.98)], m_stone, segs=8, bevel_w=0.018)
+        add_torus(f"band_{z:.2f}", 0.56, 0.048, m_bronze if z != 2.10 else m_iron, segs=20, loc=(0, 0, z))
+    # Flared carved Gothic capital + corner iron brackets
+    add_loft("capital", [(4.48, 0.54, 0.54), (4.86, 0.88, 0.88), (5.20, 1.02, 1.02)], m_stone, segs=8, bevel_w=0.02)
+    for i in range(4):
+        a = (i / 4) * math.tau + math.pi / 4
+        add_box(f"cap_bracket_{i}", 0.24, 0.24, 0.42, m_iron, loc=(math.cos(a) * 0.72, math.sin(a) * 0.72, 4.78), rot=(0, 0, a), bevel_w=0.015)
 
 
 def build_env_brazier():
-    """青铜鹤足火盆: Sculpted tripod bronze fire-brazier bowl (flame bowl rim at Z = 1.42m)."""
-    m_stone = make_mat("stone", (0.15, 0.16, 0.20), metallic=0.30, roughness=0.64)
-    m_bronze = make_mat("bronze", (0.48, 0.34, 0.18), metallic=0.82, roughness=0.32)
-    m_gold = make_mat("gold", (0.86, 0.66, 0.30), metallic=0.88, roughness=0.26)
+    """暗黑锻铁三足火盆: Forged Gothic iron tripod fire-brazier with spiked rim & bronze studs (bowl rim at Z = 1.42m)."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(0.90, 0.88, 0.92))
+    m_iron = make_pbr_mat("iron", "dark_iron", tint=(0.96, 0.94, 0.98))
+    m_gold = make_pbr_mat("gold", "ancient_bronze", tint=(1.06, 0.94, 0.78))
 
-    add_cyl("pedestal", 0.48, 0.56, 0.22, m_stone, segs=12, loc=(0, 0, 0.11), bevel_w=0.012)
+    add_cyl("pedestal", 0.50, 0.58, 0.22, m_stone, segs=8, loc=(0, 0, 0.11), bevel_w=0.016)
     for i in range(3):
         a = (i / 3) * math.tau
-        add_cyl(f"leg_{i}", 0.06, 0.08, 0.88, m_bronze, segs=8, loc=(math.cos(a) * 0.28, math.sin(a) * 0.28, 0.62), rot=(math.sin(a) * 0.14, -math.cos(a) * 0.14, 0))
-    add_loft("bowl", [(0.92, 0.26, 0.26), (1.16, 0.54, 0.54), (1.40, 0.58, 0.58)], m_bronze, segs=16, bevel_w=0.008)
-    add_torus("rim", 0.58, 0.036, m_gold, segs=22, loc=(0, 0, 1.40))
+        add_cyl(f"leg_{i}", 0.068, 0.088, 0.90, m_iron, segs=8, loc=(math.cos(a) * 0.29, math.sin(a) * 0.29, 0.62), rot=(math.sin(a) * 0.14, -math.cos(a) * 0.14, 0))
+    add_loft("bowl", [(0.92, 0.28, 0.28), (1.16, 0.55, 0.55), (1.40, 0.60, 0.60)], m_iron, segs=16, bevel_w=0.01)
+    add_torus("rim", 0.60, 0.038, m_gold, segs=22, loc=(0, 0, 1.40))
+    for i in range(6):
+        a = (i / 6) * math.tau
+        add_cyl(f"prong_{i}", 0.042, 0.008, 0.20, m_iron, segs=5, loc=(math.cos(a) * 0.60, math.sin(a) * 0.60, 1.50), rot=(math.sin(a) * 0.24, -math.cos(a) * 0.24, 0))
 
 
 def build_env_guardian_statue():
-    """镇魔古石像: Monumental carved stone Xianxia sword-saint guardian statue holding a grounded stone broadsword."""
-    m_stone = make_mat("stone", (0.24, 0.27, 0.32), metallic=0.24, roughness=0.68)
-    m_dark = make_mat("dark", (0.14, 0.16, 0.20), metallic=0.34, roughness=0.58)
-    m_gold = make_mat("gold", (0.78, 0.62, 0.32), metallic=0.84, roughness=0.30)
+    """圣殿镇魔骑士石像: Monumental weathered Gothic hooded angel-knight statue with wings & grounded greatsword."""
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(1.02, 1.0, 1.04))
+    m_dark = make_pbr_mat("dark", "dark_iron", tint=(0.90, 0.92, 0.98))
+    m_gold = make_pbr_mat("gold", "ancient_bronze", tint=(1.0, 0.92, 0.80))
 
-    add_loft("plinth", [(0.0, 1.12, 1.12), (0.34, 1.02, 1.02), (0.76, 0.88, 0.88)], m_dark, segs=8, bevel_w=0.02)
-    # Draped monumental stone cultivator robes
+    add_loft("plinth", [(0.0, 1.15, 1.15), (0.34, 1.04, 1.04), (0.76, 0.88, 0.88)], m_stone, segs=8, bevel_w=0.024)
     add_loft(
         "robe_body",
         [
-            (0.76, 0.72, 0.62),
+            (0.76, 0.74, 0.64),
             (1.65, 0.54, 0.46),
             (2.35, 0.64, 0.48),
             (2.85, 0.72, 0.50),
@@ -451,23 +465,25 @@ def build_env_guardian_statue():
         ],
         m_stone,
         segs=16,
-        bevel_w=0.01,
+        bevel_w=0.012,
     )
-    add_sphere_head = add_ico("head", 0.34, m_stone, subdiv=2, scale=(0.88, 0.92, 1.08), loc=(0, -0.04, 3.48), smooth=True)
-    add_cyl("hair_crown", 0.14, 0.12, 0.28, m_gold, segs=8, loc=(0, 0.02, 3.88))
+    # Deep Gothic cowl hood & weathered stone wings behind shoulders
+    add_loft("hood", [(3.12, 0.38, 0.38), (3.48, 0.36, 0.40), (3.78, 0.24, 0.32), (3.94, 0.06, 0.14)], m_stone, segs=14, bevel_w=0.01)
+    add_ico("head_inner", 0.26, m_dark, subdiv=1, scale=(0.86, 0.90, 1.06), loc=(0, -0.06, 3.46), smooth=True)
     for side in (-1, 1):
-        add_box(f"pauldron_{side}", 0.42, 0.46, 0.34, m_dark, loc=(side * 0.74, 0, 2.74), rot=(0, side * 0.22, 0), bevel_w=0.025)
-    # Grounded monumental broadsword held centrally in front (-Y)
-    add_box("sword_blade", 0.26, 0.10, 1.95, m_dark, loc=(0, -0.58, 1.74), bevel_w=0.015)
-    add_box("sword_guard", 0.78, 0.18, 0.14, m_gold, loc=(0, -0.58, 2.72), bevel_w=0.016)
+        add_box(f"pauldron_{side}", 0.44, 0.48, 0.34, m_dark, loc=(side * 0.74, 0, 2.74), rot=(0, side * 0.22, 0), bevel_w=0.025)
+        add_box(f"stone_wing_{side}", 0.22, 0.56, 1.85, m_stone, loc=(side * 0.76, 0.42, 2.75), rot=(0.18, side * 0.38, side * 0.16), bevel_w=0.03)
+    # Grounded monumental cathedral broadsword
+    add_box("sword_blade", 0.26, 0.10, 1.98, m_dark, loc=(0, -0.58, 1.74), bevel_w=0.015)
+    add_box("sword_guard", 0.82, 0.18, 0.14, m_gold, loc=(0, -0.58, 2.72), bevel_w=0.016)
     add_cyl("sword_hilt", 0.055, 0.06, 0.42, m_gold, loc=(0, -0.58, 2.98))
 
 
 def build_env_bamboo_cluster():
-    """翠岚灵竹簇: Sculpted multi-stalk curving jade bamboo cluster with segmented nodes & layered leaf fronds."""
-    m_stalk = make_mat("stalk", (0.14, 0.44, 0.30), metallic=0.10, roughness=0.46)
-    m_node = make_mat("node", (0.28, 0.58, 0.38), metallic=0.14, roughness=0.42)
-    m_leaf = make_mat("leaf", (0.18, 0.56, 0.38), metallic=0.08, roughness=0.52, emission=(0.06, 0.28, 0.18), emission_strength=0.35)
+    """幽冥翠竹簇: Sculpted multi-stalk curving dark-jade bamboo cluster with segmented nodes & layered leaf fronds."""
+    m_stalk = make_pbr_mat("stalk", "dark_jade_bamboo", tint=(1.0, 1.0, 1.0))
+    m_node = make_pbr_mat("node", "dark_jade_bamboo", tint=(1.22, 1.18, 1.02))
+    m_leaf = make_pbr_mat("leaf", "dark_jade_bamboo", tint=(1.10, 1.15, 1.02), emission=(0.04, 0.22, 0.14), emission_strength=0.28)
 
     stalks = [
         (-0.22, -0.14, 4.4, 0.085, 0.05),
@@ -501,8 +517,8 @@ def build_env_bamboo_cluster():
 
 def build_env_frost_spire():
     """玄冰晶簇: Jagged multi-crystal beveled hexagonal glacial ice spire cluster."""
-    m_ice = make_mat("ice", (0.48, 0.84, 1.0), metallic=0.22, roughness=0.14, emission=(0.16, 0.52, 0.85), emission_strength=0.95)
-    m_deep = make_mat("deep_ice", (0.18, 0.42, 0.68), metallic=0.35, roughness=0.20)
+    m_ice = make_pbr_mat("ice", "glacial_ice", tint=(1.05, 1.05, 1.08), emission=(0.14, 0.46, 0.80), emission_strength=0.72)
+    m_deep = make_pbr_mat("deep_ice", "glacial_ice", tint=(0.65, 0.78, 0.96))
 
     crystals = [
         (0.0, 0.0, 3.8, 0.42, (0.04, 0.05, 0.0), m_ice),
@@ -529,9 +545,9 @@ def build_env_frost_spire():
 
 def build_env_lava_obelisk():
     """赤炎熔岩裂柱: Fractured volcanic basalt spire with glowing magma seams & chained bronze collar."""
-    m_basalt = make_mat("basalt", (0.18, 0.14, 0.15), metallic=0.25, roughness=0.80)
-    m_bronze = make_mat("bronze", (0.76, 0.48, 0.20), metallic=0.84, roughness=0.32)
-    m_lava = make_mat("lava", (1.0, 0.44, 0.10), metallic=0.08, roughness=0.18, emission=(1.0, 0.28, 0.04), emission_strength=2.6)
+    m_basalt = make_pbr_mat("basalt", "volcanic_obsidian", tint=(1.0, 0.92, 0.90))
+    m_bronze = make_pbr_mat("bronze", "ancient_bronze", tint=(1.04, 0.88, 0.74))
+    m_lava = make_mat("lava", (1.0, 0.44, 0.08), metallic=0.08, roughness=0.16, emission=(1.0, 0.28, 0.04), emission_strength=2.8)
 
     add_loft("base_rock", [(0.0, 0.92, 0.92), (0.65, 0.72, 0.72)], m_basalt, segs=7, smooth=False)
     add_loft("spire_low", [(0.60, 0.64, 0.64), (2.25, 0.46, 0.46)], m_basalt, segs=6, bevel_w=0.018, smooth=False)
@@ -543,9 +559,9 @@ def build_env_lava_obelisk():
 
 def build_env_astral_monolith():
     """星蚀悬浮尖碑: Split floating obsidian monolith with orbiting gilded astrolabe rings."""
-    m_obs = make_mat("obsidian", (0.14, 0.12, 0.26), metallic=0.62, roughness=0.30)
-    m_gold = make_mat("gold", (0.88, 0.74, 0.42), metallic=0.88, roughness=0.22)
-    m_star = make_mat("star", (0.68, 0.80, 1.0), metallic=0.1, roughness=0.14, emission=(0.56, 0.44, 1.0), emission_strength=2.6)
+    m_obs = make_pbr_mat("obsidian", "void_vestment", tint=(0.86, 0.82, 1.05), metallic_override=0.62, roughness_scale=0.52)
+    m_gold = make_pbr_mat("gold", "tarnished_gold", tint=(1.04, 0.96, 0.84))
+    m_star = make_mat("star", (0.68, 0.80, 1.0), metallic=0.1, roughness=0.14, emission=(0.56, 0.42, 1.0), emission_strength=2.7)
 
     add_loft("base", [(0.0, 0.82, 0.82), (0.52, 0.54, 0.54)], m_obs, segs=8, bevel_w=0.016, smooth=False)
     add_loft("float_lower", [(0.82, 0.12, 0.12), (1.75, 0.48, 0.48), (2.30, 0.40, 0.40)], m_obs, segs=6, bevel_w=0.016, smooth=False)
@@ -557,9 +573,9 @@ def build_env_astral_monolith():
 
 def build_env_ancient_ding():
     """古神青铜巨鼎: Colossal ancient bronze sacrificial tripod monument for Ancient God Tomb (Lv.12)."""
-    m_stone = make_mat("stone", (0.22, 0.18, 0.14), metallic=0.30, roughness=0.62)
-    m_bronze = make_mat("bronze", (0.58, 0.44, 0.22), metallic=0.84, roughness=0.30)
-    m_gold = make_mat("gold", (1.0, 0.80, 0.32), metallic=0.90, roughness=0.20, emission=(1.0, 0.68, 0.14), emission_strength=1.8)
+    m_stone = make_pbr_mat("stone", "gothic_stone", tint=(1.04, 0.94, 0.86))
+    m_bronze = make_pbr_mat("bronze", "ancient_bronze", tint=(1.05, 0.96, 0.84))
+    m_gold = make_pbr_mat("gold", "tarnished_gold", tint=(1.12, 1.0, 0.76), emission=(1.0, 0.66, 0.12), emission_strength=1.4)
 
     add_loft("altar_step", [(0.0, 1.38, 1.38), (0.32, 1.24, 1.24), (0.62, 1.05, 1.05)], m_stone, segs=12, bevel_w=0.018)
     for i in range(3):
@@ -610,6 +626,8 @@ def export_glb(filepath):
         export_format="GLB",
         export_yup=True,
         export_materials="EXPORT",
+        export_image_format="JPEG",
+        export_image_quality=82,
         export_texcoords=True,
         export_normals=True,
     )

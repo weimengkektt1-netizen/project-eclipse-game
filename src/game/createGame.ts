@@ -3,14 +3,18 @@ import { attachCathedralIBL, disposeObject3D, setMoonShadows } from './visuals/s
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
+  BoxGeometry,
   CircleGeometry,
   CylinderGeometry,
   DoubleSide,
+  Group,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   PerspectiveCamera,
   RingGeometry,
   Scene,
+  SphereGeometry,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -70,12 +74,38 @@ import {
   resetRitualBeaconState,
 } from './dungeon/ritualBeacon'
 import {
+  addRiftProgress,
   createEndlessRiftState,
   getRiftRewardMultipliers,
   resetEndlessRiftState,
   startEndlessRift,
   updateEndlessRift,
 } from './dungeon/endlessRift'
+import type { RiftCrestTier } from './dungeon/endlessRift'
+import {
+  createWorldEventsState,
+  damageTreasureGoblin,
+  registerCursedChestKill,
+  resetWorldEventsState,
+  spawnTreasureGoblin,
+  triggerCursedChest,
+  updateWorldEvents,
+} from './dungeon/worldEvents'
+import {
+  clearCombatOrbs,
+  createCombatOrbPresentation,
+  createCombatOrbState,
+  spawnCombatOrb,
+  updateCombatOrbs,
+} from './combat/healthGlobes'
+import {
+  extractEssenceFromBagItem,
+  inheritEssenceOnSlot,
+  resolveEffectiveLegendaryPowers,
+} from './progression/essenceTransfer'
+import { computeHeroPowerScore } from './progression/forge'
+import { createWorldMapOverlay } from './ui/worldMapOverlay'
+import { loadTreasureGoblinModel } from './visuals/worldModelCache'
 import {
   BOSS_RUSH_ORDER,
   createBossRushState,
@@ -85,10 +115,7 @@ import {
 } from './dungeon/bossRush'
 import { SKILL_RUNES, isSkillRuneValidForClass } from './progression/skillRunes'
 import { didRealmAdvance, getCultivationRealm } from './progression/realms'
-import {
-  LEGENDARY_POWERS,
-  getActiveLegendaryPowers,
-} from './loot/legendaryPowers'
+import { LEGENDARY_POWERS } from './loot/legendaryPowers'
 import type { LegendaryPowerId } from './loot/legendaryPowers'
 import {
   createKillStreakState,
@@ -424,6 +451,10 @@ interface EclipseDebugApi {
   setRenderQuality(preset: RenderQualityPreset): void
   switchClass(classId: PlayerClassId): void
   switchDungeon(dungeonId: DungeonId): void
+  spawnGoblin?(): void
+  openWorldMap?(open?: boolean): void
+  startElderRift?(crestTier?: RiftCrestTier): void
+  openInventoryTab?(tab?: 'bag' | 'essence' | 'skills' | 'talents' | 'gems' | 'bounties'): void
   restartRun(): void
   newCharacter(): Promise<void>
   flushSave(): Promise<void>
@@ -587,6 +618,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       <strong class="cinema-badge" data-reliquary-keys hidden>0</strong>
       <kbd class="cinema-side-key">U</kbd>
     </button>
+    <button class="cinema-circle-btn hud-worldmap-btn" type="button" data-worldmap-toggle aria-label="打开庇护所世界地图">
+      <span class="cinema-btn-icon">🗺</span>
+      <kbd class="cinema-side-key">M</kbd>
+    </button>
     <button class="cinema-circle-btn cinema-hero-btn hud-class-button" type="button" data-class-toggle aria-label="切换英雄职业">
       <span class="cinema-portrait-ring" data-hero-portrait></span>
       <kbd class="cinema-side-key">C</kbd>
@@ -599,6 +634,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   shell.append(topRightCluster)
   const reliquaryToggle = topRightCluster.querySelector<HTMLButtonElement>('[data-reliquary-toggle]')!
   const reliquaryKeysBadge = topRightCluster.querySelector<HTMLElement>('[data-reliquary-keys]')!
+  const worldMapToggle = topRightCluster.querySelector<HTMLButtonElement>('[data-worldmap-toggle]')!
   const fullscreenBtn = topRightCluster.querySelector<HTMLButtonElement>('[data-fullscreen-toggle]')!
 
   // Bottom-left circular utility & defensive medallions (Flask Q, Dodge Space, Gems G, Bounties B)
@@ -636,47 +672,90 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   `
   shell.append(bottomLeftCluster)
 
-  // Bottom-center ornate spear-tipped Vitality, Delayed-Drain, Resource Orb & XP Bar
+  // Bottom-center Diablo Immortal Action Dock: Crimson Health Globe + Ornate Vitality/Resource Bars + Class Resource Globe
   const combatHud = document.createElement('section')
-  combatHud.className = 'combat-hud cinema-vitality-bar'
+  combatHud.className = 'combat-hud cinema-vitality-bar diablo-action-dock'
   combatHud.setAttribute('aria-label', '角色生命与能量栏')
   combatHud.innerHTML = `
     <div class="hud-buffs" data-hud-buffs hidden></div>
-    <div class="cinema-hp-readout">
-      <span class="cinema-hp-line" aria-hidden="true"></span>
-      <strong data-health-value>100 / 100</strong>
-      <span class="cinema-hp-line" aria-hidden="true"></span>
-    </div>
-    <div class="cinema-spear-frame">
-      <svg class="spear-cap spear-cap-left" viewBox="0 0 36 18" aria-hidden="true"><path d="M0 9 L16 3 L36 6 V12 L16 15 Z" fill="url(#sgL)" stroke="#f6d88b" stroke-width="0.9"/><defs><linearGradient id="sgL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe7a8"/><stop offset="100%" stop-color="#8c5a1e"/></linearGradient></defs></svg>
-      <div class="combat-health-track cinema-hp-track">
-        <span class="cinema-hp-drain" data-health-drain></span>
-        <span data-health-fill></span>
-        <span class="combat-shield-fill" data-shield-fill></span>
-        <i class="hp-tick" style="left:25%"></i>
-        <i class="hp-tick" style="left:50%"></i>
-        <i class="hp-tick" style="left:75%"></i>
+    <div class="diablo-dock-row">
+      <div class="diablo-orb diablo-health-orb" data-health-globe aria-hidden="true">
+        <div class="diablo-orb-liquid" data-health-globe-fill></div>
+        <span class="diablo-orb-gloss"></span>
+        <strong class="diablo-orb-text" data-health-orb-pct>100%</strong>
       </div>
-      <svg class="spear-cap spear-cap-right" viewBox="0 0 36 18" aria-hidden="true"><path d="M36 9 L20 3 L0 6 V12 L20 15 Z" fill="url(#sgR)" stroke="#f6d88b" stroke-width="0.9"/><defs><linearGradient id="sgR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8c5a1e"/><stop offset="100%" stop-color="#ffe7a8"/></linearGradient></defs></svg>
-    </div>
-    <div class="cinema-resource-wrap">
-      <div class="combat-resource-track cinema-resource-track">
-        <span data-resource-fill></span>
+      <div class="diablo-dock-center">
+        <div class="cinema-hp-readout">
+          <span class="cinema-hp-line" aria-hidden="true"></span>
+          <strong data-health-value>100 / 100</strong>
+          <span class="cinema-hp-line" aria-hidden="true"></span>
+        </div>
+        <div class="cinema-spear-frame">
+          <svg class="spear-cap spear-cap-left" viewBox="0 0 36 18" aria-hidden="true"><path d="M0 9 L16 3 L36 6 V12 L16 15 Z" fill="url(#sgL)" stroke="#f6d88b" stroke-width="0.9"/><defs><linearGradient id="sgL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe7a8"/><stop offset="100%" stop-color="#8c5a1e"/></linearGradient></defs></svg>
+          <div class="combat-health-track cinema-hp-track">
+            <span class="cinema-hp-drain" data-health-drain></span>
+            <span data-health-fill></span>
+            <span class="combat-shield-fill" data-shield-fill></span>
+            <i class="hp-tick" style="left:25%"></i>
+            <i class="hp-tick" style="left:50%"></i>
+            <i class="hp-tick" style="left:75%"></i>
+          </div>
+          <svg class="spear-cap spear-cap-right" viewBox="0 0 36 18" aria-hidden="true"><path d="M36 9 L20 3 L0 6 V12 L20 15 Z" fill="url(#sgR)" stroke="#f6d88b" stroke-width="0.9"/><defs><linearGradient id="sgR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8c5a1e"/><stop offset="100%" stop-color="#ffe7a8"/></linearGradient></defs></svg>
+        </div>
+        <div class="cinema-resource-wrap">
+          <div class="combat-resource-track cinema-resource-track">
+            <span data-resource-fill></span>
+          </div>
+          <i class="cinema-resource-orb" aria-hidden="true"></i>
+        </div>
+        <div class="cinema-hero-caption">
+          <em class="combat-class-icon" data-class-icon></em>
+          <span>Lv.<em data-level-value>1</em> · <em data-class-label>古神剑尊</em></span>
+          <span class="cinema-cap-sep">·</span>
+          <span data-resource-label>剑意</span>
+          <strong data-resource-value>0 / 100</strong>
+          <span class="cinema-cap-sep">·</span>
+          <span class="cinema-xp-inline" data-xp-value>0 / 100</span>
+        </div>
+        <div class="combat-xp-track cinema-xp-filament"><span data-xp-fill></span></div>
       </div>
-      <i class="cinema-resource-orb" aria-hidden="true"></i>
+      <div class="diablo-orb diablo-resource-orb" data-resource-globe aria-hidden="true">
+        <div class="diablo-orb-liquid" data-resource-globe-fill></div>
+        <span class="diablo-orb-gloss"></span>
+        <strong class="diablo-orb-text" data-resource-orb-pct>0</strong>
+      </div>
     </div>
-    <div class="cinema-hero-caption">
-      <em class="combat-class-icon" data-class-icon></em>
-      <span>Lv.<em data-level-value>1</em> · <em data-class-label>古神剑尊</em></span>
-      <span class="cinema-cap-sep">·</span>
-      <span data-resource-label>剑意</span>
-      <strong data-resource-value>0 / 100</strong>
-      <span class="cinema-cap-sep">·</span>
-      <span class="cinema-xp-inline" data-xp-value>0 / 100</span>
-    </div>
-    <div class="combat-xp-track cinema-xp-filament"><span data-xp-fill></span></div>
   `
   shell.append(combatHud)
+  const healthGlobeFill = combatHud.querySelector<HTMLElement>('[data-health-globe-fill]')!
+  const healthOrbPct = combatHud.querySelector<HTMLElement>('[data-health-orb-pct]')!
+  const resourceGlobeFill = combatHud.querySelector<HTMLElement>('[data-resource-globe-fill]')!
+  const resourceOrbPct = combatHud.querySelector<HTMLElement>('[data-resource-orb-pct]')!
+
+  // Diablo Immortal clickable 3D Ground Loot Nameplates pool (up to 6 visible ground drops)
+  const lootLabelPool: HTMLButtonElement[] = []
+  for (let i = 0; i < 6; i += 1) {
+    const tag = document.createElement('button')
+    tag.type = 'button'
+    tag.className = 'diablo-loot-label'
+    tag.hidden = true
+    tag.addEventListener('click', () => {
+      const dropId = Number(tag.dataset.dropId)
+      if (!Number.isFinite(dropId)) return
+      const idx = rewardState.drops.findIndex((d) => d.id === dropId)
+      if (idx === -1) return
+      const drop = rewardState.drops[idx]
+      const added = addItem(profile.inventory, drop.item)
+      if (added.ok) {
+        rewardState.drops.splice(idx, 1)
+        handleRewardEvent({ type: 'itemPickedUp', item: drop.item, dropId: drop.id })
+      } else {
+        handleRewardEvent({ type: 'inventoryFull', item: drop.item, dropId: drop.id })
+      }
+    })
+    shell.append(tag)
+    lootLabelPool.push(tag)
+  }
 
   // Bottom-right circular skill medallions (1-4) + larger notched golden Ultimate ring (R)
   const desktopSkillBar = document.createElement('section')
@@ -1256,7 +1335,110 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const notifications = createNotifications(shell)
   const gemRevealOverlay = createGemRevealOverlay(shell)
-  const minimap = createTacticalMinimap(shell, dungeonWorld.collisionWorld)
+  const combatOrbs = createCombatOrbState()
+  const combatOrbPresentation = createCombatOrbPresentation(scene)
+  const worldEvents = createWorldEventsState()
+
+  // Live 3D Treasure Goblin rig (loads our Blender 5.3 treasureGoblin.glb!) + golden aura ring
+  const goblinGroup = new Group()
+  goblinGroup.visible = false
+  const goblinAura = new Mesh(
+    new RingGeometry(0.55, 0.82, 24),
+    new MeshBasicMaterial({
+      color: 0xffd54a,
+      transparent: true,
+      opacity: 0.72,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  )
+  goblinAura.rotation.x = -Math.PI / 2
+  goblinAura.position.y = 0.05
+  goblinGroup.add(goblinAura)
+  const goblinFallback = new Mesh(
+    new SphereGeometry(0.45, 12, 10),
+    new MeshStandardMaterial({ color: 0xd4a438, emissive: 0x6b4a0c, roughness: 0.35, metalness: 0.65 }),
+  )
+  goblinFallback.position.y = 0.55
+  goblinGroup.add(goblinFallback)
+  scene.add(goblinGroup)
+  void loadTreasureGoblinModel().then((model) => {
+    if (!model) return
+    goblinFallback.visible = false
+    model.scale.setScalar(1.05)
+    goblinGroup.add(model)
+  })
+
+  // Live 3D Cursed Chest shrine mesh
+  const cursedChestGroup = new Group()
+  cursedChestGroup.visible = false
+  const chestBox = new Mesh(
+    new BoxGeometry(0.86, 0.54, 0.56),
+    new MeshStandardMaterial({ color: 0x54121c, emissive: 0x4a0c18, roughness: 0.34, metalness: 0.62 }),
+  )
+  chestBox.position.y = 0.32
+  const chestTrim = new Mesh(
+    new BoxGeometry(0.92, 0.14, 0.62),
+    new MeshStandardMaterial({ color: 0xd8a446, emissive: 0x8a5210, roughness: 0.25, metalness: 0.86 }),
+  )
+  chestTrim.position.y = 0.52
+  const chestRing = new Mesh(
+    new RingGeometry(0.9, 1.18, 28),
+    new MeshBasicMaterial({
+      color: 0xff3b58,
+      transparent: true,
+      opacity: 0.65,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  )
+  chestRing.rotation.x = -Math.PI / 2
+  chestRing.position.y = 0.05
+  cursedChestGroup.add(chestBox, chestTrim, chestRing)
+  scene.add(cursedChestGroup)
+
+  const worldMapOverlay = createWorldMapOverlay(shell, {
+    onTeleport(targetId) {
+      if (targetId === roster.selectedDungeon && !endlessRift.active && !bossRush.active) {
+        notifications.notify('已在目标区域', 'info', `当前位于 ${getDungeonRoute(targetId).zhName}`)
+        return
+      }
+      audioEngine.play('waypoint-warp')
+      switchDungeon(targetId)
+      const dest = getDungeonRoute(targetId)
+      notifications.notify(`传送点跃迁 · ${dest.zhName}`, 'legendary', `Lv.${dest.fixedLevel} ${dest.realmLabel} · 区域首领：${dest.zhBossName}`)
+    },
+    onClose: () => syncModalPause(),
+  })
+
+  const openWorldMap = (): void => {
+    if (runResultOverlay.isVisible) return
+    if (worldMapOverlay.isOpen) {
+      worldMapOverlay.close()
+      return
+    }
+    if (inventoryPanel.isOpen) inventoryPanel.close()
+    if (classSelectPanel.isOpen) classSelectPanel.close()
+    if (pauseMenu.isOpen) pauseMenu.close()
+    if (reliquaryOverlay.isOpen) reliquaryOverlay.close()
+    if (waystoneOverlay.isOpen) waystoneOverlay.close()
+    audioEngine.play('ui-click')
+    worldMapOverlay.open({
+      currentDungeon: roster.selectedDungeon,
+      heroLevel: profile.progression.level,
+      combatRating: computeHeroPowerScore(profile),
+      activeEventText: worldEvents.goblin.active
+        ? `宝藏哥布林现身于 ${worldEvents.goblin.areaName}（剩余 ${Math.ceil(worldEvents.goblin.remainingSeconds)}s）`
+        : worldEvents.cursedChest.active
+          ? `远古诅咒宝箱位于 ${worldEvents.cursedChest.areaName}`
+          : null,
+    })
+    syncModalPause()
+  }
+
+  const minimap = createTacticalMinimap(shell, dungeonWorld.collisionWorld, openWorldMap)
   const killStreak = createKillStreakState()
   const styleRank = createStyleRankState()
   const endlessRift = createEndlessRiftState()
@@ -1352,7 +1534,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
 
   const syncDerivedStats = (healToFull = false): void => {
-    activeLegendaryPowers = getActiveLegendaryPowers(profile.inventory.equipment)
+    activeLegendaryPowers = resolveEffectiveLegendaryPowers(profile)
     const blessingTotals = computeRunBlessingTotals(runBlessings)
     const merchantBonuses = computeMerchantRunBonuses(merchantState)
     const midasBonus = activeLegendaryPowers.has('midasCrown')
@@ -1687,6 +1869,68 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           'banner',
         )
       }
+      // Diablo Immortal physical Health Globes & Elder Rift Progress Orbs!
+      const slainEntity = gameState.entities.get(event.targetId)
+      const deathPos = slainEntity?.components.transform.position ?? pPos
+      const isSpecialKill = slainEntity?.kind === 'boss' || (slainEntity?.kind === 'enemy' && slainEntity.enemyType === 'ashenReaverElite')
+      if (isSpecialKill || randomSource.next() < 0.38) {
+        spawnCombatOrb(combatOrbs, 'healthGlobe', deathPos.x, deathPos.z, 0.18, randomSource)
+      }
+      if (endlessRift.active && !endlessRift.guardianSpawned) {
+        const orbCount = isSpecialKill ? 2 : 1
+        for (let oi = 0; oi < orbCount; oi += 1) {
+          spawnCombatOrb(combatOrbs, 'riftProgress', deathPos.x, deathPos.z, isSpecialKill ? 18 : 14, randomSource)
+        }
+      }
+      if (worldEvents.cursedChest.active && worldEvents.cursedChest.triggered) {
+        const chestDone = registerCursedChestKill(worldEvents)
+        if (chestDone) {
+          const cx = worldEvents.cursedChest.x
+          const cz = worldEvents.cursedChest.z
+          profile.gold += 145
+          runGoldGained += 145
+          audioEngine.play('legendary-drop')
+          combatVfx.spawnShockwave(cx, cz, 0xff9a38, 4.2, 0.5)
+          const leg = rollItem(randomSource.next() < 0.65 ? 'legendary' : 'rare', Math.max(1, profile.progression.level + 1), randomSource, () => allocateItemId(profile))
+          const drop = spawnDrop(rewardState, leg, cx, cz)
+          handleRewardEvent({ type: 'lootDropped', drop })
+          spawnCombatOrb(combatOrbs, 'healthGlobe', cx, cz, 0.25, randomSource)
+          notifications.notify('远古诅咒宝箱解封！', 'legendary', `+145 金币 · 爆出 ${leg.name}！`)
+          requestSave('checkpoint')
+        }
+      }
+    }
+    if (event.type === 'attackActive' || event.type === 'skillUsed') {
+      // Allow hero attacks & skills to strike active Treasure Goblin cleanly!
+      if (worldEvents.goblin.active) {
+        const gx = worldEvents.goblin.x
+        const gz = worldEvents.goblin.z
+        const reach = event.type === 'skillUsed' ? (event.radius ?? 3.6) + 1.2 : 3.2
+        if (Math.hypot(gx - pPos.x, gz - pPos.z) <= reach) {
+          const hitDmg = Math.round(derivedStats.attackPower * (event.type === 'skillUsed' ? 1.85 : 1.15))
+          const gRes = damageTreasureGoblin(worldEvents, hitDmg)
+          if (gRes.hit) {
+            combatVfx.spawnHitBurst(gx, 0.85, gz, 0xffd54a, 10, 1.15)
+            floatingText.spawn({ x: gx, y: 0.9, z: gz }, `${hitDmg}`, 'crit')
+            audioEngine.play('crit-hit')
+            if (gRes.killed) {
+              profile.gold += 220
+              runGoldGained += 220
+              audioEngine.play('legendary-drop')
+              combatVfx.spawnShockwave(gx, gz, 0xffb838, 4.5, 0.55)
+              const leg = rollItem('legendary', Math.max(1, profile.progression.level + 1), randomSource, () => allocateItemId(profile))
+              const rare = rollItem('rare', Math.max(1, profile.progression.level + 1), randomSource, () => allocateItemId(profile))
+              handleRewardEvent({ type: 'lootDropped', drop: spawnDrop(rewardState, leg, gx - 0.55, gz) })
+              handleRewardEvent({ type: 'lootDropped', drop: spawnDrop(rewardState, rare, gx + 0.55, gz) })
+              spawnCombatOrb(combatOrbs, 'healthGlobe', gx, gz, 0.25, randomSource)
+              spawnCombatOrb(combatOrbs, 'goblinCoin', gx, gz, 45, randomSource)
+              floatingText.spawn({ x: gx, y: 1.2, z: gz }, '宝藏哥布林伏诛！+220G!', 'banner')
+              notifications.notify('远古宝藏哥布林击杀！', 'legendary', `+220 金币 · 必爆传奇 ${leg.name}！`)
+              requestSave('checkpoint')
+            }
+          }
+        }
+      }
     }
     if (event.type === 'skillUsed') {
       addStyleScore(styleRank, 14, false)
@@ -2008,9 +2252,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       }
       case 'lootDropped':
         if (event.drop.item.rarity === 'legendary') {
-          audioEngine.play('rare-drop')
-          floatingText.spawn({ x: event.drop.x, y: 0.2, z: event.drop.z }, '传奇装备！', 'banner')
-          notifications.notify('传奇装备掉落', 'legendary', event.drop.item.name)
+          audioEngine.play('legendary-drop')
+          floatingText.spawn({ x: event.drop.x, y: 0.2, z: event.drop.z }, `★ 传奇掉落 · ${event.drop.item.name}`, 'banner')
+          notifications.notify('★ 传奇装备掉落', 'legendary', event.drop.item.name)
         } else if (event.drop.item.rarity === 'rare') {
           audioEngine.play('rare-drop')
           notifications.notify('稀有装备掉落', 'rare', event.drop.item.name)
@@ -2131,6 +2375,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     portalChannelElapsed = 0
     portalArrivalCooldown = 2.2
     resetZoneRespawnState(zoneRespawn)
+    clearCombatOrbs(combatOrbs)
+    resetWorldEventsState(worldEvents)
+    goblinGroup.visible = false
+    cursedChestGroup.visible = false
+    for (const tag of lootLabelPool) tag.hidden = true
     destructibleUrns.reset(roster.selectedDungeon)
     bossIntroShown = false
     bossIntroRemaining = 0
@@ -2309,6 +2558,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       || merchantOverlay.isOpen
       || reliquaryOverlay.isOpen
       || waystoneOverlay.isOpen
+      || worldMapOverlay.isOpen
     if (modalOpen) {
       input.clear()
       touchControls.clear()
@@ -2560,7 +2810,17 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     },
   })
 
-  const startEndlessRiftRun = (): void => {
+  const startEndlessRiftRun = (crestTier: RiftCrestTier = 'none'): void => {
+    const keyCost = crestTier === 'legendary' ? 2 : crestTier === 'rare' ? 1 : 0
+    const rel = ensureReliquaryState(profile)
+    let activeCrest: RiftCrestTier = crestTier
+    if (keyCost > 0) {
+      if (rel.keys < keyCost) {
+        activeCrest = 'none'
+      } else {
+        rel.keys -= keyCost
+      }
+    }
     audioEngine.play('boss-horn')
     restartRun()
     dungeonState.openedGates.combatGate = true
@@ -2568,9 +2828,15 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     dungeonState.openedGates.exitGate = true
     playerEntity.components.transform.position.x = 0
     playerEntity.components.transform.position.z = 2.0
-    startEndlessRift(gameState, endlessRift, dungeonWorld, Boolean(roster.bloodMoon))
+    startEndlessRift(gameState, endlessRift, dungeonWorld, Boolean(roster.bloodMoon), activeCrest)
     syncPlayerPresentation()
-    notifications.notify('无尽暗蚀裂隙开启', 'legendary', '全场地封印解除 · 第 1 层已刷新，每 3 层降临裂隙首领!')
+    const crestZh = activeCrest === 'legendary'
+      ? '传奇不朽钥石生效（守护者必掉传奇宝石 + 双传奇!）'
+      : activeCrest === 'rare'
+        ? '稀有不朽钥石生效（守护者必掉高阶传奇!）'
+        : '击杀敌群拾取紫色进度球 · 100% 召唤秘境守护者!'
+    notifications.notify('不朽秘境开启 (Elder Rift)', 'legendary', crestZh)
+    requestSave('checkpoint')
     lastPanelUpdate = 0
     updatePanel(performance.now())
   }
@@ -2756,6 +3022,35 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       audioEngine.play('pickup')
       notifications.notify('装备已分解', 'info', `${result.itemName} → +${result.goldEarned} 金币`)
       requestSave('discard')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onExtractEssence(id) {
+      const res = extractEssenceFromBagItem(profile, id)
+      if (!res.ok || !res.powerId) {
+        notifications.notify('无法萃取精华', 'warning', res.reason === 'already_extracted' ? '该传奇精华已收录在精华库中' : '请先解锁未穿戴的传奇装备')
+        return
+      }
+      audioEngine.play('essence-extract')
+      notifications.notify(
+        `✦ 精华萃取成功 · ${LEGENDARY_POWERS[res.powerId].zhName}`,
+        'legendary',
+        `永久收录至精华库，返还 +${res.bonusGold ?? 0} 金币 · 可随时免费继承！`,
+      )
+      requestSave('equipment')
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    onInheritEssence(slot, powerId) {
+      if (!inheritEssenceOnSlot(profile, slot, powerId)) return
+      audioEngine.play('equip')
+      syncDerivedStats(false)
+      notifications.notify(
+        powerId ? `✦ 已继承精华 · ${LEGENDARY_POWERS[powerId].zhName}` : '已还原装备原生异能',
+        'legendary',
+        powerId ? LEGENDARY_POWERS[powerId].summary : '当前槽位恢复装备原本的传奇特效',
+      )
+      requestSave('equipment')
       lastPanelUpdate = 0
       updatePanel(performance.now())
     },
@@ -3150,6 +3445,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         bloodMoon: Boolean(roster.bloodMoon),
         bestRiftFloor: profile.dungeon.bestRiftFloor ?? 0,
         clears: profile.dungeon.clears,
+        reliquaryKeys: ensureReliquaryState(profile).keys,
       })
     }
   }
@@ -3159,6 +3455,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
   bagToggle.addEventListener('click', handleBagToggle)
   reliquaryToggle.addEventListener('click', handleReliquaryToggle)
+  worldMapToggle.addEventListener('click', openWorldMap)
   classToggle.addEventListener('click', handleClassToggle)
   menuToggle.addEventListener('click', handleMenuToggle)
   flaskButton.addEventListener('click', handleFlaskClick)
@@ -3202,6 +3499,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (runResultOverlay.isVisible) return
       event.preventDefault()
       handleReliquaryToggle()
+    } else if (event.code === 'KeyM') {
+      if (runResultOverlay.isVisible) return
+      event.preventDefault()
+      openWorldMap()
     } else if (event.code === 'KeyE') {
       if (runResultOverlay.isVisible || blessingOverlay.isOpen) return
       if (dungeonState.phase === 'eliteCleared' && gameState.mode === 'playing') {
@@ -3706,13 +4007,27 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           )
           audioEngine.play('level-up')
           floatingText.spawn(playerEntity.components.transform.position, `裂隙第 ${clearedFloor} 层肃清!`, 'banner')
-          if (clearedFloor % 3 === 0) {
+          if (clearedFloor % 3 === 0 || endlessRift.guardianSpawned) {
             grantReliquaryKeys(profile, 1)
             const pPos = playerEntity.components.transform.position
-            const leg = rollItem('legendary', Math.min(10, profile.progression.level + 2), randomSource, () => allocateItemId(profile))
-            const drop = spawnDrop(rewardState, leg, pPos.x + 0.8, pPos.z - 0.8)
-            handleRewardEvent({ type: 'lootDropped', drop })
-            notifications.notify(`裂隙第 ${clearedFloor} 层首领凯旋！`, 'legendary', '+1 暗蚀秘钥 · 必掉高阶传奇装备!')
+            const legCount = endlessRift.crestTier === 'legendary' ? 2 : 1
+            for (let li = 0; li < legCount; li += 1) {
+              const leg = rollItem('legendary', Math.min(12, profile.progression.level + 2), randomSource, () => allocateItemId(profile))
+              const drop = spawnDrop(rewardState, leg, pPos.x + (li === 0 ? 0.8 : -0.8), pPos.z - 0.8)
+              handleRewardEvent({ type: 'lootDropped', drop })
+            }
+            if (endlessRift.crestTier === 'legendary') {
+              const gem = rollRandomLegendaryGem(profile.gems, randomSource)
+              profile.gems.stash.push(gem)
+              gemRevealOverlay.show(gem, '传奇不朽钥石 · 秘境守护者掉落')
+            }
+            notifications.notify(
+              `不朽秘境第 ${clearedFloor} 层守护者伏诛！`,
+              'legendary',
+              endlessRift.crestTier === 'legendary'
+                ? '+1 秘钥 · 必爆双传奇 + 传奇宝石!'
+                : '+1 秘钥 · 必掉高阶传奇装备!',
+            )
           }
           checkAchievements()
           requestSave('checkpoint')
@@ -3753,6 +4068,90 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           * (dungeonState.bloodMoon ? BLOOD_MOON_MODIFIER.damageMultiplier : 1)
         updateRoomHazard(roomHazard, dungeonState, gameState, delta, routeDmgMult, handleCombatEvent)
         roomHazardVisual.sync(roomHazard)
+
+        // Diablo Immortal Dynamic Open-World Events (Treasure Goblin & Cursed Chest)
+        const pPosEv = playerEntity.components.transform.position
+        const evTick = updateWorldEvents(
+          worldEvents,
+          dungeonState.id,
+          pPosEv.x,
+          pPosEv.z,
+          delta,
+          randomSource,
+          dungeonState.phase !== 'boss' && dungeonState.phase !== 'complete',
+        )
+        if (evTick.goblinSpawned) {
+          audioEngine.play('goblin-laugh')
+          combatVfx.spawnShockwave(evTick.goblinSpawned.x, evTick.goblinSpawned.z, 0xffd54a, 3.2, 0.45)
+          notifications.notify('💰 远古宝藏哥布林现身！', 'legendary', `出现在 ${evTick.goblinSpawned.areaName}，限时击杀必爆传奇与金币喷泉！`)
+        }
+        if (evTick.goblinDroppedCoin) {
+          spawnCombatOrb(combatOrbs, 'goblinCoin', evTick.goblinDroppedCoin.x, evTick.goblinDroppedCoin.z, evTick.goblinDroppedCoin.gold, randomSource)
+        }
+        if (evTick.goblinEscaped) {
+          notifications.notify('宝藏哥布林钻入传送门逃脱了', 'warning', '下次遇到记得用突进与控制技能迅速留住它！')
+        }
+        if (evTick.chestSpawned) {
+          combatVfx.spawnRuneArray(evTick.chestSpawned.x, evTick.chestSpawned.z, 0xff3b58, 2.4, 0.8)
+          notifications.notify('☠ 远古诅咒宝箱显现！', 'rare', `前往 ${evTick.chestSpawned.areaName} 靠近开启宝箱，击退伏击赢取高阶战利品！`)
+        }
+        if (worldEvents.cursedChest.active && !worldEvents.cursedChest.triggered) {
+          const distChest = Math.hypot(pPosEv.x - worldEvents.cursedChest.x, pPosEv.z - worldEvents.cursedChest.z)
+          if (distChest <= 2.3 && triggerCursedChest(worldEvents)) {
+            audioEngine.play('boss-horn')
+            combatVfx.spawnShockwave(worldEvents.cursedChest.x, worldEvents.cursedChest.z, 0xff3b58, 3.8, 0.48)
+            floatingText.spawn({ x: worldEvents.cursedChest.x, y: 1.0, z: worldEvents.cursedChest.z }, '诅咒宝箱开启 · 迎战伏击!', 'banner')
+            const cx = worldEvents.cursedChest.x
+            const cz = worldEvents.cursedChest.z
+            const types = ['ashenReaver', 'ashenStalker', 'ashenArcher', 'ashenReaver'] as const
+            for (let i = 0; i < 4; i += 1) {
+              const a = (i / 4) * Math.PI * 2
+              const eid = allocateEntityId(gameState)
+              const foe = createEnemyEntity(eid, types[i], { x: cx + Math.cos(a) * 2.8, z: cz + Math.sin(a) * 2.8 })
+              foe.combat.state = 'chase'
+              gameState.entities.set(eid, foe)
+            }
+          }
+        }
+      }
+
+      // Update Physical Diablo Immortal Health Globes, Elder Rift Progress Orbs & Goblin Coins
+      const pPosOrb = playerEntity.components.transform.position
+      const pickedOrbs = updateCombatOrbs(combatOrbs, pPosOrb.x, pPosOrb.z, delta)
+      for (const orb of pickedOrbs) {
+        if (orb.kind === 'healthGlobe') {
+          const healAmt = Math.round(playerEntity.components.health.maximum * orb.value)
+          playerEntity.components.health.current = Math.min(
+            playerEntity.components.health.maximum,
+            playerEntity.components.health.current + healAmt,
+          )
+          audioEngine.play('health-globe')
+          floatingText.spawn(pPosOrb, `+${healAmt} 生命血球`, 'heal')
+        } else if (orb.kind === 'riftProgress') {
+          const filled = addRiftProgress(endlessRift, orb.value)
+          audioEngine.play('rift-orb')
+          floatingText.spawn(pPosOrb, `+${Math.round(orb.value)}% 秘境进度`, 'banner')
+          if (filled) {
+            notifications.notify('秘境进度 100%！', 'legendary', '清完当前残敌后立即召唤不朽秘境守护者！')
+          }
+        } else if (orb.kind === 'goblinCoin') {
+          profile.gold += orb.value
+          runGoldGained += orb.value
+          audioEngine.play('pickup')
+          floatingText.spawn(pPosOrb, `+${orb.value}G`, 'gold')
+        }
+      }
+      combatOrbPresentation.sync(combatOrbs.orbs, elapsedTime)
+      goblinGroup.visible = worldEvents.goblin.active
+      if (worldEvents.goblin.active) {
+        goblinGroup.position.set(worldEvents.goblin.x, Math.abs(Math.sin(elapsedTime * 11)) * 0.14, worldEvents.goblin.z)
+        goblinGroup.rotation.y = worldEvents.goblin.rotationY
+        goblinAura.rotation.z = elapsedTime * 2.2
+      }
+      cursedChestGroup.visible = worldEvents.cursedChest.active
+      if (worldEvents.cursedChest.active) {
+        cursedChestGroup.position.set(worldEvents.cursedChest.x, 0, worldEvents.cursedChest.z)
+        chestRing.rotation.z = -elapsedTime * 1.4
       }
       if (dungeonState.phase === 'elite' && activeChamberOath === 'bloodTrial' && dungeonState.escortId === null) {
         const escortId = allocateEntityId(gameState)
@@ -4096,15 +4495,54 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       : `${realm.name} · ${classZhMap[playerEntity.classId]}`
     classLabel.textContent = activeTitle ? `「${activeTitle}」${baseHeroName}` : baseHeroName
     combatHud.dataset.resourceKind = resource.kind
+    const hpPct = Math.max(0, Math.min(1, playerEntity.components.health.current / Math.max(1, playerEntity.components.health.maximum)))
+    const resPct = Math.max(0, Math.min(1, resource.current / Math.max(1, resource.maximum)))
     healthValue.textContent = `${playerEntity.components.health.current} / ${playerEntity.components.health.maximum}`
-    healthFill.style.transform = `scaleX(${playerEntity.components.health.current / playerEntity.components.health.maximum})`
+    healthFill.style.transform = `scaleX(${hpPct})`
+    healthGlobeFill.style.height = `${Math.round(hpPct * 100)}%`
+    healthOrbPct.textContent = `${Math.round(hpPct * 100)}%`
     const shieldFraction = buffs.shieldRemaining > 0 && buffs.shieldAmount > 0
       ? Math.min(1, buffs.shieldAmount / playerEntity.components.health.maximum)
       : 0
     shieldFill.style.transform = `scaleX(${shieldFraction})`
     resourceLabel.textContent = resourceZhMap[resource.kind]
     resourceValue.textContent = `${Math.floor(resource.current)} / ${resource.maximum}`
-    resourceFill.style.transform = `scaleX(${resource.current / resource.maximum})`
+    resourceFill.style.transform = `scaleX(${resPct})`
+    resourceGlobeFill.style.height = `${Math.round(resPct * 100)}%`
+    resourceOrbPct.textContent = `${Math.floor(resource.current)}`
+
+    // Project Diablo Immortal Ground Loot Nameplates above nearby drops
+    const visibleDrops = gameState.mode === 'playing'
+      ? rewardState.drops
+        .filter((d) => Math.hypot(d.x - playerEntity.components.transform.position.x, d.z - playerEntity.components.transform.position.z) <= 10.5)
+        .slice(0, lootLabelPool.length)
+      : []
+    for (let i = 0; i < lootLabelPool.length; i += 1) {
+      const tag = lootLabelPool[i]
+      const drop = visibleDrops[i]
+      if (!drop) {
+        tag.hidden = true
+        continue
+      }
+      portalProjectVec.set(drop.x, 1.35, drop.z).project(camera)
+      if (portalProjectVec.z >= -1 && portalProjectVec.z <= 1) {
+        const sx = (portalProjectVec.x * 0.5 + 0.5) * window.innerWidth
+        const sy = (-portalProjectVec.y * 0.5 + 0.5) * window.innerHeight
+        const onScreen = sx > 60 && sx < window.innerWidth - 60 && sy > 52 && sy < window.innerHeight - 96
+        if (onScreen) {
+          tag.hidden = false
+          tag.dataset.dropId = String(drop.id)
+          tag.dataset.rarity = drop.item.rarity
+          const prefix = drop.item.rarity === 'legendary' ? '★ 传奇 · ' : drop.item.rarity === 'rare' ? '◆ ' : ''
+          tag.textContent = `${prefix}${drop.item.name}`
+          tag.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`
+        } else {
+          tag.hidden = true
+        }
+      } else {
+        tag.hidden = true
+      }
+    }
     const xpProgress = getXpProgress(profile.progression)
     xpValue.textContent = xpProgress.isMaxLevel
       ? '已满级'
@@ -4396,7 +4834,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       showMerchant: !endlessRift.active && dungeonState.phase === 'eliteCleared',
       showCamp: !endlessRift.active && !bossRush.active,
       endlessRiftActive: endlessRift.active || bossRush.active,
+      goblinPos: worldEvents.goblin.active ? { x: worldEvents.goblin.x, z: worldEvents.goblin.z } : null,
+      cursedChestPos: worldEvents.cursedChest.active
+        ? { x: worldEvents.cursedChest.x, z: worldEvents.cursedChest.z, triggered: worldEvents.cursedChest.triggered }
+        : null,
     })
+    const activeEventText = worldEvents.goblin.active
+      ? `💰 宝藏哥布林现身 · ${worldEvents.goblin.areaName} (${Math.ceil(worldEvents.goblin.remainingSeconds)}s)`
+      : worldEvents.cursedChest.active
+        ? worldEvents.cursedChest.triggered
+          ? `☠ 诅咒宝箱伏击 · ${worldEvents.cursedChest.killsDone}/${worldEvents.cursedChest.killsRequired} (${Math.ceil(worldEvents.cursedChest.remainingSeconds)}s)`
+          : `☠ 远古诅咒宝箱 · ${worldEvents.cursedChest.areaName}`
+        : null
     dungeonHud.update(
       gameState,
       dungeonState,
@@ -4408,6 +4857,22 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
             maxAmbient: currentRoute.maxAmbientMonsters,
           }
         : undefined,
+      {
+        combatRating: computeHeroPowerScore(profile),
+        riftProgress: endlessRift.active
+          ? {
+              floor: endlessRift.floor,
+              pct: endlessRift.riftProgress,
+              crestLabel: endlessRift.crestTier === 'legendary'
+                ? '传奇钥石'
+                : endlessRift.crestTier === 'rare'
+                  ? '稀有钥石'
+                  : '自由秘境',
+              guardianActive: endlessRift.guardianSpawned,
+            }
+          : null,
+        worldEventText: activeEventText,
+      },
     )
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`
     renderValue.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`
@@ -4768,6 +5233,26 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     setRenderQuality: applyRenderQuality,
     switchClass,
     switchDungeon,
+    spawnGoblin() {
+      const p = playerEntity.components.transform.position
+      spawnTreasureGoblin(worldEvents, dungeonState.id, randomSource, p.x, p.z)
+      worldEvents.goblin.x = p.x + 2.4
+      worldEvents.goblin.z = p.z - 1.6
+      goblinGroup.visible = true
+      goblinGroup.position.set(worldEvents.goblin.x, 0, worldEvents.goblin.z)
+      lastPanelUpdate = 0
+      updatePanel(performance.now())
+    },
+    openWorldMap(open) {
+      if (open === false) worldMapOverlay.close()
+      else if (!worldMapOverlay.isOpen) openWorldMap()
+    },
+    startElderRift(crestTier = 'rare') {
+      startEndlessRiftRun(crestTier)
+    },
+    openInventoryTab(tab = 'bag') {
+      inventoryPanel.open(tab)
+    },
     restartRun,
     newCharacter: startNewCharacter,
     flushSave,
@@ -4799,6 +5284,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       document.removeEventListener('visibilitychange', resetTimingOnVisibilityChange)
       bagToggle.removeEventListener('click', handleBagToggle)
       reliquaryToggle.removeEventListener('click', handleReliquaryToggle)
+      worldMapToggle.removeEventListener('click', openWorldMap)
       classToggle.removeEventListener('click', handleClassToggle)
       menuToggle.removeEventListener('click', handleMenuToggle)
       flaskButton.removeEventListener('click', handleFlaskClick)
@@ -4823,6 +5309,8 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       merchantOverlay.dispose()
       reliquaryOverlay.dispose()
       waystoneOverlay.dispose()
+      worldMapOverlay.dispose()
+      combatOrbPresentation.dispose()
       inventoryPanel.dispose()
       classSelectPanel.dispose()
       runResultOverlay.dispose()

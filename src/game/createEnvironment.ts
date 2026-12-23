@@ -49,9 +49,9 @@ export interface EnvironmentController {
 
 const FLOOR_TOP = 0
 const TILE_THICKNESS = 0.08
-const TILE_COLORS = [0x8c96a8, 0x9aa2b0, 0x7e8899, 0xa39c94, 0x8892a4, 0x767f90]
-const WALL_COLORS = [0x788090, 0x868c98, 0x6c7484, 0x928c84]
-const ROCK_COLORS = [0x6e7482, 0x7c7874, 0x626a78, 0x868078]
+const TILE_COLORS = [0x4c525f, 0x565c69, 0x424854, 0x5e5854, 0x4a505d, 0x3d434f]
+const WALL_COLORS = [0x464c58, 0x525763, 0x3c414d, 0x5a5450]
+const ROCK_COLORS = [0x444852, 0x504c4a, 0x3a3f4a, 0x56504b]
 
 interface InstanceSpec {
   position: [number, number, number]
@@ -102,21 +102,21 @@ export function createEnvironment(host: Scene, world: ArenaWorld, id: DungeonId 
 }
 
 function createCathedral(host: Scene, scene: Group, world: ArenaWorld): EnvironmentController {
-  const backgroundColor = new Color(0x111a26)
-  const fog = new FogExp2(0x111a26, 0.0185)
+  const backgroundColor = new Color(0x0a0d13)
+  const fog = new FogExp2(0x0c1018, 0.0205)
   host.background = backgroundColor
   host.fog = fog
 
-  // 1. Cinematic Three-Point Cathedral Lighting (Deep Navy Shadow Fill + Crisp High-Contrast Moonlight Key)
-  const hemiLight = new HemisphereLight(0x9bc4f2, 0x0e1422, 0.76)
+  // 1. Diablo Immortal Dark-Gothic Cathedral Lighting: Moody shadow fill + crisp silver key + warm firelight pools
+  const hemiLight = new HemisphereLight(0x63799c, 0x1a100c, 0.54)
   scene.add(hemiLight)
 
-  // Low-angle diagonal moonlight casts razor-crisp architectural shadows across the moonlit plaza
-  const moonlight = new DirectionalLight(0xeef6ff, 3.15)
+  // Low-angle diagonal moonlight casts dramatic architectural shadows across weathered dark flagstones
+  const moonlight = new DirectionalLight(0xdce6f8, 2.38)
   moonlight.position.set(-17.5, 13.8, -5.2)
   scene.add(moonlight)
 
-  const rimLight = new DirectionalLight(0x6c9ee8, 0.92)
+  const rimLight = new DirectionalLight(0x5a82c4, 0.72)
   rimLight.position.set(13, 10, -13)
   scene.add(rimLight)
 
@@ -132,14 +132,14 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   const shrine = world.obstacles.find(
     (obstacle): obstacle is Extract<ArenaObstacle, { kind: 'shrine' }> => obstacle.kind === 'shrine',
   )
-  const shrineGlow = addFlickerLight(shrine?.x ?? -6.5, 3.4, (shrine?.z ?? -9.2) + 1.2, 0xffa85c, 28, 22, 0.3)
-  // Warm firelight pools across Entrance, Ashen Court, Warden Approach, and Boss Sanctum
+  const shrineGlow = addFlickerLight(shrine?.x ?? -6.5, 3.4, (shrine?.z ?? -9.2) + 1.2, 0xff9442, 30, 22, 0.3)
+  // Rich warm Diablo Immortal torch/brazier pools contrasting against deep shadowed stonework
   const corridorLights: PointLight[] = [
-    addFlickerLight(0, 3.6, 9.2, 0xffae62, 18, 16, 1.1),
-    addFlickerLight(-6.2, 3.2, 3.4, 0xff9b4a, 20, 17, 2.2),
-    addFlickerLight(6.2, 3.2, 3.4, 0xff9b4a, 20, 17, 3.4),
-    addFlickerLight(0, 3.4, -3.2, 0xffa654, 19, 17, 4.7),
-    addFlickerLight(0, 4.2, -9.0, 0xff7b42, 26, 20, 5.9),
+    addFlickerLight(0, 3.6, 9.2, 0xff9444, 24, 17, 1.1),
+    addFlickerLight(-6.2, 3.2, 3.4, 0xff8232, 26, 18, 2.2),
+    addFlickerLight(6.2, 3.2, 3.4, 0xff8232, 26, 18, 3.4),
+    addFlickerLight(0, 3.4, -3.2, 0xff8c3a, 24, 18, 4.7),
+    addFlickerLight(0, 4.2, -9.0, 0xff5a28, 32, 21, 5.9),
   ]
 
   const random = createRandom(0x1ec11)
@@ -147,15 +147,15 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
   const stoneTex = createGothicStoneTextures()
   const vfxTex = getCombatVfxTextures()
 
-  // 2. Seamless High-Res PBR Cathedral Flagstone Main Floor (true tangent-space Sobel normals!)
+  // 2. Seamless Dark-Gothic Weathered Flagstone Main Floor (deep slate + wet torchlight speculars!)
   const mainFloorMat = new MeshStandardMaterial({
-    color: 0xb6c6de,
+    color: 0x747d8f,
     map: stoneTex?.floorMap ?? null,
     normalMap: stoneTex?.floorNormal ?? null,
-    normalScale: new Vector2(0.88, 0.88),
+    normalScale: new Vector2(1.05, 1.05),
     roughnessMap: stoneTex?.floorRoughness ?? null,
-    roughness: 0.72,
-    metalness: 0.18,
+    roughness: 0.64,
+    metalness: 0.24,
   })
   const mainFloor = new Mesh(new PlaneGeometry(30, 28), mainFloorMat)
   mainFloor.name = 'cathedral-main-floor'
@@ -197,12 +197,12 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
     stoneTex.runnerNormal.repeat.set(1, 7)
   }
   const runnerMat = new MeshStandardMaterial({
-    color: 0xffffff,
+    color: 0x8f7572,
     map: stoneTex?.runnerMap ?? null,
     normalMap: stoneTex?.runnerNormal ?? null,
-    normalScale: new Vector2(0.55, 0.55),
-    roughness: 0.74,
-    metalness: 0.18,
+    normalScale: new Vector2(0.75, 0.75),
+    roughness: 0.82,
+    metalness: 0.14,
   })
   const runnerMesh = new Mesh(new PlaneGeometry(3.15, 22.8), runnerMat)
   runnerMesh.name = 'sanctum-royal-runner'

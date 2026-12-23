@@ -15,6 +15,7 @@ import {
   RingGeometry,
   Scene,
   TorusGeometry,
+  Vector2,
 } from 'three'
 import { DUNGEON_GATES, DUNGEON_ROOMS } from './dungeonRoom'
 import { DECKS } from './terrain'
@@ -84,19 +85,24 @@ export function createDungeonPresentation(scene: Scene): DungeonPresentation {
   markers.name = 'dungeon-room-markers'
   scene.add(markers)
 
-  // Ornate Carved Obsidian Arch Pillars + Shimmering Arcane Rune Barrier Curtains
+  // Ornate Carved Obsidian Arch Pillars + Forged-Iron Gothic Portcullis & Hellfire Runic Veil
   const pillarMat = new MeshStandardMaterial({
-    color: 0x5e6676,
+    color: 0x3b404c,
     map: stoneTex?.wallMap ?? null,
-    bumpMap: stoneTex?.wallBump ?? null,
-    bumpScale: 0.1,
-    roughness: 0.72,
-    metalness: 0.24,
+    normalMap: stoneTex?.wallNormal ?? null,
+    normalScale: new Vector2(0.85, 0.85),
+    roughness: 0.76,
+    metalness: 0.22,
+  })
+  const ironMat = new MeshStandardMaterial({
+    color: 0x262932,
+    roughness: 0.36,
+    metalness: 0.88,
   })
   const bronzeMat = new MeshStandardMaterial({
-    color: 0xd49c4e,
+    color: 0xb68640,
     roughness: 0.34,
-    metalness: 0.82,
+    metalness: 0.84,
   })
 
   const gates = DUNGEON_GATES.map((definition): GatePresentation => {
@@ -106,14 +112,15 @@ export function createDungeonPresentation(scene: Scene): DungeonPresentation {
 
     const isBossGate = definition.id === 'bossGate'
     const isExitGate = definition.id === 'exitGate'
-    const sealColor = isBossGate ? 0xff4c38 : isExitGate ? 0x54e8a8 : 0xffa43b
+    // Pure Diablo Immortal fiery amber / blood crimson / golden holy gate seals (no neon green grid!)
+    const sealColor = isBossGate ? 0xe03224 : isExitGate ? 0xe8a838 : 0xd86b24
 
     const crestMat = new MeshStandardMaterial({
       color: sealColor,
       emissive: sealColor,
-      emissiveIntensity: 1.5,
-      roughness: 0.2,
-      metalness: 0.2,
+      emissiveIntensity: 1.4,
+      roughness: 0.22,
+      metalness: 0.25,
     })
 
     // Flanking carved archway columns Framing the central runner (x = ±2.6) & outer anchors (x = ±10.5)
@@ -138,25 +145,44 @@ export function createDungeonPresentation(scene: Scene): DungeonPresentation {
     }
 
     // Carved gothic arch header spanning the central passage
-    const lintel = new Mesh(new BoxGeometry(6.0, 0.42, 0.8), pillarMat)
+    const lintel = new Mesh(new BoxGeometry(6.0, 0.44, 0.84), pillarMat)
     lintel.position.set(0, definition.height + 0.65, 0)
     root.add(lintel)
-    const goldTrim = new Mesh(new BoxGeometry(6.2, 0.12, 0.88), bronzeMat)
+    const goldTrim = new Mesh(new BoxGeometry(6.2, 0.12, 0.9), bronzeMat)
     goldTrim.position.set(0, definition.height + 0.44, 0)
     root.add(goldTrim)
 
-    // Shimmering semi-transparent Arcane Rune Barrier Curtain spanning the passage
+    // Forged-Iron Gothic Portcullis Spear Bars across central passage (-2.2 -> +2.2)
+    const barGeo = new CylinderGeometry(0.045, 0.055, definition.height + 0.35, 6)
+    const spearGeo = new ConeGeometry(0.085, 0.26, 4)
+    for (let bx = -2.1; bx <= 2.15; bx += 0.6) {
+      const bar = new Mesh(barGeo, ironMat)
+      bar.position.set(bx, (definition.height + 0.2) * 0.5, 0)
+      bar.castShadow = true
+      root.add(bar)
+      const tip = new Mesh(spearGeo, bronzeMat)
+      tip.position.set(bx, 0.22, 0)
+      tip.rotation.x = Math.PI
+      root.add(tip)
+    }
+    for (const crossY of [0.85, 2.05]) {
+      const crossbar = new Mesh(new BoxGeometry(4.8, 0.11, 0.14), ironMat)
+      crossbar.position.set(0, crossY, 0)
+      root.add(crossbar)
+    }
+
+    // Subtle fiery Hellfire Runic Veil behind the iron portcullis (muted opacity, zero sci-fi neon glare!)
     const barrierMat = new MeshBasicMaterial({
       color: sealColor,
       map: stoneTex?.barrierMap ?? null,
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.26,
       blending: AdditiveBlending,
       depthWrite: false,
       side: DoubleSide,
     })
-    const barrier = new Mesh(new PlaneGeometry(definition.width * 0.9, definition.height * 0.94), barrierMat)
-    barrier.position.set(0, definition.height * 0.47, 0)
+    const barrier = new Mesh(new PlaneGeometry(definition.width * 0.88, definition.height * 0.92), barrierMat)
+    barrier.position.set(0, definition.height * 0.46, 0.06)
     root.add(barrier)
 
     scene.add(root)
@@ -255,7 +281,7 @@ export function updateDungeonPresentation(
     if (gate.barrier.visible) {
       gate.barrier.position.y = (1.5 + gate.progress * 2.2)
       gate.barrier.scale.y = Math.max(0.05, remaining)
-      gate.barrierMat.opacity = remaining * (0.48 + Math.sin(presentation.elapsed * 3.8) * 0.1)
+      gate.barrierMat.opacity = remaining * (0.24 + Math.sin(presentation.elapsed * 3.8) * 0.06)
       if (gate.barrierMat.map) {
         gate.barrierMat.map.offset.y = -(presentation.elapsed * 0.35) % 1
       }
@@ -282,7 +308,7 @@ export function resetDungeonPresentation(presentation: DungeonPresentation): voi
     gate.barrier.visible = true
     gate.barrier.scale.y = 1
     gate.barrier.position.y = 1.5
-    const sealColor = gate.id === 'bossGate' ? 0xff4c38 : gate.id === 'exitGate' ? 0x54e8a8 : 0xffa43b
+    const sealColor = gate.id === 'bossGate' ? 0xe03224 : gate.id === 'exitGate' ? 0xe8a838 : 0xd86b24
     gate.crestMat.color.setHex(sealColor)
     gate.crestMat.emissive.setHex(sealColor)
   }

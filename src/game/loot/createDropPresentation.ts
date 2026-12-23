@@ -33,9 +33,9 @@ export class DropPresentation {
   private readonly scene: Scene
   private readonly gemGeometry = new OctahedronGeometry(0.22, 0)
   private readonly ringGeometry = new RingGeometry(0.36, 0.46, 28, 1)
-  private readonly runeHaloGeometry = new PlaneGeometry(1.7, 1.7)
-  private readonly beamGeometry = new CylinderGeometry(0.06, 0.24, 6.8, 12, 1, true)
-  private readonly coreBeamGeometry = new CylinderGeometry(0.025, 0.08, 7.2, 8, 1, true)
+  private readonly runeHaloGeometry = new PlaneGeometry(2.15, 2.15)
+  private readonly beamGeometry = new CylinderGeometry(0.08, 0.34, 9.6, 14, 1, true)
+  private readonly coreBeamGeometry = new CylinderGeometry(0.032, 0.11, 10.2, 10, 1, true)
   private readonly gemMaterials: Record<ItemRarity, MeshStandardMaterial>
   private readonly ringMaterials: Record<ItemRarity, MeshBasicMaterial>
   private readonly beamMaterials: Record<'rare' | 'legendary', MeshBasicMaterial>
@@ -75,16 +75,16 @@ export class DropPresentation {
       legendary: new MeshBasicMaterial({
         color: RARITY_COLORS.legendary,
         transparent: true,
-        opacity: 0.44,
+        opacity: 0.62,
         blending: AdditiveBlending,
         depthWrite: false,
         side: DoubleSide,
       }),
     }
     this.coreBeamMaterial = new MeshBasicMaterial({
-      color: 0xfff4d2,
+      color: 0xfff6dc,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.84,
       blending: AdditiveBlending,
       depthWrite: false,
       side: DoubleSide,
