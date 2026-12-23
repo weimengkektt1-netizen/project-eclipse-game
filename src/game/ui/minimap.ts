@@ -1,4 +1,6 @@
+import { getDungeonRoute } from '../dungeon/dungeonRoutes'
 import { DECKS } from '../dungeon/terrain'
+import type { ZoneTransferPortalDef } from '../dungeon/zonePortals'
 import { beamReach, VENT_RADIUS } from '../dungeon/roomHazard'
 import type { RoomHazard } from '../dungeon/roomHazard'
 import { SANCTUM_CAMP_SPOTS } from '../visuals/sanctumCamp'
@@ -16,6 +18,7 @@ export interface MinimapExtras {
   shrines?: readonly DungeonShrineState[]
   ritualBeacon?: Readonly<RitualBeaconState>
   roomHazard?: Readonly<RoomHazard>
+  zonePortals?: readonly ZoneTransferPortalDef[]
   showMerchant?: boolean
   showCamp?: boolean
   endlessRiftActive?: boolean
@@ -44,37 +47,50 @@ export function createTacticalMinimap(container: HTMLElement, world: ArenaWorld)
   panel.className = 'minimap-panel'
   panel.setAttribute('aria-label', '秘境战术小地图')
   panel.innerHTML = `
-    <div class="minimap-header"><span>秘境雷达</span><em data-minimap-foes>0 敌</em></div>
+    <div class="minimap-header"><span data-minimap-title>秘境雷达</span><em data-minimap-foes>0 敌</em></div>
     <canvas class="minimap-canvas" width="${CANVAS_W}" height="${CANVAS_H}"></canvas>
   `
   container.append(panel)
 
   const canvas = panel.querySelector<HTMLCanvasElement>('.minimap-canvas')!
+  const titleLabel = panel.querySelector<HTMLElement>('[data-minimap-title]')!
   const foesLabel = panel.querySelector<HTMLElement>('[data-minimap-foes]')!
   const ctx = canvas.getContext('2d')
 
-  const minX = world.bounds.minX
-  const maxX = world.bounds.maxX
-  const minZ = world.bounds.minZ
-  const maxZ = world.bounds.maxZ
   const pad = 8
-  const mapX = (x: number) => pad + ((x - minX) / (maxX - minX)) * (CANVAS_W - pad * 2)
-  const mapZ = (z: number) => pad + ((z - minZ) / (maxZ - minZ)) * (CANVAS_H - pad * 2)
 
   return {
     element: panel,
     update(game, dungeon, drops, extras) {
       if (!ctx) return
+      const minX = world.bounds.minX
+      const maxX = world.bounds.maxX
+      const minZ = world.bounds.minZ
+      const maxZ = world.bounds.maxZ
+      const spanX = Math.max(1, maxX - minX)
+      const spanZ = Math.max(1, maxZ - minZ)
+      const mapX = (x: number) => pad + ((x - minX) / spanX) * (CANVAS_W - pad * 2)
+      const mapZ = (z: number) => pad + ((z - minZ) / spanZ) * (CANVAS_H - pad * 2)
+
+      const route = getDungeonRoute(dungeon.id)
+      titleLabel.textContent = `Lv.${route.fixedLevel} ${route.zhName}`
+
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
 
-      // Chamber background
+      // Chamber background tinted to current biome
       ctx.fillStyle = extras?.endlessRiftActive
         ? 'rgba(26, 12, 34, 0.94)'
         : dungeon.bloodMoon
           ? 'rgba(32, 10, 16, 0.92)'
-          : dungeon.id === 'eclipseSpire'
-            ? 'rgba(18, 12, 32, 0.92)'
-            : 'rgba(10, 14, 22, 0.92)'
+          : dungeon.id === 'bambooMists'
+            ? 'rgba(8, 24, 20, 0.92)'
+            : dungeon.id === 'frostAbyss'
+              ? 'rgba(8, 18, 34, 0.92)'
+              : dungeon.id === 'ancientTomb'
+                ? 'rgba(28, 18, 10, 0.92)'
+                : dungeon.id === 'eclipseSpire'
+                  ? 'rgba(18, 12, 32, 0.92)'
+                  : 'rgba(10, 14, 22, 0.92)'
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
 
       // Arena boundary frame
@@ -85,7 +101,15 @@ export function createTacticalMinimap(container: HTMLElement, world: ArenaWorld)
       ctx.strokeRect(pad, pad, CANVAS_W - pad * 2, CANVAS_H - pad * 2)
 
       if (dungeon.id !== 'gloamSanctum') {
-        ctx.fillStyle = dungeon.id === 'cinderVault' ? '#89463577' : '#694da28c'
+        ctx.fillStyle = dungeon.id === 'bambooMists'
+          ? '#2e7c6077'
+          : dungeon.id === 'frostAbyss'
+            ? '#3c84b877'
+            : dungeon.id === 'ancientTomb'
+              ? '#a87d3877'
+              : dungeon.id === 'cinderVault'
+                ? '#89463577'
+                : '#694da28c'
         for (const [start, end, left, right] of DECKS[dungeon.id]) {
           ctx.fillRect(mapX(left), mapZ(start), mapX(right) - mapX(left), mapZ(end) - mapZ(start))
         }
@@ -162,6 +186,24 @@ export function createTacticalMinimap(container: HTMLElement, world: ArenaWorld)
           ctx.moveTo(mapX(hz.x - dx), mapZ(hz.z - dz))
           ctx.lineTo(mapX(hz.x + dx), mapZ(hz.z + dz))
           ctx.stroke()
+        }
+      }
+
+      // Cross-Zone 3D World Transfer Portals (glowing vortex ring markers!)
+      if (extras?.zonePortals) {
+        for (const zp of extras.zonePortals) {
+          const zx = mapX(zp.x)
+          const zy = mapZ(zp.z)
+          const hex = `#${zp.primaryHex.toString(16).padStart(6, '0')}`
+          ctx.strokeStyle = hex
+          ctx.lineWidth = 1.6
+          ctx.beginPath()
+          ctx.arc(zx, zy, 4.2, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.fillStyle = '#ffffff'
+          ctx.beginPath()
+          ctx.arc(zx, zy, 1.5, 0, Math.PI * 2)
+          ctx.fill()
         }
       }
 

@@ -36,6 +36,7 @@ import { SanctumCampPresentation, getNearbyCampTarget } from './visuals/sanctumC
 import type { CampInteractTarget } from './visuals/sanctumCamp'
 import { RoomHazardVisual } from './visuals/roomHazardVisual'
 import { WorldPortalSystem } from './visuals/worldPortals'
+import { ZoneTransferPortalSystem } from './visuals/zoneTransferPortals'
 import { DestructibleUrnSystem } from './visuals/destructibles'
 import { createCinematicPostPass } from './visuals/cinematicPostPass'
 import type { CinematicPostController } from './visuals/cinematicPostPass'
@@ -118,8 +119,18 @@ import { createBossPresentation, updateBossPresentation } from './combat/createB
 import type { BossPresentation } from './combat/createBossPresentation'
 import type { CombatEvent } from './combat/types'
 import { createDungeonState, resetDungeonState } from './dungeon/dungeonState'
-import { BLOOD_MOON_MODIFIER, getDungeonRoute } from './dungeon/dungeonRoutes'
+import { BLOOD_MOON_MODIFIER, DUNGEON_IDS, getDungeonRoute } from './dungeon/dungeonRoutes'
 import { updateDungeonFlow } from './dungeon/dungeonFlow'
+import {
+  detectZonePortalProximity,
+  getZoneLevelDifficultyTag,
+  getZoneTransferPortals,
+} from './dungeon/zonePortals'
+import {
+  createZoneRespawnState,
+  resetZoneRespawnState,
+  updateZoneRespawns,
+} from './dungeon/zoneRespawnSystem'
 import type { DungeonId } from './dungeon/types'
 import { createDungeonWorld } from './dungeon/dungeonWorld'
 import {
@@ -827,6 +838,20 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const rightPortalLabel = createPortalLabel('amber', '血斗试炼', '猩红战门 · 高阶传奇', () => selectChamberOath('bloodTrial'))
   const exitPortalLabel = createPortalLabel('gold', '圣门启迪', '步入凯旋 · 秘境结算')
   exitPortalLabel.style.pointerEvents = 'none'
+  const zonePortalLabels: HTMLButtonElement[] = Array.from({ length: 3 }, () => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'world-portal-label zone-transfer-label'
+    btn.hidden = true
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.targetDungeon as DungeonId | undefined
+      if (target && gameState.mode === 'playing') {
+        warpThroughZonePortal(target)
+      }
+    })
+    portalLabelLayer.append(btn)
+    return btn
+  })
   const portalProjectVec = new Vector3()
   shell.append(portalLabelLayer)
 
@@ -1121,6 +1146,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   const ambientWeather = new AmbientWeatherSystem(scene)
   const sanctumCamp = new SanctumCampPresentation(scene)
   const worldPortals = new WorldPortalSystem(scene)
+  const zoneTransferPortals = new ZoneTransferPortalSystem(scene, roster.selectedDungeon)
+  const zoneRespawn = createZoneRespawnState()
+  let portalChannelId: string | null = null
+  let portalChannelElapsed = 0
+  let portalArrivalCooldown = 2.0
   const destructibleUrns = new DestructibleUrnSystem(scene, roster.selectedDungeon)
   const roomHazard = createRoomHazard()
   const roomHazardVisual = new RoomHazardVisual()
@@ -1241,10 +1271,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
     environment.setAtmosphere(route.id, isBloodMoon)
     ambientWeather.setAtmosphere(route.id, isBloodMoon)
+    zoneTransferPortals.rebuildForDungeon(route.id)
     combatSystem.setHostileDamageMultiplier(
       route.damageMultiplier * (isBloodMoon ? BLOOD_MOON_MODIFIER.damageMultiplier : 1),
     )
-    locationName.textContent = route.zhName
+    locationName.textContent = `${route.zhName} · Lv.${route.fixedLevel}`
     locationSub.textContent = isBloodMoon ? `${route.zhSubtitle} · 血月降临` : route.zhSubtitle
   }
   syncDungeonPresentationMeta()
@@ -2103,6 +2134,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     leftPortalLabel.hidden = true
     rightPortalLabel.hidden = true
     exitPortalLabel.hidden = true
+    for (const zl of zonePortalLabels) zl.hidden = true
+    portalChannelId = null
+    portalChannelElapsed = 0
+    portalArrivalCooldown = 2.2
+    resetZoneRespawnState(zoneRespawn)
     destructibleUrns.reset(roster.selectedDungeon)
     lastGlintBossKey = ''
     bossIntroShown = false
@@ -2199,7 +2235,18 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     requestSave('settings')
     void flushSave()
     const route = getDungeonRoute(nextDungeon)
-    notifications.notify(route.zhName, 'info', route.zhSubtitle)
+    notifications.notify(`${route.zhName} · Lv.${route.fixedLevel} ${route.realmLabel}`, 'info', route.zhSubtitle)
+  }
+
+  const warpThroughZonePortal = (targetDungeon: DungeonId): void => {
+    audioEngine.play('rare-drop')
+    cinematicPost?.triggerChromaKick(0.014)
+    switchDungeon(targetDungeon)
+    const dest = getDungeonRoute(targetDungeon)
+    const p = playerEntity.components.transform.position
+    combatVfx.spawnRuneArray(p.x, p.z, dest.atmosphere.shrineGlow, 3.6, 0.95)
+    combatVfx.spawnShockwave(p.x, p.z, dest.atmosphere.shrineGlow, 4.2, 0.48)
+    floatingText.spawn(p, `跨界传送 · ${dest.zhName} Lv.${dest.fixedLevel}`, 'banner')
   }
 
   const toggleBloodMoon = (enabled: boolean): void => {
@@ -3016,10 +3063,9 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
 
   const ascendToNextTier = (): void => {
     audioEngine.play('level-up')
-    if (roster.selectedDungeon === 'gloamSanctum') {
-      switchDungeon('cinderVault')
-    } else if (roster.selectedDungeon === 'cinderVault') {
-      switchDungeon('eclipseSpire')
+    const idx = DUNGEON_IDS.indexOf(roster.selectedDungeon)
+    if (idx >= 0 && idx < DUNGEON_IDS.length - 1) {
+      switchDungeon(DUNGEON_IDS[idx + 1])
     } else if (!roster.bloodMoon) {
       toggleBloodMoon(true)
     } else {
@@ -3559,6 +3605,35 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         !endlessRift.active && !bossRush.active && Boolean(dungeonState.openedGates.exitGate),
       )
 
+      // Permanent 3D Cross-Zone World Transfer Portals (walk-in 0.55s channel -> warp to connected map!)
+      if (!endlessRift.active && !bossRush.active) {
+        portalArrivalCooldown = Math.max(0, portalArrivalCooldown - delta)
+        const nearPortal = portalArrivalCooldown <= 0
+          ? detectZonePortalProximity(dungeonState.id, pPos.x, pPos.z, 1.65)
+          : null
+        if (nearPortal) {
+          if (portalChannelId === nearPortal.id) {
+            portalChannelElapsed += delta
+          } else {
+            portalChannelId = nearPortal.id
+            portalChannelElapsed = delta
+          }
+          if (portalChannelElapsed >= 0.55) {
+            const destId = nearPortal.targetDungeon
+            portalChannelId = null
+            portalChannelElapsed = 0
+            warpThroughZonePortal(destId)
+            return
+          }
+        } else {
+          portalChannelId = null
+          portalChannelElapsed = 0
+        }
+        zoneTransferPortals.update(elapsedTime, portalChannelId, Math.min(1, portalChannelElapsed / 0.55))
+      } else {
+        zoneTransferPortals.update(elapsedTime, null, 0)
+      }
+
       // Gate-of-Mists inspired Ritual Beacon Capture objective in Warden's Approach
       if (dungeonState.phase === 'elite' && !ritualBeaconState.active && !ritualBeaconState.completed) {
         ritualBeaconState.active = true
@@ -3745,6 +3820,27 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         }
       } else {
         updateDungeonFlow(gameState, dungeonState, dungeonWorld)
+        const respawnEvent = updateZoneRespawns(gameState, dungeonState, zoneRespawn, randomSource, delta)
+        if (respawnEvent) {
+          const glow = getDungeonRoute(dungeonState.id).atmosphere.shrineGlow
+          combatVfx.spawnRuneArray(respawnEvent.x, respawnEvent.z, respawnEvent.hasElite ? 0xff9a38 : glow, 3.0, 0.9)
+          combatVfx.spawnShockwave(respawnEvent.x, respawnEvent.z, respawnEvent.hasElite ? 0xff7038 : glow, 3.4, 0.42)
+          combatVfx.spawnHitBurst(respawnEvent.x, 0.9, respawnEvent.z, glow, 14, 1.15)
+          floatingText.spawn(
+            { x: respawnEvent.x, y: 0.4, z: respawnEvent.z },
+            respawnEvent.hasElite
+              ? `Lv.${respawnEvent.zoneLevel} 精英现身 · ${respawnEvent.areaName}!`
+              : `Lv.${respawnEvent.zoneLevel} 魔物刷新 · ${respawnEvent.areaName}`,
+            'banner',
+          )
+          if (respawnEvent.hasElite) {
+            notifications.notify(
+              `野外精英降临 · Lv.${respawnEvent.zoneLevel}`,
+              'rare',
+              `${respawnEvent.areaName} 刷出强化精英与随行魔物`,
+            )
+          }
+        }
         const routeDmgMult = getDungeonRoute(dungeonState.id).damageMultiplier
           * (dungeonState.bloodMoon ? BLOOD_MOON_MODIFIER.damageMultiplier : 1)
         updateRoomHazard(roomHazard, dungeonState, gameState, delta, routeDmgMult, handleCombatEvent)
@@ -3817,6 +3913,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
           * styleBonusMult
           * midasGoldMult,
         bonusItemLevel: (riftMult?.bonusItemLevel ?? route.bonusItemLevel) + (isBloodMoon ? 1 : 0),
+        fixedZoneLevel: route.fixedLevel,
         bossGuaranteedRares: route.bossGuaranteedRares,
         bossGuaranteedLegendaries: route.bossGuaranteedLegendaries ?? 0,
         legendaryBonusChance: (isBloodMoon ? BLOOD_MOON_MODIFIER.legendaryBonusChance : 0)
@@ -3857,14 +3954,14 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         if (inventoryPanel.isOpen) inventoryPanel.close()
         if (classSelectPanel.isOpen) classSelectPanel.close()
         if (pauseMenu.isOpen) pauseMenu.close()
+        const nextIdx = DUNGEON_IDS.indexOf(roster.selectedDungeon) + 1
+        const nextRoute = nextIdx > 0 && nextIdx < DUNGEON_IDS.length ? getDungeonRoute(DUNGEON_IDS[nextIdx]) : null
         const nextTierLabel = gameState.mode === 'victory'
-          ? roster.selectedDungeon === 'gloamSanctum'
-            ? '跃迁二阶 · 余烬地窖 →'
-            : roster.selectedDungeon === 'cinderVault'
-              ? '跃迁三阶 · 暗蚀尖塔 (必掉传奇) →'
-              : !roster.bloodMoon
-                ? '开启血月巅峰试炼 (+60% 收益) →'
-                : null
+          ? nextRoute
+            ? `前往 ${nextRoute.zhName} · Lv.${nextRoute.fixedLevel} ${nextRoute.realmLabel} →`
+            : !roster.bloodMoon
+              ? '开启血月巅峰试炼 (+60% 收益) →'
+              : null
           : null
         runResultOverlay.show({
           outcome: gameState.mode,
@@ -3966,8 +4063,13 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       if (portalProjectVec.z >= -1 && portalProjectVec.z <= 1) {
         const sx = (portalProjectVec.x * 0.5 + 0.5) * window.innerWidth
         const sy = (-portalProjectVec.y * 0.5 + 0.5) * window.innerHeight
-        btn.hidden = false
-        btn.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`
+        const onScreen = sx >= -70 && sx <= window.innerWidth + 70 && sy >= -36 && sy <= window.innerHeight + 36
+        if (onScreen) {
+          btn.hidden = false
+          btn.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`
+        } else {
+          btn.hidden = true
+        }
       } else {
         btn.hidden = true
       }
@@ -3984,6 +4086,50 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       1.85,
       exitPos.z,
     )
+    const activeZonePortals = !endlessRift.active && !bossRush.active
+      ? zoneTransferPortals.getActivePortals()
+      : []
+    const heroPosForPortal = playerEntity.components.transform.position
+    for (let i = 0; i < zonePortalLabels.length; i += 1) {
+      const btn = zonePortalLabels[i]
+      const zp = activeZonePortals[i]
+      if (!zp) {
+        btn.hidden = true
+        continue
+      }
+      const distToPortal = Math.hypot(heroPosForPortal.x - zp.x, heroPosForPortal.z - zp.z)
+      if (distToPortal > 11.5) {
+        btn.hidden = true
+        continue
+      }
+      const dest = getDungeonRoute(zp.targetDungeon)
+      const diff = getZoneLevelDifficultyTag(profile.progression.level, zp.targetDungeon)
+      const isChanneling = portalChannelId === zp.id
+      btn.dataset.targetDungeon = zp.targetDungeon
+      btn.dataset.tone = diff.tone
+      btn.style.setProperty('--zp-color', `#${zp.primaryHex.toString(16).padStart(6, '0')}`)
+      btn.innerHTML = `<strong>🌀 ${dest.zhName} · Lv.${dest.fixedLevel}</strong><span>${isChanneling ? '传送蓄力中…' : `${dest.realmLabel} · ${zp.roleTag} · ${diff.label}`}</span>`
+      portalProjectVec.set(zp.x, 3.25, zp.z).project(camera)
+      if (gameState.mode === 'playing' && portalProjectVec.z >= -1 && portalProjectVec.z <= 1) {
+        const sx = (portalProjectVec.x * 0.5 + 0.5) * window.innerWidth
+        const sy = (-portalProjectVec.y * 0.5 + 0.5) * window.innerHeight
+        const marginX = window.innerWidth < 900 ? 115 : 140
+        const marginTop = window.innerHeight < 520 ? 74 : 92
+        const marginBottom = window.innerHeight < 520 ? 112 : 120
+        const inSafeView = sx >= marginX
+          && sx <= window.innerWidth - marginX
+          && sy >= marginTop
+          && sy <= window.innerHeight - marginBottom
+        if (inSafeView) {
+          btn.hidden = false
+          btn.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`
+        } else {
+          btn.hidden = true
+        }
+      } else {
+        btn.hidden = true
+      }
+    }
 
     // Sync Boss Phase II Enrage vignette & World-Projected Elite Affix Badges
     let enragedBossType: string | null = null
@@ -4368,6 +4514,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     }
 
     const showQuickGuide = !quickGuideDismissed
+      && !nearbyCampTarget
       && !endlessRift.active
       && !bossRush.active
       && profile.dungeon.clears === 0
@@ -4380,15 +4527,28 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
         : 'WASD 移动 · 左键连招 · F 完美弹反 · 空格闪避 · U 开暗蚀秘匣 · 靠近营地按 E 交互'
     }
 
+    const currentRoute = getDungeonRoute(dungeonState.id)
     minimap.update(gameState, dungeonState, rewardState.drops, {
       shrines: dungeonShrines,
       ritualBeacon: ritualBeaconState,
       roomHazard,
+      zonePortals: !endlessRift.active && !bossRush.active ? getZoneTransferPortals(dungeonState.id) : undefined,
       showMerchant: !endlessRift.active && dungeonState.phase === 'eliteCleared',
       showCamp: !endlessRift.active && !bossRush.active,
       endlessRiftActive: endlessRift.active || bossRush.active,
     })
-    dungeonHud.update(gameState, dungeonState, runElapsedSeconds)
+    dungeonHud.update(
+      gameState,
+      dungeonState,
+      runElapsedSeconds,
+      !endlessRift.active && !bossRush.active
+        ? {
+            nextSeconds: zoneRespawn.timer,
+            activeAmbient: zoneRespawn.ambientEnemyIds.length,
+            maxAmbient: currentRoute.maxAmbientMonsters,
+          }
+        : undefined,
+    )
     speedValue.textContent = `${currentSpeed.toFixed(2)} m/s`
     renderValue.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`
     heldValue.textContent = input.getHeldCodes().join(' ') || 'NONE'
@@ -4813,6 +4973,7 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       gemRevealOverlay.destroy()
       sanctumCamp.dispose()
       worldPortals.dispose()
+      zoneTransferPortals.dispose()
       destructibleUrns.dispose()
       shrinePresentation.dispose()
       ambientWeather.dispose()

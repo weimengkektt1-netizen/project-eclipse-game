@@ -742,6 +742,31 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **104/104** automated unit tests across 27 test files (including `tests/realmsAndXianxia.test.ts` covering Cultivation Realms, reversible transmog + White/Ink hair toggle, full Chinese Xianxia localization, Boss Demon Halo Wheel, `spawnAncientGodSeal`, and `SanctumCampPresentation`).
 - Live headless Chromium 3D screenshot QA captured and visually audited **14 views** (Login Lobby, Desktop Entrance Camp, 3 Wang Lin Hero Showcase forms + White-Hair toggle + localized Skills tab, Combat, Dual 3D Portals, Boss Arena, Tier II Cinder Vault, Tier III Eclipse Spire, Mobile Landscape `844×390`, Mobile Portrait `390×844`) with **0 console errors and 0 page errors**. Physical Android hardware profiling remains the only open hardware gate.
 
+## Six-Zone Open-Field World, Fixed Zone Levels, Periodic Random Respawns & 3D Cross-Zone Portals — implemented, visually screenshot-audited & verified
+
+**Deliverables**
+
+- **6 Expansive Fixed-Level Xianxia World Maps (`types.ts`, `dungeonRoutes.ts`, `terrain.ts`, `abyss.ts`, `routeStage.ts`, `ambientWeather.ts`):**
+  - Expanded from 3 to **6 interconnected, fixed-level Dark-Xianxia realms** with strictly ascending levels (`Lv.1 → Lv.3 → Lv.5 → Lv.7 → Lv.9 → Lv.12`), distinct biomes, custom GLSL abyss shaders, weather particles, and massively enlarged walkable layouts:
+    1. `gloamSanctum` (**幽暗圣所 · Lv.1 炼气期**, `26×24m` Gothic Cathedral Sanctuary)
+    2. `bambooMists` (**雾隐竹林 · Lv.3 结丹期**, `44×52m` Emerald Bamboo Groves + Jade Mist Valley GLSL abyss + Twin Pavilions)
+    3. `cinderVault` (**余烬地窖 · Lv.5 元婴期**, enlarged `38×44m` Lava Caldera + Side Molten Forges)
+    4. `frostAbyss` (**玄冰绝域 · Lv.7 化神期**, `46×56m` Glacial Crystal Spires + Aurora Borealis Frost Chasm GLSL abyss)
+    5. `eclipseSpire` (**暗蚀尖塔 · Lv.9 婴变期**, enlarged `38×44m` Cosmic Starlight Floating Citadel)
+    6. `ancientTomb` (**古神遗迹 · Lv.12 古神之境**, `52×62m` Colossal Bronze Monoliths + Golden Sunset Cloud-Sea GLSL abyss)
+- **Periodic Random Monster Respawn Ecology (`zoneRespawnSystem.ts`, `createDungeonHud.ts`, `rewardSystem.ts`):**
+  - Added pure-simulation `updateZoneRespawns(...)` ticking per zone (`9–12s` intervals, zone caps `7–12` roaming monsters) that randomly selects open walkable clearings safely away from the hero (`>= 4.6m`) and respecting locked gates, spawning fixed-level packs + occasional Affixed Elites with glowing 3D Summoning Rift VFX and HUD live countdown (`随机刷怪 Xs · 野外 N/M`).
+  - Wired `fixedZoneLevel` into loot rolling so higher-level maps reliably yield fixed-level gear matching the zone's tier.
+- **Permanent 3D Cross-Zone World Transfer Portals (`zonePortals.ts`, `zoneTransferPortals.ts`, `minimap.ts`, `waystoneOverlay.ts`, `pauseMenu.ts`):**
+  - Connected all 6 maps in a strongly connected 3D portal graph (`2–3` carved stone archway + GLSL swirling vortex portals per map). Players can **walk straight into any 3D portal (0.55s channel)** OR **click its proximity-culled floating nameplate** (`🌀 雾隐竹林 · Lv.3`, showing fixed level, realm & relative difficulty `推荐 / 高危 / 轻松`) to warp seamlessly between maps.
+  - Upgraded `minimap.ts` to read dynamic map bounds per zone (`26×24m` up to `52×62m`), tint walkable decks per biome, and render glowing portal markers; expanded `waystoneOverlay.ts` and `pauseMenu.ts` to cover all 6 fixed-level realms.
+
+**Testing & Live Screenshot Audit Completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 >500 kB chunk warnings; entry JS `112.08 kB` / gzip `36.53 kB`, lazy `createGame` `465.40 kB`).
+- `npm test` passes **108/108** automated unit tests across 28 test files (`tests/worldZonesAndPortals.test.ts` verifies all 6 fixed-level routes, walkable spawn points, strongly connected 6-map portal graph, periodic random respawn cap & gate safety, all 5 non-cathedral 3D biomes, `ZoneTransferPortalSystem`, and save round-tripping).
+- Live headless Chromium 3D screenshot QA audited **19 rendered views** across all 6 maps, live 3D portal warp into `雾隐竹林 Lv.3`, periodic random monster spawning, 6-map Waystone Compass, and Desktop/Mobile layouts with **0 console errors and 0 page errors**, iterating to eliminate bamboo camera occlusion and add proximity/safe-area culling on floating portal nameplates. Physical Android hardware profiling remains the only open hardware gate.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

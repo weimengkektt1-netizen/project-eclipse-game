@@ -1,5 +1,5 @@
 import type { DungeonId } from '../dungeon/types'
-import { DUNGEON_IDS } from '../dungeon/dungeonRoutes'
+import { DUNGEON_IDS, getDungeonRoute } from '../dungeon/dungeonRoutes'
 import { validateProfile } from '../persistence/saveSchema'
 import {
   createCharacterProfile,
@@ -417,7 +417,7 @@ export function createCloudCharacterRepository(
       active.settings = structuredClone(nextRoster.settings)
       await client.saveCharacter(character.id, active, nextRoster.selectedDungeon)
       const baseTier = active.dungeon.clears > 0
-        ? (nextRoster.selectedDungeon === 'eclipseSpire' ? 3 : nextRoster.selectedDungeon === 'cinderVault' ? 2 : 1)
+        ? getDungeonRoute(nextRoster.selectedDungeon).tier
         : 1
       const bestTier = baseTier + (nextRoster.bloodMoon && active.dungeon.clears > 0 ? 1 : 0)
       await client.upsertLeaderboardEntry(character.id, character.name, active, bestTier)

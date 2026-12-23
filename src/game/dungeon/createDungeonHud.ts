@@ -4,7 +4,12 @@ import type { DungeonState } from './types'
 
 export interface DungeonHud {
   element: HTMLElement
-  update(game: GameState, dungeon: Readonly<DungeonState>, runElapsedSeconds?: number): void
+  update(
+    game: GameState,
+    dungeon: Readonly<DungeonState>,
+    runElapsedSeconds?: number,
+    respawnInfo?: { nextSeconds: number; activeAmbient: number; maxAmbient: number },
+  ): void
 }
 
 const BOSS_HINTS: Record<BossAttackType, string> = {
@@ -24,12 +29,14 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   element.innerHTML = `
     <div class="dungeon-hud-heading">
       <span data-dungeon-name>幽暗圣所</span>
+      <span class="dungeon-hud-level" data-dungeon-level>Lv.1 · 炼气期</span>
       <span class="dungeon-hud-bloodmoon" data-blood-moon-badge hidden>血月降临</span>
       <span class="dungeon-hud-timer" data-dungeon-timer>00:00</span>
       <span class="dungeon-hud-marker" aria-hidden="true"></span>
     </div>
     <strong class="dungeon-hud-room" data-dungeon-room>沉没圣门</strong>
     <span class="dungeon-hud-objective" data-dungeon-objective>前往灰烬庭院</span>
+    <span class="dungeon-hud-respawn" data-dungeon-respawn hidden>野外刷新 10s · 0/8</span>
     <div class="expedition-map" data-expedition-map aria-label="秘境进度">
       <span class="exp-node" data-exp-step="0" title="沉没圣门"><i></i><em>圣门</em></span>
       <span class="exp-line"></span>
@@ -57,10 +64,12 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
   container.append(element)
 
   const name = requireElement<HTMLElement>(element, '[data-dungeon-name]')
+  const levelBadge = requireElement<HTMLElement>(element, '[data-dungeon-level]')
   const bloodMoonBadge = requireElement<HTMLElement>(element, '[data-blood-moon-badge]')
   const timer = requireElement<HTMLElement>(element, '[data-dungeon-timer]')
   const room = requireElement<HTMLElement>(element, '[data-dungeon-room]')
   const objective = requireElement<HTMLElement>(element, '[data-dungeon-objective]')
+  const respawnBadge = requireElement<HTMLElement>(element, '[data-dungeon-respawn]')
   const expNodes = Array.from(element.querySelectorAll<HTMLElement>('[data-exp-step]'))
   const bossHud = requireElement<HTMLElement>(element, '[data-boss-hud]')
   const bossName = requireElement<HTMLElement>(element, '[data-boss-name]')
@@ -72,14 +81,23 @@ export function createDungeonHud(container: HTMLElement): DungeonHud {
 
   return {
     element,
-    update(game, dungeon, runElapsedSeconds = 0) {
+    update(game, dungeon, runElapsedSeconds = 0, respawnInfo) {
       const route = getDungeonRoute(dungeon.id)
       name.textContent = route.zhName
+      levelBadge.textContent = `Lv.${route.fixedLevel} · ${route.realmLabel}`
       bloodMoonBadge.hidden = !dungeon.bloodMoon
       element.dataset.bloodMoon = String(dungeon.bloodMoon)
       timer.textContent = formatRunTime(runElapsedSeconds)
-      room.textContent = route.zhRooms[dungeon.phase]
+      room.textContent = `${route.zhRooms[dungeon.phase]} · ${route.mapSizeLabel}`
       objective.textContent = getObjective(game, dungeon)
+      if (respawnInfo) {
+        respawnBadge.hidden = false
+        respawnBadge.textContent = respawnInfo.activeAmbient >= respawnInfo.maxAmbient
+          ? `区域魔物已满 (${respawnInfo.activeAmbient}/${respawnInfo.maxAmbient})`
+          : `随机刷怪 ${Math.ceil(respawnInfo.nextSeconds)}s · 野外 ${respawnInfo.activeAmbient}/${respawnInfo.maxAmbient}`
+      } else {
+        respawnBadge.hidden = true
+      }
       const currentStep = phaseToStepIndex(dungeon.phase)
       for (let i = 0; i < expNodes.length; i += 1) {
         expNodes[i].dataset.state = i < currentStep ? 'done' : i === currentStep ? 'active' : 'upcoming'

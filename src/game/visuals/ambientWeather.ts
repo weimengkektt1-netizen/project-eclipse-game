@@ -54,9 +54,9 @@ export class AmbientWeatherSystem {
     this.speeds = new Float32Array(count)
 
     for (let i = 0; i < count; i += 1) {
-      this.positions[i * 3] = (Math.random() - 0.5) * 28
-      this.positions[i * 3 + 1] = Math.random() * 11
-      this.positions[i * 3 + 2] = (Math.random() - 0.5) * 26
+      this.positions[i * 3] = (Math.random() - 0.5) * 56
+      this.positions[i * 3 + 1] = Math.random() * 12
+      this.positions[i * 3 + 2] = (Math.random() - 0.5) * 60
       this.speeds[i] = 0.65 + Math.random() * 0.85
     }
 
@@ -88,6 +88,24 @@ export class AmbientWeatherSystem {
       this.driftX = -2.0
       this.driftY = 1.65 // rising crimson ash during Blood Moon
       this.driftZ = 0.8
+    } else if (dungeonId === 'bambooMists') {
+      this.material.color.setHex(0x78f5c8)
+      this.material.opacity = 0.76
+      this.driftX = -0.95
+      this.driftY = -1.15 // drifting emerald bamboo leaves & jade fireflies
+      this.driftZ = 0.6
+    } else if (dungeonId === 'frostAbyss') {
+      this.material.color.setHex(0xc4f2ff)
+      this.material.opacity = 0.82
+      this.driftX = -2.2
+      this.driftY = -2.9 // crisp glacial snowfall
+      this.driftZ = 0.9
+    } else if (dungeonId === 'ancientTomb') {
+      this.material.color.setHex(0xffdc72)
+      this.material.opacity = 0.8
+      this.driftX = -0.8
+      this.driftY = 1.45 // rising Ancient God golden spirit motes
+      this.driftZ = 0.35
     } else if (dungeonId === 'cinderVault') {
       this.material.color.setHex(0xffa442)
       this.material.opacity = 0.78
@@ -111,9 +129,9 @@ export class AmbientWeatherSystem {
 
   update(deltaSeconds: number, centerX: number, centerZ: number): void {
     const pos = this.positions
-    const spanX = 28
-    const spanZ = 26
-    const maxY = 11
+    const spanX = 56
+    const spanZ = 60
+    const maxY = 12
 
     for (let i = 0; i < this.count; i += 1) {
       const s = this.speeds[i] * deltaSeconds

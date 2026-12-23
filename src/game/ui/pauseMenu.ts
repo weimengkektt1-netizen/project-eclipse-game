@@ -103,9 +103,12 @@ export function createPauseMenu(
           <em data-dungeon-tier>一阶秘境</em>
         </div>
         <div class="pause-pill-row" role="group" aria-label="选择地牢副本">
-          <button class="pause-pill" type="button" data-dungeon-choice="gloamSanctum">幽暗圣所 · 一阶</button>
-          <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">余烬地窖 · 二阶 (+50%)</button>
-          <button class="pause-pill" type="button" data-dungeon-choice="eclipseSpire">暗蚀尖塔 · 三阶 (必掉传奇)</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="gloamSanctum">幽暗圣所 · Lv.1</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="bambooMists">雾隐竹林 · Lv.3</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="cinderVault">余烬地窖 · Lv.5</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="frostAbyss">玄冰绝域 · Lv.7</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="eclipseSpire">暗蚀尖塔 · Lv.9</button>
+          <button class="pause-pill" type="button" data-dungeon-choice="ancientTomb">古神遗迹 · Lv.12</button>
         </div>
         <button class="diablo-gold-btn pause-rift-btn" type="button" data-start-rift>✦ 开启无尽暗蚀裂隙 · 无限爬塔模式</button>
         <button class="inventory-button pause-rift-btn" type="button" data-start-boss-rush>⚔ 首领连战 · 三王试炼 (+3 秘钥 · 必掉双传奇)</button>
@@ -305,11 +308,17 @@ export function createPauseMenu(
     masterSlider.disabled = view.audio.muted
     sfxSlider.disabled = view.audio.muted
     saveStatus.textContent = view.saveStatus
-    const tierLabel = view.selectedDungeon === 'eclipseSpire'
-      ? '三阶秘境'
-      : view.selectedDungeon === 'cinderVault'
-        ? '二阶秘境'
-        : '一阶秘境'
+    const tierLabel = view.selectedDungeon === 'ancientTomb'
+      ? 'Lv.12 古神之境'
+      : view.selectedDungeon === 'eclipseSpire'
+        ? 'Lv.9 婴变期'
+        : view.selectedDungeon === 'frostAbyss'
+          ? 'Lv.7 化神期'
+          : view.selectedDungeon === 'cinderVault'
+            ? 'Lv.5 元婴期'
+            : view.selectedDungeon === 'bambooMists'
+              ? 'Lv.3 结丹期'
+              : 'Lv.1 炼气期'
     dungeonTier.textContent = `${tierLabel}${view.bloodMoon ? ' · 血月降临' : ''}`
     bloodMoonToggle.checked = view.bloodMoon
     for (const btn of dungeonButtons) {

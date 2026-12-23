@@ -1,7 +1,7 @@
 import { allocateEntityId, getPlayerEntity } from '../simulation/gameState'
 import { createDungeonBoss } from '../simulation/dungeonBosses'
 import type { EntityId, GameState } from '../simulation/types'
-import { BLOOD_MOON_MODIFIER, DUNGEON_IDS, getDungeonRoute } from './dungeonRoutes'
+import { BLOOD_MOON_MODIFIER, getDungeonRoute } from './dungeonRoutes'
 import { endBossEncounter } from './dungeonFlow'
 import type { DungeonWorldRuntime } from './dungeonWorld'
 import type { DungeonId } from './types'
@@ -15,7 +15,7 @@ export interface BossRushState {
   completed: boolean
 }
 
-export const BOSS_RUSH_ORDER: readonly DungeonId[] = DUNGEON_IDS
+export const BOSS_RUSH_ORDER: readonly DungeonId[] = ['gloamSanctum', 'cinderVault', 'eclipseSpire']
 
 export function createBossRushState(): BossRushState {
   return {

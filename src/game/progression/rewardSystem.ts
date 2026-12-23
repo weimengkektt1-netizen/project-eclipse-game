@@ -62,6 +62,7 @@ export interface RewardModifiers {
   xpMultiplier?: number
   goldMultiplier?: number
   bonusItemLevel?: number
+  fixedZoneLevel?: number
   bossGuaranteedRares?: number
   bossGuaranteedLegendaries?: number
   legendaryBonusChance?: number
@@ -148,7 +149,10 @@ function grantEntityRewards(
 ): void {
   const source = getRewardSource(entity)
   const position = entity.components.transform.position
-  const itemLevel = profile.progression.level + (modifiers.bonusItemLevel ?? 0)
+  const itemLevel = Math.max(
+    profile.progression.level + (modifiers.bonusItemLevel ?? 0),
+    modifiers.fixedZoneLevel ?? 1,
+  )
   const xpAmount = Math.round(XP_REWARDS[source] * (modifiers.xpMultiplier ?? 1))
   const xp = grantXp(profile.progression, xpAmount)
   const entityType = entity.kind === 'boss' ? entity.bossType : entity.enemyType

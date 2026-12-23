@@ -4,10 +4,14 @@ import { getPlayerEntity } from '../simulation/gameState'
 import type { GameState, HostileEntityState } from '../simulation/types'
 import type { DungeonId, DungeonPhase, DungeonState } from './types'
 
-const TIMING = {
+const TIMING: Readonly<Record<DungeonId, { warning: number; live: number; rest: number; damage: number } | null>> = {
+  gloamSanctum: null,
+  bambooMists: null,
   cinderVault: { warning: 1.48, live: 0.42, rest: 4.1, damage: 12 },
+  frostAbyss: { warning: 1.5, live: 2.4, rest: 4.2, damage: 11 },
   eclipseSpire: { warning: 1.52, live: 2.64, rest: 3.8, damage: 10 },
-} as const
+  ancientTomb: { warning: 1.4, live: 0.46, rest: 3.8, damage: 14 },
+}
 const ARC = Math.PI / 3
 export const VENT_RADIUS = 1.56
 export const BEAM_HALF_WIDTH = 0.145
@@ -74,7 +78,8 @@ export function updateRoomHazard(
   if (game.mode === 'paused') return
   const { id, phase } = dungeon
   const player = getPlayerEntity(game)
-  if (game.mode !== 'playing' || id === 'gloamSanctum' || player.components.health.isDead
+  const timing = TIMING[id]
+  if (game.mode !== 'playing' || !timing || player.components.health.isDead
     || (phase !== 'combat' && phase !== 'elite')) {
     if (zone.kind !== 'none') resetRoomHazard(zone)
     return
@@ -86,11 +91,10 @@ export function updateRoomHazard(
   }
   if (zone.room !== phase || zone.route !== id) {
     resetRoomHazard(zone)
-    zone.kind = id === 'cinderVault' ? 'vent' : 'beam'
+    zone.kind = id === 'cinderVault' || id === 'ancientTomb' ? 'vent' : 'beam'
     zone.route = id
     zone.room = phase
   }
-  const timing = TIMING[id]
   const position = player.components.transform.position
   zone.remaining = Math.max(0, zone.remaining - Math.max(0, delta))
   if (zone.remaining === 0) {

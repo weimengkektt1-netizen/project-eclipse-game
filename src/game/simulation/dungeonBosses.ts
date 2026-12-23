@@ -21,15 +21,15 @@ export function createDungeonBoss(
 ): BossEntityState {
   const boss = createAshenWardenEntity(id, position)
   boss.components.transform.rotationY = boss.home.z <= 0 ? 0 : Math.PI
-  if (dungeon === 'cinderVault') {
+  if (dungeon === 'cinderVault' || dungeon === 'ancientTomb') {
     boss.bossType = 'moltenColossus'
     boss.components.collider.radius = 0.98
-    boss.combat.poise.maximum = 148
+    boss.combat.poise.maximum = dungeon === 'ancientTomb' ? 180 : 148
     boss.combat.nextAttack = 'magmaFissure'
-  } else if (dungeon === 'eclipseSpire') {
+  } else if (dungeon === 'eclipseSpire' || dungeon === 'frostAbyss') {
     boss.bossType = 'astralHierophant'
     boss.components.collider.radius = 0.72
-    boss.combat.poise.maximum = 96
+    boss.combat.poise.maximum = dungeon === 'frostAbyss' ? 112 : 96
     boss.combat.nextAttack = 'starBurst'
   }
   return boss

@@ -1,6 +1,12 @@
 import type { EntityId } from '../simulation/types'
 
-export type DungeonId = 'gloamSanctum' | 'cinderVault' | 'eclipseSpire'
+export type DungeonId =
+  | 'gloamSanctum'
+  | 'bambooMists'
+  | 'cinderVault'
+  | 'frostAbyss'
+  | 'eclipseSpire'
+  | 'ancientTomb'
 export type DungeonGateId = 'combatGate' | 'bossGate' | 'exitGate'
 export type DungeonPhase =
   | 'entrance'

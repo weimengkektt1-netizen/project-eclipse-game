@@ -26,18 +26,33 @@ export interface WaystoneOverlay {
 const ROUTE_DETAILS: Readonly<Record<DungeonId, { boss: string; terrain: string; accent: string }>> = {
   gloamSanctum: {
     boss: '灰烬守望者 · 斩击 / 突斩 / 剑气扇',
-    terrain: '哥特圣堂长殿 · 圣火燃灯结界',
+    terrain: '26×24m · 哥特圣堂长殿 · 圣火燃灯结界',
     accent: '#e8c47a',
+  },
+  bambooMists: {
+    boss: '翠岚剑尊 · 青竹剑气 / 突斩连击',
+    terrain: '44×52m · 翠岚竹海山门 · 东西茶亭灵池',
+    accent: '#4ef0b8',
   },
   cinderVault: {
     boss: '熔炉巨像 · 裂地火线 / 震地重拳',
-    terrain: '错位熔岩平台 · 间歇熔岩喷发裂隙',
+    terrain: '38×44m · 扩建熔岩裂谷 · 间歇熔岩喷发',
     accent: '#ff8a42',
+  },
+  frostAbyss: {
+    boss: '寒髓冰尊 · 极光霜弹 / 十字冰裁',
+    terrain: '46×56m · 极寒冰渊古殿 · 极光晶柱回廊',
+    accent: '#62e2ff',
   },
   eclipseSpire: {
     boss: '星蚀大主教 · 星弹齐射 / 十字光束',
-    terrain: '星空窄桥浮台 · 旋转奥术激光束',
+    terrain: '38×44m · 扩建星海浮台 · 旋转奥术激光',
     accent: '#b680ff',
+  },
+  ancientTomb: {
+    boss: '问鼎古神 · 裂空神炎 / 震天重锤',
+    terrain: '52×62m · 问鼎帝陵神道 · 青铜巨碑云海',
+    accent: '#ffd25a',
   },
 }
 
@@ -116,12 +131,12 @@ export function createWaystoneOverlay(
       card.dataset.wayRoute = id
       card.style.setProperty('--way-accent', detail.accent)
       card.innerHTML = `
-        <span class="waystone-tier">${route.zhSubtitle}${active ? ' · 当前路线' : ''}</span>
+        <span class="waystone-tier">Lv.${route.fixedLevel} · ${route.realmLabel}${active ? ' · 当前所在' : ''}</span>
         <strong class="waystone-name">${route.zhName}</strong>
         <p class="waystone-meta">首领：${detail.boss}</p>
-        <p class="waystone-meta">地形：${detail.terrain}</p>
+        <p class="waystone-meta">地貌：${detail.terrain}</p>
         <span class="waystone-reward">
-          经验 ×${route.xpMultiplier.toFixed(1)} · ${route.bossGuaranteedLegendaries ? '首领必掉传奇' : `首领保底 ${route.bossGuaranteedRares} 稀有`}
+          随机刷新 ${route.respawnIntervalSeconds}s · 经验 ×${route.xpMultiplier.toFixed(1)} · ${route.bossGuaranteedLegendaries ? '首领必掉传奇' : `保底 ${route.bossGuaranteedRares} 稀有`}
         </span>
       `
       return card
