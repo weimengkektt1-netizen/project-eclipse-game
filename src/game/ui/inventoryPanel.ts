@@ -11,6 +11,7 @@ import {
   getUpgradeCost,
 } from '../loot/items'
 import type { EquipmentSlot, ItemInstance } from '../loot/items'
+import { getGearVisualSpec, resolveItemVisualId } from '../loot/gearVisuals'
 import { getLegendaryPowerForItem } from '../loot/legendaryPowers'
 import { getXpProgress } from '../progression/progression'
 import { REFORGE_GOLD_COST, TRANSMUTE_RARE_COUNT, computeHeroPowerScore, scoreItemPower } from '../progression/forge'
@@ -590,7 +591,7 @@ export function createInventoryPanel(
       row.className = 'equipment-slot-row'
       const thumb = document.createElement('span')
       thumb.className = 'equipment-slot-thumb'
-      thumb.innerHTML = item ? getEquipmentIcon(slot, 34) : getSlotIcon(slot, 20)
+      thumb.innerHTML = item ? getEquipmentIcon(item, 36) : getSlotIcon(slot, 20)
       const textWrap = document.createElement('div')
       textWrap.className = 'equipment-slot-text'
       const label = document.createElement('span')
@@ -983,7 +984,7 @@ export function createInventoryPanel(
         cell.classList.add('has-art')
         const artWrap = document.createElement('span')
         artWrap.className = 'inventory-cell-art'
-        artWrap.innerHTML = getEquipmentIcon(item.slot, 54)
+        artWrap.innerHTML = getEquipmentIcon(item, 56)
         const slot = document.createElement('span')
         slot.className = 'inventory-cell-slot'
         slot.textContent = SLOT_SHORT[item.slot]
@@ -1037,7 +1038,7 @@ export function createInventoryPanel(
     const iconBox = document.createElement('span')
     iconBox.className = 'inventory-detail-art'
     iconBox.dataset.rarity = item.rarity
-    iconBox.innerHTML = getEquipmentIcon(item.slot, 52)
+    iconBox.innerHTML = getEquipmentIcon(item, 56)
     const headText = document.createElement('div')
 
     const name = document.createElement('strong')
@@ -1048,7 +1049,8 @@ export function createInventoryPanel(
     const meta = document.createElement('span')
     meta.className = 'inventory-item-meta'
     const upg = getItemUpgradeLevel(item)
-    meta.textContent = `${RARITY_ZH[item.rarity] ?? item.rarity}${SLOT_SHORT[item.slot]} · 装等 ${item.itemLevel}${upg > 0 ? ` · 强化 +${upg}` : ''}${isEquipped ? ' · 已穿戴' : ''}`
+    const visualSpec = getGearVisualSpec(resolveItemVisualId(item))
+    meta.textContent = `${RARITY_ZH[item.rarity] ?? item.rarity}${SLOT_SHORT[item.slot]} · 装等 ${item.itemLevel}${upg > 0 ? ` · 强化 +${upg}` : ''}${isEquipped ? ' · 已穿戴' : ''} · ${visualSpec.zhStyleLabel}`
     headText.append(name, meta)
     detailHead.append(iconBox, headText)
     nodes.push(detailHead)

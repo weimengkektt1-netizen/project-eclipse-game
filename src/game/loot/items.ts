@@ -56,12 +56,22 @@ export interface AffixDefinition extends StatRange {
 }
 
 export const ITEM_BASES: readonly ItemBaseDefinition[] = [
+  // Original 6 bases preserved at indices 0..5 for full save & test compatibility
   { id: 'notchedCleaver', name: '玄铁古剑', slot: 'weapon', minItemLevel: 1, implicit: { stat: 'attackPower', min: 3, max: 6 } },
   { id: 'emberAxe', name: '赤炎神剑', slot: 'weapon', minItemLevel: 2, implicit: { stat: 'attackPower', min: 5, max: 9 } },
   { id: 'ashenHauberk', name: '玄墨仙袍', slot: 'armor', minItemLevel: 1, implicit: { stat: 'maxHealth', min: 12, max: 20 } },
   { id: 'gloamPlate', name: '暗蚀古神甲', slot: 'armor', minItemLevel: 2, implicit: { stat: 'maxHealth', min: 20, max: 32 } },
   { id: 'cinderCharm', name: '聚灵古玉', slot: 'amulet', minItemLevel: 1, implicit: { stat: 'damagePercent', min: 3, max: 6 } },
   { id: 'sanctumSigil', name: '太虚天逆印', slot: 'amulet', minItemLevel: 3, implicit: { stat: 'damagePercent', min: 5, max: 9 } },
+  // Expanded unique Blender-crafted Xianxia gear bases across all 6 biomes
+  { id: 'jadeBambooSword', name: '翠岚青锋', slot: 'weapon', minItemLevel: 2, implicit: { stat: 'attackPower', min: 4, max: 8 } },
+  { id: 'frostFangBlade', name: '寒髓冰刃', slot: 'weapon', minItemLevel: 4, implicit: { stat: 'attackPower', min: 6, max: 11 } },
+  { id: 'soulReaperHalberd', name: '幽冥镇魂戟', slot: 'weapon', minItemLevel: 6, implicit: { stat: 'attackPower', min: 7, max: 13 } },
+  { id: 'starlightGreatsword', name: '星陨重剑', slot: 'weapon', minItemLevel: 8, implicit: { stat: 'attackPower', min: 9, max: 15 } },
+  { id: 'bambooCloudRobe', name: '翠岚云纹衣', slot: 'armor', minItemLevel: 2, implicit: { stat: 'maxHealth', min: 16, max: 26 } },
+  { id: 'frostCrystalMail', name: '玄冰霜鳞甲', slot: 'armor', minItemLevel: 5, implicit: { stat: 'maxHealth', min: 24, max: 38 } },
+  { id: 'bambooSpiritBell', name: '青竹摄魂铃', slot: 'amulet', minItemLevel: 2, implicit: { stat: 'damagePercent', min: 4, max: 8 } },
+  { id: 'frostLotusTalisman', name: '寒髓冰莲珏', slot: 'amulet', minItemLevel: 5, implicit: { stat: 'damagePercent', min: 6, max: 11 } },
 ]
 
 export const AFFIXES: readonly AffixDefinition[] = [

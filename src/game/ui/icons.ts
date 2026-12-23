@@ -1,4 +1,6 @@
-import type { EquipmentSlot } from '../loot/items'
+import type { EquipmentSlot, ItemInstance } from '../loot/items'
+import { resolveItemVisualId } from '../loot/gearVisuals'
+import { getGearIconUrl } from '../visuals/gearModelCache'
 import type { LegendaryGemId } from '../progression/gems'
 import type { ClassSkillId } from '../simulation/classes'
 import type { PlayerClassId } from '../simulation/types'
@@ -83,12 +85,20 @@ const EQUIPMENT_ART_FILES: Readonly<Record<EquipmentSlot, string>> = {
   amulet: 'eq-amulet.jpg',
 }
 
-export function getEquipmentArtUrl(slot: EquipmentSlot): string {
-  return artAssetUrl(EQUIPMENT_ART_FILES[slot])
+export function getEquipmentArtUrl(slotOrItem: EquipmentSlot | Readonly<ItemInstance>): string {
+  if (typeof slotOrItem === 'string') {
+    return artAssetUrl(EQUIPMENT_ART_FILES[slotOrItem])
+  }
+  return getGearIconUrl(resolveItemVisualId(slotOrItem))
 }
 
-export function getEquipmentIcon(slot: EquipmentSlot, size = 44): string {
-  return `<img class="painted-eq-art" src="${getEquipmentArtUrl(slot)}" width="${size}" height="${size}" alt="" draggable="false" loading="eager" />`
+export function getEquipmentIcon(
+  slotOrItem: EquipmentSlot | Readonly<ItemInstance>,
+  size = 44,
+): string {
+  const isUnique = typeof slotOrItem !== 'string'
+  const cls = isUnique ? 'painted-eq-art is-gear-render' : 'painted-eq-art'
+  return `<img class="${cls}" src="${getEquipmentArtUrl(slotOrItem)}" width="${size}" height="${size}" alt="" draggable="false" loading="eager" />`
 }
 
 export function getSlotIcon(slot: EquipmentSlot, size = 18): string {

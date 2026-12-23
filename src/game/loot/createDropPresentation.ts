@@ -11,9 +11,12 @@ import {
   RingGeometry,
   Scene,
 } from 'three'
-import type { ItemRarity } from './items'
+import type { ItemInstance, ItemRarity } from './items'
+import { getGearVisualSpec, resolveItemVisualId } from './gearVisuals'
 import type { WorldDrop } from '../progression/rewardSystem'
+import { loadGearModelInstance } from '../visuals/gearModelCache'
 import { getCombatVfxTextures } from '../visuals/runeTextures'
+import { disposeObject3D } from '../visuals/sceneResources'
 
 const RARITY_COLORS: Readonly<Record<ItemRarity, number>> = {
   common: 0xcfc8bb,
@@ -115,15 +118,15 @@ export class DropPresentation {
       seen.add(drop.id)
       let group = this.active.get(drop.id)
       if (!group) {
-        group = this.acquire(drop.item.rarity)
+        group = this.acquire(drop.item)
         this.active.set(drop.id, group)
       }
       group.position.set(drop.x, 0, drop.z)
-      const gem = group.children[0]
+      const visualPivot = group.children[0]
       const beam = group.children[2]
       const runeHalo = group.children[4]
-      gem.position.y = 0.58 + Math.sin(this.elapsed * 3.4 + drop.id) * 0.1
-      gem.rotation.y = this.elapsed * 2.1 + drop.id
+      visualPivot.position.y = 0.64 + Math.sin(this.elapsed * 3.4 + drop.id) * 0.1
+      visualPivot.rotation.y = this.elapsed * 1.85 + drop.id
       if (beam.visible) {
         const pulse = 1 + Math.sin(this.elapsed * 5.2 + drop.id) * 0.12
         beam.scale.x = pulse
@@ -164,16 +167,46 @@ export class DropPresentation {
     this.coreBeamMaterial.dispose()
   }
 
-  private acquire(rarity: ItemRarity): Group {
+  private acquire(item: Readonly<ItemInstance>): Group {
+    const rarity = item.rarity
     const group = this.pool.pop() ?? this.createGroup()
-    const gem = group.children[0] as Mesh
+    const visualPivot = group.children[0] as Group
+    const fallbackGem = visualPivot.children[0] as Mesh
     const ring = group.children[1] as Mesh
     const beam = group.children[2] as Mesh
     const coreBeam = group.children[3] as Mesh
     const runeHalo = group.children[4] as Mesh
 
-    gem.material = this.gemMaterials[rarity]
+    this.clearDropGearModel(visualPivot)
+    fallbackGem.material = this.gemMaterials[rarity]
+    fallbackGem.visible = true
     ring.material = this.ringMaterials[rarity]
+
+    const visualId = resolveItemVisualId(item)
+    const spec = getGearVisualSpec(visualId)
+    const token = ((group.userData.__dropToken as number | undefined) ?? 0) + 1
+    group.userData.__dropToken = token
+
+    void loadGearModelInstance(visualId).then((model) => {
+      if (!model || !group.visible || group.userData.__dropToken !== token) {
+        if (model) disposeObject3D(model)
+        return
+      }
+      model.scale.setScalar(spec.dropScale)
+      if (spec.slot === 'weapon') {
+        model.rotation.set(0.24, 0, -0.58)
+        model.position.set(0.18, -0.18, 0)
+      } else if (spec.slot === 'armor') {
+        model.rotation.set(0.08, 0, 0)
+        model.position.set(0, 0.04, 0)
+      } else {
+        model.rotation.set(0.18, 0, 0)
+        model.position.set(0, 0.04, 0)
+      }
+      model.userData.__isDropGearModel = true
+      visualPivot.add(model)
+      fallbackGem.visible = false
+    })
     if (rarity === 'legendary' || rarity === 'rare') {
       beam.material = this.beamMaterials[rarity]
       beam.visible = true
@@ -195,15 +228,31 @@ export class DropPresentation {
   }
 
   private release(group: Group): void {
+    group.userData.__dropToken = ((group.userData.__dropToken as number | undefined) ?? 0) + 1
+    const visualPivot = group.children[0] as Group | undefined
+    if (visualPivot) this.clearDropGearModel(visualPivot)
     this.scene.remove(group)
     group.visible = false
     this.pool.push(group)
   }
 
+  private clearDropGearModel(visualPivot: Group): void {
+    for (let i = visualPivot.children.length - 1; i >= 0; i -= 1) {
+      const child = visualPivot.children[i]
+      if (child.userData.__isDropGearModel) {
+        visualPivot.remove(child)
+        disposeObject3D(child)
+      }
+    }
+  }
+
   private createGroup(): Group {
     const group = new Group()
     group.name = 'loot-drop'
+    const visualPivot = new Group()
+    visualPivot.name = 'loot-drop-visual'
     const gem = new Mesh(this.gemGeometry, this.gemMaterials.common)
+    visualPivot.add(gem)
     const ring = new Mesh(this.ringGeometry, this.ringMaterials.common)
     ring.position.y = 0.032
     const beam = new Mesh(this.beamGeometry, this.beamMaterials.rare)
@@ -215,7 +264,7 @@ export class DropPresentation {
     const runeHalo = new Mesh(this.runeHaloGeometry, this.runeHaloMaterials.rare)
     runeHalo.position.y = 0.03
     runeHalo.visible = false
-    group.add(gem, ring, beam, coreBeam, runeHalo)
+    group.add(visualPivot, ring, beam, coreBeam, runeHalo)
     return group
   }
 

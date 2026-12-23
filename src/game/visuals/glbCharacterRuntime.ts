@@ -199,6 +199,7 @@ export function applyWangLinClassTint(
   classId: PlayerClassId,
   transmogId: 'default' | 'solarPaladin' | 'voidSovereign' | 'bloodEmperor' = 'default',
   hairModeOverride?: WangLinHairMode,
+  armorTint?: { robeHex: number; emissiveHex: number } | null,
 ): void {
   const hairMode = hairModeOverride ?? currentWangLinHairMode
   root.traverse((obj) => {
@@ -256,6 +257,13 @@ export function applyWangLinClassTint(
           next.emissive.setHex(0x420c18)
           next.emissiveIntensity = 0.16
         }
+      }
+
+      // Unique equipped armor brocade tint when using default transmog
+      if (isRobe && armorTint && transmogId === 'default') {
+        next.color.lerp(new Color(armorTint.robeHex), 0.48)
+        next.emissive.setHex(armorTint.emissiveHex)
+        next.emissiveIntensity = 0.22
       }
 
       // Instant player hair-color preference override (白发王林 / 墨发本尊)

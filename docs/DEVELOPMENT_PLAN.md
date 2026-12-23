@@ -767,6 +767,29 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **108/108** automated unit tests across 28 test files (`tests/worldZonesAndPortals.test.ts` verifies all 6 fixed-level routes, walkable spawn points, strongly connected 6-map portal graph, periodic random respawn cap & gate safety, all 5 non-cathedral 3D biomes, `ZoneTransferPortalSystem`, and save round-tripping).
 - Live headless Chromium 3D screenshot QA audited **19 rendered views** across all 6 maps, live 3D portal warp into `雾隐竹林 Lv.3`, periodic random monster spawning, 6-map Waystone Compass, and Desktop/Mobile layouts with **0 console errors and 0 page errors**, iterating to eliminate bamboo camera occlusion and add proximity/safe-area culling on floating portal nameplates. Physical Android hardware profiling remains the only open hardware gate.
 
+## Wave 30 — Blender 5.3 Unique Non-Repeating 3D Gear Pipeline (26 Unique `.GLB` Models + Cycles Transparent Icons + Live Ground Drops & Equipped Hero Visuals) — implemented and live WebGL screenshot-verified
+
+**Deliverables**
+
+- **Blender 5.3.1 Procedural Sculpting & Cycles Studio Pipeline (`scripts/generate_gear_assets.py`, `public/models/gear/*.glb`, `public/art/gear/*.png`):**
+  - Authored a repeatable Blender 5.3.1 Python generator that sculpts and exports **26 strictly unique, non-repeating 3D PBR `.GLB` gear models** (`16–39 KB` each) plus **26 matching transparent 256×256 Cycles CPU raytraced PNG icons** (AgX tone mapping, OpenImageDenoise, 3-point rim/key studio lighting):
+    - **10 Weapons (6 Base + 4 Legendary):** `notchedCleaver` (玄铁古剑), `emberAxe` (赤炎神剑), `jadeBambooSword` (翠岚青锋), `frostFangBlade` (寒髓冰刃), `soulReaperHalberd` (幽冥镇魂戟), `starlightGreatsword` (星陨重剑), `leg_godslayer` (斩神古剑), `leg_heavenDefying` (天逆青锋), `leg_ancientRift` (古神裂天刃), `leg_starEclipse` (星蚀无双剑).
+    - **8 Armors (4 Base + 4 Legendary):** `ashenHauberk` (玄墨仙袍), `gloamPlate` (暗蚀古神甲), `bambooCloudRobe` (翠岚云纹衣), `frostCrystalMail` (玄冰霜鳞甲), `leg_taixuRobe` (太虚古神袍), `leg_xuanqiongPlate` (玄穹镇狱甲), `leg_huashenGarb` (化神云纹衣), `leg_eclipseEmperor` (暗蚀帝君袍).
+    - **8 Amulets (4 Base + 4 Legendary):** `cinderCharm` (聚灵古玉), `sanctumSigil` (太虚天逆印), `bambooSpiritBell` (青竹摄魂铃), `frostLotusTalisman` (寒髓冰莲珏), `leg_ancientThreeStar` (古神三星印), `leg_heavenBead` (天逆聚灵珠), `leg_bloodAsura` (血月修罗佩), `leg_astralCore` (星穹本源玺).
+- **1-to-1 Visual Resolution & Runtime Asset Cache (`src/game/loot/gearVisuals.ts`, `src/game/loot/items.ts`, `src/game/visuals/gearModelCache.ts`):**
+  - Expanded `ITEM_BASES` from 6 to 14 Xianxia base archetypes (preserving all original 6 IDs for 100% save backward compatibility) and mapped all 14 bases + 12 curated Legendary items 1-to-1 to the 26 unique `GearVisualId` assets with zero duplicates.
+  - Built a headless-safe, fetch-once `GLTFLoader` cloning cache (`loadGearModelInstance`) so each `.glb` downloads at most once and clones cleanly for ground loot and hero sockets.
+- **Live 3D Ground Drops, Equipped Wang Lin Visuals & Unique Inventory Icons (`createDropPresentation.ts`, `createPlayer.ts`, `glbCharacterRuntime.ts`, `heroPreviewCanvas.ts`, `icons.ts`, `inventoryPanel.ts`, `game.css`):**
+  - **3D Ground Drops:** Every monster drop now hovers and rotates its actual unique 3D Blender `.GLB` model inside the rarity light pillar instead of a generic octahedron.
+  - **Live Equipped Hero Visuals (Battlefield + `英雄圣典` 3D Turntable):** Equipping any weapon live-swaps that exact Blender `.GLB` into `WangLin.glb`'s `rightHand` bone socket (cleanly restoring default weapon on unequip); equipping any amulet mounts and orbits its 3D Blender heirloom beside `chestBone`; equipping any armor applies its unique brocade robe tinting.
+  - **Inventory UI Icons:** Equipped slots, the 12-slot bag grid, and the detail inspector now display each item's own unique transparent Cycles-rendered Blender PNG icon plus its custom `zhStyleLabel`.
+
+**Testing & Live WebGL Screenshot Audit Completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 >500 kB chunk warnings; `createGame` `468.97 kB`, entry `118.74 kB`).
+- `npm test` passes **112/112** automated unit tests across 29 test files (`tests/uniqueGearVisuals.test.ts` asserts all 26 `.glb` and 26 `.png` files exist on disk, verifies all 14 bases + 12 legendaries map to 26 strictly distinct `GearVisualId`s with 0 collisions, and tests `getEquipmentIcon`, `syncEquipment`, and `DropPresentation`).
+- Live headless Chromium WebGL QA verified **3 rendered views** (`21_unique_3d_ground_drops.png`, `22_wanglin_live_equipped_field.png`, `20_unique_gear_bag_and_equipped.png`) with **0 console errors and 0 page errors**, confirming all 6 simultaneous 3D Blender ground drops, Wang Lin live-wielding `星蚀无双剑` with orbiting `星穹本源玺` and `玄穹镇狱甲` robe tint in both live combat and the 3D Hero Showcase, and 100% unique loaded Cycles PNG icons across equipped slots and bag cells.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

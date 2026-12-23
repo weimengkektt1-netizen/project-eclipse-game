@@ -1,6 +1,9 @@
 import { createRegalia } from './visuals/equipment'
 import type { InventoryState } from './loot/inventory'
-import { markShadowCasters } from './visuals/sceneResources'
+import { getGearVisualSpec, resolveItemVisualId } from './loot/gearVisuals'
+import type { GearVisualId } from './loot/gearVisuals'
+import { loadGearModelInstance } from './visuals/gearModelCache'
+import { disposeObject3D, markShadowCasters } from './visuals/sceneResources'
 import { Mantle } from './visuals/mantle'
 import { applyWangLinClassTint, GlbCharacterController, subscribeWangLinHairMode } from './visuals/glbCharacterRuntime'
 import type { GlbAnimState } from './visuals/glbCharacterRuntime'
@@ -75,6 +78,15 @@ export interface PlayerRig {
   glbLastElapsed?: number
   glbSourceLabel?: string | null
   glbUnsubscribe?: () => void
+  glbWeaponSlot?: Group | null
+  glbDefaultWeapon?: Group | null
+  glbCustomWeapon?: Group | null
+  glbAmuletSlot?: Group | null
+  glbCustomAmulet?: Group | null
+  equippedWeaponVisualId?: GearVisualId | null
+  equippedArmorVisualId?: GearVisualId | null
+  equippedAmuletVisualId?: GearVisualId | null
+  gearLoadToken?: number
   weaponGlowMaterial: MeshStandardMaterial
   defaultWeaponColor: number
   defaultWeaponEmissive: number
@@ -105,12 +117,96 @@ export function applyWeaponVisualTier(proxy: PlayerProxy, equippedWeapon: Readon
   mat.emissiveIntensity = tier.intensity + forgeBonus
 }
 
+function getActiveArmorTint(rig: PlayerRig): { robeHex: number; emissiveHex: number } | null {
+  if (!rig.equippedArmorVisualId) return null
+  const spec = getGearVisualSpec(rig.equippedArmorVisualId)
+  if (spec.armorRobeTintHex === undefined) return null
+  return { robeHex: spec.armorRobeTintHex, emissiveHex: spec.armorEmissiveHex ?? 0x101420 }
+}
+
+function mountGlbEquippedGear(proxy: PlayerProxy): void {
+  const { rig } = proxy
+  const token = (rig.gearLoadToken ?? 0) + 1
+  rig.gearLoadToken = token
+
+  // 1. Live-swap unique Blender 3D weapon directly into Wang Lin's rightHand bone!
+  if (rig.glbWeaponSlot) {
+    if (rig.glbCustomWeapon) {
+      rig.glbWeaponSlot.remove(rig.glbCustomWeapon)
+      disposeObject3D(rig.glbCustomWeapon)
+      rig.glbCustomWeapon = null
+    }
+    const weaponId = rig.equippedWeaponVisualId ?? null
+    if (!weaponId) {
+      if (rig.glbDefaultWeapon) rig.glbDefaultWeapon.visible = true
+    } else {
+      const spec = getGearVisualSpec(weaponId)
+      void loadGearModelInstance(weaponId).then((model) => {
+        if (!model || rig.gearLoadToken !== token || !rig.glbWeaponSlot) {
+          if (model) disposeObject3D(model)
+          return
+        }
+        model.scale.setScalar(spec.handScale)
+        rig.glbWeaponSlot.add(model)
+        rig.glbCustomWeapon = model
+        if (rig.glbDefaultWeapon) rig.glbDefaultWeapon.visible = false
+      })
+    }
+  }
+
+  // 2. Live-mount unique Blender 3D amulet talisman hovering beside Wang Lin's left shoulder!
+  if (rig.glbAmuletSlot) {
+    if (rig.glbCustomAmulet) {
+      rig.glbAmuletSlot.remove(rig.glbCustomAmulet)
+      disposeObject3D(rig.glbCustomAmulet)
+      rig.glbCustomAmulet = null
+    }
+    const amuletId = rig.equippedAmuletVisualId ?? null
+    if (amuletId) {
+      const spec = getGearVisualSpec(amuletId)
+      void loadGearModelInstance(amuletId).then((model) => {
+        if (!model || rig.gearLoadToken !== token || !rig.glbAmuletSlot) {
+          if (model) disposeObject3D(model)
+          return
+        }
+        model.scale.setScalar(spec.handScale)
+        rig.glbAmuletSlot.add(model)
+        rig.glbCustomAmulet = model
+      })
+    }
+  }
+
+  // 3. Re-apply Wang Lin robe tint incorporating equipped unique armor palette
+  if (rig.glbController && rig.glbSourceLabel === 'WangLin.glb') {
+    applyWangLinClassTint(
+      rig.glbController.root,
+      proxy.classId,
+      rig.activeTransmog ?? 'default',
+      undefined,
+      getActiveArmorTint(rig),
+    )
+  }
+}
+
 export function syncEquipment(proxy: PlayerProxy, equipment: Readonly<InventoryState['equipment']>): void {
   applyWeaponVisualTier(proxy, equipment.weapon)
   if (equipment.armor || equipment.amulet || equipment.weapon) {
     proxy.rig.regalia ??= createRegalia(proxy)
   }
   proxy.rig.regalia?.update(equipment)
+
+  const nextWeaponId = equipment.weapon ? resolveItemVisualId(equipment.weapon) : null
+  const nextArmorId = equipment.armor ? resolveItemVisualId(equipment.armor) : null
+  const nextAmuletId = equipment.amulet ? resolveItemVisualId(equipment.amulet) : null
+  const changed = nextWeaponId !== (proxy.rig.equippedWeaponVisualId ?? null)
+    || nextArmorId !== (proxy.rig.equippedArmorVisualId ?? null)
+    || nextAmuletId !== (proxy.rig.equippedAmuletVisualId ?? null)
+  proxy.rig.equippedWeaponVisualId = nextWeaponId
+  proxy.rig.equippedArmorVisualId = nextArmorId
+  proxy.rig.equippedAmuletVisualId = nextAmuletId
+  if (changed) {
+    mountGlbEquippedGear(proxy)
+  }
 }
 
 export function applyGemResonanceVisual(proxy: PlayerProxy, totalGemRank: number): void {
@@ -156,7 +252,7 @@ export function applyHeroTransmogVisual(
   const def = HERO_TRANSMOGS[transmogId]
 
   if (rig.glbController && rig.glbSourceLabel === 'WangLin.glb') {
-    applyWangLinClassTint(rig.glbController.root, proxy.classId, transmogId)
+    applyWangLinClassTint(rig.glbController.root, proxy.classId, transmogId, undefined, getActiveArmorTint(rig))
   }
 
   if (transmogId === 'default') {
@@ -268,7 +364,7 @@ export function createPlayer(classId: PlayerClassId = 'barbarian'): PlayerProxy 
     })
     const unsubHair = subscribeWangLinHairMode(() => {
       if (rig.glbController && rig.glbSourceLabel === 'WangLin.glb') {
-        applyWangLinClassTint(rig.glbController.root, proxy.classId, rig.activeTransmog ?? 'default')
+        applyWangLinClassTint(rig.glbController.root, proxy.classId, rig.activeTransmog ?? 'default', undefined, getActiveArmorTint(rig))
       }
     })
     rig.glbUnsubscribe = () => {
@@ -325,41 +421,64 @@ export async function refreshHeroGlbModel(
   const glbRoot = asset.scene
   glbRoot.name = `hero-glb-${classId}`
   if (isSharedWangLin) {
-    applyWangLinClassTint(glbRoot, classId, rig.activeTransmog ?? 'default')
+    applyWangLinClassTint(glbRoot, classId, rig.activeTransmog ?? 'default', undefined, getActiveArmorTint(rig))
   }
   const controller = new GlbCharacterController(glbRoot, asset.animations)
 
-  // Attach glowing Xianxia signature weapon cleanly inside Wang Lin's real rightHand bone!
+  // Attach glowing Xianxia signature weapon socket cleanly inside Wang Lin's real rightHand bone!
   const invScale = glbRoot.scale.y > 1e-4 ? 1 / glbRoot.scale.y : 1
-  if (controller.handBone && classId !== 'demonHunter') {
+  rig.glbWeaponSlot = null
+  rig.glbDefaultWeapon = null
+  rig.glbCustomWeapon = null
+  rig.glbAmuletSlot = null
+  rig.glbCustomAmulet = null
+
+  if (controller.handBone) {
     const socketWeapon = new Group()
     socketWeapon.name = 'glb-hand-weapon-socket'
+    const defaultWeapon = new Group()
+    defaultWeapon.name = 'glb-default-weapon'
     const palette = WANG_LIN_PALETTES[classId]
     if (classId === 'barbarian') {
-      buildImmortalSword(socketWeapon, palette, rig.weaponGlowMaterial)
+      buildImmortalSword(defaultWeapon, palette, rig.weaponGlowMaterial)
       socketWeapon.position.set(-0.02, -0.075, 0.03)
       socketWeapon.rotation.set(Math.PI * 0.58, -0.18, 0.42)
     } else if (classId === 'wizard') {
-      buildRestrictionBanner(socketWeapon, palette, rig.weaponGlowMaterial)
+      buildRestrictionBanner(defaultWeapon, palette, rig.weaponGlowMaterial)
       socketWeapon.position.set(-0.04, -0.075, 0.02)
       socketWeapon.rotation.set(Math.PI * 0.22, 0.35, 0.24)
+    } else {
+      socketWeapon.position.set(-0.02, -0.075, 0.03)
+      socketWeapon.rotation.set(Math.PI * 0.58, -0.18, 0.42)
     }
+    socketWeapon.add(defaultWeapon)
     socketWeapon.scale.setScalar(invScale * 0.96)
     controller.handBone.add(socketWeapon)
+    rig.glbWeaponSlot = socketWeapon
+    rig.glbDefaultWeapon = defaultWeapon
   }
 
-  // Attach floating Xianxia Flying Spirit Swords behind Wang Lin's shoulders!
-  if (controller.chestBone && (classId === 'barbarian' || classId === 'demonHunter')) {
-    const floatingSwords = createOrbitingFlyingSwords(WANG_LIN_PALETTES[classId], rig.weaponGlowMaterial)
-    floatingSwords.position.set(0, 0.14 * invScale, -0.22 * invScale)
-    floatingSwords.scale.setScalar(invScale)
-    controller.chestBone.add(floatingSwords)
+  // Attach floating Xianxia Flying Spirit Swords + orbiting Amulet Heirloom slot on chestBone!
+  if (controller.chestBone) {
+    if (classId === 'barbarian' || classId === 'demonHunter') {
+      const floatingSwords = createOrbitingFlyingSwords(WANG_LIN_PALETTES[classId], rig.weaponGlowMaterial)
+      floatingSwords.position.set(0, 0.14 * invScale, -0.22 * invScale)
+      floatingSwords.scale.setScalar(invScale)
+      controller.chestBone.add(floatingSwords)
+    }
+    const amuletSlot = new Group()
+    amuletSlot.name = 'glb-amulet-heirloom-slot'
+    amuletSlot.position.set(0.56 * invScale, 0.32 * invScale, 0.12 * invScale)
+    amuletSlot.scale.setScalar(invScale)
+    controller.chestBone.add(amuletSlot)
+    rig.glbAmuletSlot = amuletSlot
   }
 
   root.add(glbRoot)
   body.visible = false
   rig.glbController = controller
   rig.glbSourceLabel = sourceLabel
+  mountGlbEquippedGear(proxy)
   onReady?.(controller, sourceLabel)
   return controller
 }
@@ -529,6 +648,10 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   if (rig.weaponHalo) {
     rig.weaponHalo.rotation.y = elapsedTime * (anySkillTimer > 0 ? 7.5 : 2.2)
     rig.weaponHalo.rotation.x = Math.sin(elapsedTime * 1.8) * 0.35
+  }
+  if (rig.glbCustomAmulet) {
+    rig.glbCustomAmulet.rotation.y = elapsedTime * 1.9
+    rig.glbCustomAmulet.position.y = Math.sin(elapsedTime * 3.0) * 0.08
   }
   if (rig.companionWisp) {
     const ultReady = (combat.ultimate?.charge ?? 0) >= 100

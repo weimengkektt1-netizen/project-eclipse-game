@@ -265,6 +265,10 @@ export function createHeroShowcase(): HeroShowcase {
       if (proxy.rig.orbiters) proxy.rig.orbiters.rotation.y = elapsed * 1.4
       if (proxy.rig.weaponHalo) proxy.rig.weaponHalo.rotation.y = elapsed * 2.2
       if (proxy.rig.transmogHalo?.visible) proxy.rig.transmogHalo.rotation.z = elapsed * 0.9
+      if (proxy.rig.glbCustomAmulet) {
+        proxy.rig.glbCustomAmulet.rotation.y = elapsed * 1.85
+        proxy.rig.glbCustomAmulet.position.y = Math.sin(elapsed * 2.7) * 0.045
+      }
     }
     if (runeRing) runeRing.rotation.z = elapsed * 0.45
     renderer.render(scene, camera)
