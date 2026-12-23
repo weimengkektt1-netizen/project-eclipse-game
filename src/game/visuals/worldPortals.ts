@@ -17,6 +17,7 @@ import {
   TorusGeometry,
 } from 'three'
 import { createLeadingTrailMaterial, createPortalVortexMaterial } from './shaderVfx'
+import { loadWorldPropModel } from './worldModelCache'
 
 export interface PortalVisualConfig {
   id: string
@@ -170,6 +171,14 @@ function buildOrnatePortal(
   plinth.position.y = 0.08 * s
   plinth.receiveShadow = true
   group.add(plinth)
+
+  void loadWorldPropModel('portal_gate').then((model) => {
+    if (!model || !group.parent) return
+    model.scale.setScalar(0.86 * s)
+    group.add(model)
+    plinth.visible = false
+    crestHalo.visible = false
+  })
 
   const pool = new Mesh(
     new CircleGeometry(1.65 * s, 28),

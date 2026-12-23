@@ -790,6 +790,34 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **112/112** automated unit tests across 29 test files (`tests/uniqueGearVisuals.test.ts` asserts all 26 `.glb` and 26 `.png` files exist on disk, verifies all 14 bases + 12 legendaries map to 26 strictly distinct `GearVisualId`s with 0 collisions, and tests `getEquipmentIcon`, `syncEquipment`, and `DropPresentation`).
 - Live headless Chromium WebGL QA verified **3 rendered views** (`21_unique_3d_ground_drops.png`, `22_wanglin_live_equipped_field.png`, `20_unique_gear_bag_and_equipped.png`) with **0 console errors and 0 page errors**, confirming all 6 simultaneous 3D Blender ground drops, Wang Lin live-wielding `星蚀无双剑` with orbiting `星穹本源玺` and `玄穹镇狱甲` robe tint in both live combat and the 3D Hero Showcase, and 100% unique loaded Cycles PNG icons across equipped slots and bag cells.
 
+## Wave 31 — Full-World Blender 5.3.1 3D Model Redesign (24 Additional Sculpted `.GLB` Models Across All Monsters, Bosses, Shrines, Camp, Portals & 6 Biomes) — implemented and live WebGL screenshot-verified
+
+**Deliverables**
+
+- **5 Articulated Blender Monster Models (`scripts/generate_creatures_blender.py`, `public/models/enemies/*.glb`):**
+  - Sculpted and exported all 5 enemy archetypes with exact named articulated pivot groups (`torso`, `leftLeg`, `rightLeg`, `leftArm`, `rightArm`) so every Blender monster mounts directly onto live locomotion, attack windup/swing, hit-flash, frost-slow, stagger, and death animations:
+    - `ashenReaver.glb` (魔修狂徒 — horned skull-visor helm, bronze-ribbed lamellar cuirass, serrated cleaver)
+    - `ashenReaverElite.glb` (暗蚀魔将 — crowned horned warlord, furnace chest heart, back demon rune wheel, spiked hexagonal buckler & molten greatsword)
+    - `ashenArcher.glb` (幽冥弩修 — conical Xianxia bamboo assassin hat `斗笠`, back arrow quiver, forward-curved spirit recurve bow)
+    - `ashenStalker.glb` (血影刺客 — horned white-crimson Oni mask, flowing silk scarf, twin curved shadow daggers)
+    - `ashenSentinel.glb` (玄甲镇守 — crested terracotta guardian helm, carved dragon-boss tower shield & heavy bronze halberd)
+- **3 Articulated Monumental Blender Boss Models (`public/models/bosses/*.glb`):**
+  - `ashenWarden.glb` (灰烬典狱长 — 3.4m horned skull-crown sovereign, furnace ribcage, back demon wheel halo & twin-headed halberd-greatsword)
+  - `moltenColossus.glb` (熔炉巨像 — volcanic fractured basalt golem, glowing magma veins, chimney vents, chained crushing fists & rotating forge core `orbit`)
+  - `astralHierophant.glb` (星蚀大主教 — levitating gilded astral vestments, pagoda split crown, star scepter & 12-ray armillary astrolabe `orbit`)
+- **16 Sculpted Blender Shrines, Camp Stations, Portals & Biome Landmarks (`scripts/generate_world_props_blender.py`, `public/models/props/*.glb`):**
+  - **4 Unique Dungeon Shrines:** `shrine_frenzy.glb` (战剑石坛), `shrine_protection.glb` (双翼玉盾碑), `shrine_haste.glb` (飞檐风灵石灯), `shrine_greed.glb` (聚宝青铜鼎).
+  - **3 Sanctuary Camp Stations:** `camp_reliquary.glb` (红漆弧盖暗蚀仙匣), `camp_waystone.glb` (莲台传道剑碑), `camp_campfire.glb` (三足炼丹青铜火鼎).
+  - **9 Portals & Biome Architecture Landmarks:** `portal_gate.glb` (跨界双层飞檐古石牌坊), `env_pillar.glb` (雕龙铜环圣堂巨柱), `env_brazier.glb` (三足青铜火盆), `env_guardian_statue.glb` (镇魔持剑古石像), `env_bamboo_cluster.glb` (多节翠岚灵竹簇), `env_frost_spire.glb` (六棱玄冰晶簇), `env_lava_obelisk.glb` (熔岩裂纹玄武岩碑), `env_astral_monolith.glb` (星蚀悬浮双环尖碑), `env_ancient_ding.glb` (古神青铜巨鼎).
+- **Shared Runtime Asset Cache & Live Wiring (`worldModelCache.ts`, `createEnemyPresentation.ts`, `createBossPresentation.ts`, `createShrinePresentation.ts`, `sanctumCamp.ts`, `zoneTransferPortals.ts`, `worldPortals.ts`, `createEnvironment.ts`, `routeStage.ts`):**
+  - Added fetch-once cached `GLTFLoader` cloning & articulated pivot binder (`mountArticulatedBlenderParts`) bringing total bespoke Blender `.GLB` assets in the game to **50 unique models** (26 gear + 5 monsters + 3 bosses + 16 world props/landmarks) plus high-poly `WangLin.glb`.
+
+**Testing & Live WebGL Screenshot Audit Completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 >500 kB chunk warnings; `createGame` `474.84 kB`, entry `118.74 kB`).
+- `npm test` passes **116/116** automated unit tests across 30 test files (`tests/blenderWorldModels.test.ts` validates binary glTF headers and articulated pivot nodes for all 5 enemies, 3 bosses, and 16 world props plus runtime emissive flash/slow/enrage material mounting).
+- Live headless Chromium WebGL QA visually verified **5 rendered views** (`30_blender_camp_and_portal_gate.png`, `31_blender_monsters_combat.png`, `32_blender_boss_ashen_warden.png`, `33_blender_bamboo_grove.png`, `34_blender_ancient_tomb_dings.png`) with **0 console errors and 0 page errors**, confirming all sculpted shrines, camp trio, curved-eaves paifang portals, fluted pillars, bronze braziers, articulated monsters (`斗笠` archer, horned reaver, masked stalkers), monumental Ashen Warden boss, jade bamboo clusters, and colossal Ancient God bronze dings in live gameplay.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

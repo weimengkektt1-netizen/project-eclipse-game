@@ -39,6 +39,7 @@ import { createGothicStoneTextures } from './visuals/proceduralTextures'
 import { getCombatVfxTextures } from './visuals/runeTextures'
 import { createFireFlameShaderMaterial, createGodRayShaderMaterial } from './visuals/shaderVfx'
 import { pauldron, plate } from './visuals/armor'
+import { loadWorldPropModel } from './visuals/worldModelCache'
 
 export interface EnvironmentController {
   readonly moonlight: DirectionalLight
@@ -315,6 +316,28 @@ function createCathedral(host: Scene, scene: Group, world: ArenaWorld): Environm
     color: WALL_COLORS[(index + 1) % WALL_COLORS.length],
   }))
   addInstances(scene, new DodecahedronGeometry(1, 0), wallMat, pillarCaps, 'pillar-cap-stone')
+
+  // Upgrade cathedral pillars to sculpted Blender fluted columns (env_pillar.glb) when loaded
+  if (pillars.length > 0) {
+    void loadWorldPropModel('env_pillar').then((template) => {
+      if (!template || !scene.parent) return
+      const pillarGroup = new Group()
+      pillarGroup.name = 'blender-cathedral-pillars'
+      for (let i = 0; i < pillars.length; i += 1) {
+        const pillar = pillars[i]
+        const col = template.clone(true)
+        col.position.set(pillar.x, FLOOR_TOP, pillar.z)
+        col.scale.set(pillar.radius / 0.72, pillar.height / 5.2, pillar.radius / 0.72)
+        col.rotation.y = i * 0.45
+        pillarGroup.add(col)
+      }
+      scene.add(pillarGroup)
+      for (const legacyName of ['broken-pillars', 'pillar-plinths', 'pillar-gold-collars', 'pillar-cap-stone']) {
+        const legacy = scene.getObjectByName(legacyName)
+        if (legacy) legacy.visible = false
+      }
+    })
+  }
 
   // 7. Fallen Rubble & Weathered Boulders (normal-mapped chiseled stone)
   const rocks = createRockInstances(world, random)
@@ -868,6 +891,14 @@ function createGuardianStatues(
 
     guardian.add(figure)
     statueGroup.add(guardian)
+
+    const fallbackChildren = [...guardian.children]
+    void loadWorldPropModel('env_guardian_statue').then((model) => {
+      if (!model || !guardian.parent) return
+      model.scale.setScalar(1.06)
+      guardian.add(model)
+      for (const ch of fallbackChildren) ch.visible = false
+    })
   }
 
   scene.add(statueGroup)
@@ -1117,6 +1148,16 @@ function createBrazier(
   bowl.position.y = height * 0.74
   bowl.castShadow = true
   brazier.add(bowl)
+
+  const brazierFallback = [pedestal, stem, bowl]
+  void loadWorldPropModel('env_brazier').then((model) => {
+    if (!model || !brazier.parent) return
+    const scaleY = (height * 0.84) / 1.4
+    const scaleXZ = Math.max(0.68, radius / 0.5)
+    model.scale.set(scaleXZ, scaleY, scaleXZ)
+    brazier.add(model)
+    for (const part of brazierFallback) part.visible = false
+  })
 
   const rim = new Mesh(new TorusGeometry(radius * 0.94, 0.045, 8, 20), goldTrim)
   rim.rotation.x = Math.PI / 2

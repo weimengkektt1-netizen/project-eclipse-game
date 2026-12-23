@@ -14,6 +14,8 @@ import {
 import { SHRINE_DEFINITIONS } from './shrineSystem'
 import type { DungeonShrineState } from './shrineSystem'
 import { getArmorMetalTextures } from '../visuals/proceduralTextures'
+import { loadWorldPropModel } from '../visuals/worldModelCache'
+import type { WorldPropModelId } from '../visuals/worldModelCache'
 
 interface ShrineVisual {
   id: string
@@ -110,6 +112,15 @@ export class ShrinePresentation {
       const light = new PointLight(def.colorHex, 5.2, 6.8, 1.8)
       light.position.y = 2.15
       g.add(light)
+
+      const fallbackParts = [base, midTier, pillar, collar]
+      const propId = `shrine_${shrine.kind}` as WorldPropModelId
+      void loadWorldPropModel(propId).then((model) => {
+        if (!model || !g.parent) return
+        g.add(model)
+        for (const p of fallbackParts) p.visible = false
+        crystal.position.y = shrine.kind === 'haste' ? 2.76 : 2.38
+      })
 
       this.root.add(g)
       this.visuals.push({ id: shrine.id, root: g, crystal, halo, light, consumed: shrine.consumed })

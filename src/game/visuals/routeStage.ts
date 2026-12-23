@@ -13,6 +13,7 @@ import type { AbyssBiomeMode } from './abyss'
 import { createGothicStoneTextures } from './proceduralTextures'
 import { getCombatVfxTextures } from './runeTextures'
 import { createGodRayShaderMaterial } from './shaderVfx'
+import { loadWorldPropModel } from './worldModelCache'
 
 type Instance = [x: number, y: number, z: number, width: number, height: number, depth: number, yaw?: number]
 
@@ -273,6 +274,28 @@ export function createRouteStage(
     batch(bambooGroup, new CylinderGeometry(0.72, 1.0, 1, 7), stalkMat, stalkSpecs, false)
     batch(bambooGroup, new ConeGeometry(1.0, 1.0, 5), leafMat, canopySpecs, false)
     root.add(bambooGroup)
+
+    // Upgrade to sculpted multi-stalk Blender jade bamboo clusters (env_bamboo_cluster.glb)
+    void loadWorldPropModel('env_bamboo_cluster').then((template) => {
+      if (!template || !root.parent) return
+      const grove = new Group()
+      grove.name = 'blender-bamboo-grove'
+      for (let i = 0; i < 24; i += 1) {
+        const side = i % 2 === 0 ? 1 : -1
+        const z = -23 + ((i * 3.85) % 38)
+        const deckAtZ = decks.find(([a, b]) => z >= a && z <= b)
+        const edgeX = deckAtZ ? (side > 0 ? deckAtZ[3] : deckAtZ[2]) : side * 15
+        const x = edgeX + side * (2.6 + ((i * 1.91) % 5.4))
+        const cluster = template.clone(true)
+        const s = 0.88 + (i % 4) * 0.16
+        cluster.position.set(x, -0.35, z)
+        cluster.scale.set(s, s * 1.08, s)
+        cluster.rotation.y = i * 1.1
+        grove.add(cluster)
+      }
+      root.add(grove)
+      bambooGroup.visible = false
+    })
   }
 
   let iceCrystalMesh: InstancedMesh | null = null
@@ -299,6 +322,72 @@ export function createRouteStage(
       spireSpecs.push([x, h * 0.32 - 1.2, z, w, h, w, i * 0.7])
     }
     iceCrystalMesh = batch(root, new ConeGeometry(1, 1, 5), iceMat, spireSpecs, false)
+
+    // Upgrade to sculpted beveled Blender glacial ice crystal clusters (env_frost_spire.glb)
+    void loadWorldPropModel('env_frost_spire').then((template) => {
+      if (!template || !root.parent) return
+      const frostGroup = new Group()
+      frostGroup.name = 'blender-frost-spires'
+      for (let i = 0; i < 20; i += 1) {
+        const side = i % 2 === 0 ? 1 : -1
+        const z = -25 + ((i * 4.7) % 50)
+        const deckAtZ = decks.find(([a, b]) => z >= a && z <= b)
+        const edgeX = deckAtZ ? (side > 0 ? deckAtZ[3] : deckAtZ[2]) : side * 16
+        const x = edgeX + side * (1.8 + ((i * 2.13) % 5.8))
+        const spire = template.clone(true)
+        const s = 0.95 + (i % 4) * 0.25
+        spire.position.set(x, -0.55, z)
+        spire.scale.setScalar(s)
+        spire.rotation.y = i * 0.95
+        frostGroup.add(spire)
+      }
+      root.add(frostGroup)
+      if (iceCrystalMesh) iceCrystalMesh.visible = false
+    })
+  }
+
+  if (isLava) {
+    // Sculpted volcanic magma-veined basalt obelisks (env_lava_obelisk.glb) framing Cinder Vault
+    void loadWorldPropModel('env_lava_obelisk').then((template) => {
+      if (!template || !root.parent) return
+      const lavaGroup = new Group()
+      lavaGroup.name = 'blender-lava-obelisks'
+      for (let i = 0; i < 14; i += 1) {
+        const side = i % 2 === 0 ? 1 : -1
+        const z = -18 + ((i * 4.8) % 36)
+        const deckAtZ = decks.find(([a, b]) => z >= a && z <= b)
+        const edgeX = deckAtZ ? (side > 0 ? deckAtZ[3] : deckAtZ[2]) : side * 13
+        const ob = template.clone(true)
+        const s = 0.92 + (i % 3) * 0.22
+        ob.position.set(edgeX + side * (2.2 + (i % 3) * 1.4), -0.8, z)
+        ob.scale.setScalar(s)
+        ob.rotation.y = i * 0.8
+        lavaGroup.add(ob)
+      }
+      root.add(lavaGroup)
+    })
+  }
+
+  if (id === 'eclipseSpire') {
+    // Sculpted split floating astral monoliths with gilded rings (env_astral_monolith.glb)
+    void loadWorldPropModel('env_astral_monolith').then((template) => {
+      if (!template || !root.parent) return
+      const astralGroup = new Group()
+      astralGroup.name = 'blender-astral-monoliths'
+      for (let i = 0; i < 14; i += 1) {
+        const side = i % 2 === 0 ? 1 : -1
+        const z = -18 + ((i * 5.1) % 36)
+        const deckAtZ = decks.find(([a, b]) => z >= a && z <= b)
+        const edgeX = deckAtZ ? (side > 0 ? deckAtZ[3] : deckAtZ[2]) : side * 13
+        const mono = template.clone(true)
+        const s = 0.95 + (i % 3) * 0.22
+        mono.position.set(edgeX + side * (2.3 + (i % 3) * 1.4), -0.6, z)
+        mono.scale.setScalar(s)
+        mono.rotation.y = i * 0.72
+        astralGroup.add(mono)
+      }
+      root.add(astralGroup)
+    })
   }
 
   if (isAncient) {
@@ -318,8 +407,30 @@ export function createRouteStage(
         starSpecs.push([x, h * 0.82, z, 0.55, 0.95, 0.55, i * 0.8])
       }
     }
-    batch(root, new BoxGeometry(1, 1, 1), monoMat, monoSpecs, false)
-    batch(root, new OctahedronGeometry(1), fire, starSpecs, false)
+    const legacyMonos = batch(root, new BoxGeometry(1, 1, 1), monoMat, monoSpecs, false)
+    const legacyStars = batch(root, new OctahedronGeometry(1), fire, starSpecs, false)
+
+    // Upgrade to colossal sculpted Blender Ancient Bronze Dings (env_ancient_ding.glb)!
+    void loadWorldPropModel('env_ancient_ding').then((template) => {
+      if (!template || !root.parent) return
+      const dingGroup = new Group()
+      dingGroup.name = 'blender-ancient-dings'
+      for (let i = 0; i < 16; i += 1) {
+        const side = i % 2 === 0 ? 1 : -1
+        const z = -26 + ((i * 6.4) % 52)
+        const deckAtZ = decks.find(([a, b]) => z >= a && z <= b)
+        const edgeX = deckAtZ ? (side > 0 ? deckAtZ[3] : deckAtZ[2]) : side * 19
+        const ding = template.clone(true)
+        const s = 1.15 + (i % 3) * 0.25
+        ding.position.set(edgeX + side * (2.4 + (i % 3) * 1.6), -0.5, z)
+        ding.scale.setScalar(s)
+        ding.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2
+        dingGroup.add(ding)
+      }
+      root.add(dingGroup)
+      if (legacyMonos) legacyMonos.visible = false
+      if (legacyStars) legacyStars.visible = false
+    })
   }
 
   // Outer perimeter basalt needles / floating monolith debris beyond the playable terrain

@@ -14,6 +14,7 @@ import {
   Scene,
   TorusGeometry,
 } from 'three'
+import { loadWorldPropModel } from './worldModelCache'
 
 export type CampInteractTarget = 'reliquary' | 'waystone' | null
 
@@ -128,6 +129,12 @@ export class SanctumCampPresentation {
       this.reliquaryHalo,
       this.reliquaryRing,
     )
+    const relFallback = [relPlinth, relStep, relTrim, chestBody, chestTopBevel, chestFrame, chestBandL, chestBandR, chestLock]
+    void loadWorldPropModel('camp_reliquary').then((model) => {
+      if (!model || !this.root.parent) return
+      relGroup.add(model)
+      for (const m of relFallback) m.visible = false
+    })
     this.root.add(relGroup)
 
     // 2. Right: Celestial Astrolabe Waystone Obelisk (太虚传界碑)
@@ -166,6 +173,12 @@ export class SanctumCampPresentation {
       this.waystoneOrbitInner,
       wayRing,
     )
+    const wayFallback = [wayPlinth, wayStep, wayPillar, wayCollarLow, wayCollarTop]
+    void loadWorldPropModel('camp_waystone').then((model) => {
+      if (!model || !this.root.parent) return
+      wayGroup.add(model)
+      for (const m of wayFallback) m.visible = false
+    })
     this.root.add(wayGroup)
 
     // 3. Rear Center: Ancient Bronze Tripod Spirit Cauldron (聚灵青铜鼎)
@@ -203,6 +216,14 @@ export class SanctumCampPresentation {
     this.campLight = new PointLight(0xff9244, 6.2, 8.8, 1.7)
     this.campLight.position.set(0, 1.25, 0)
     fireGroup.add(cauldronBase, cauldronBowl, cauldronRim, this.campFlame, this.campInnerFlame, this.campLight)
+    const fireFallback = [cauldronBase, cauldronBowl, cauldronRim]
+    void loadWorldPropModel('camp_campfire').then((model) => {
+      if (!model || !this.root.parent) return
+      fireGroup.add(model)
+      for (const m of fireFallback) m.visible = false
+      this.campFlame.position.y = 1.24
+      this.campInnerFlame.position.y = 1.12
+    })
 
     const emberGeo = new OctahedronGeometry(0.04)
     for (let i = 0; i < 6; i += 1) {

@@ -20,6 +20,7 @@ import type { ZoneTransferPortalDef } from '../dungeon/zonePortals'
 import type { DungeonId } from '../dungeon/types'
 import { disposeObject3D } from './sceneResources'
 import { createPortalVortexMaterial } from './shaderVfx'
+import { loadWorldPropModel } from './worldModelCache'
 
 interface BuiltZonePortal {
   def: ZoneTransferPortalDef
@@ -116,7 +117,8 @@ export class ZoneTransferPortalSystem {
     daisTrim.position.y = 0.28
     group.add(daisBottom, daisTop, daisTrim)
 
-    // Twin Carved Xianxia Archway Pillars + Curved Top Crossbeam
+    // Twin Carved Xianxia Archway Pillars + Curved Top Crossbeam (fallback until Blender Paifang Gate mounts)
+    const fallbackFrame: Mesh[] = [daisBottom, daisTop, daisTrim]
     for (const side of [-1, 1]) {
       const col = new Mesh(new BoxGeometry(0.32, 2.85, 0.34), obsidianMat)
       col.position.set(side * 1.38, 1.56, 0)
@@ -125,12 +127,20 @@ export class ZoneTransferPortalSystem {
       const runeInset = new Mesh(new BoxGeometry(0.08, 1.9, 0.38), glowMat)
       runeInset.position.set(side * 1.38, 1.6, 0)
       group.add(col, cap, runeInset)
+      fallbackFrame.push(col, cap, runeInset)
     }
     const lintel = new Mesh(new BoxGeometry(3.45, 0.24, 0.42), obsidianMat)
     lintel.position.set(0, 3.02, 0)
     const lintelGold = new Mesh(new BoxGeometry(3.65, 0.09, 0.48), goldMat)
     lintelGold.position.set(0, 2.88, 0)
     group.add(lintel, lintelGold)
+    fallbackFrame.push(lintel, lintelGold)
+
+    void loadWorldPropModel('portal_gate').then((model) => {
+      if (!model || !group.parent) return
+      group.add(model)
+      for (const m of fallbackFrame) m.visible = false
+    })
 
     // Swirling GLSL Biome Vortex Disc
     const vortexMat = createPortalVortexMaterial(def.primaryHex, def.secondaryHex)

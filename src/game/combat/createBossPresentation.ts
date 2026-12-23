@@ -1,5 +1,7 @@
 import { cuirass, hornGeometry, pauldron } from '../visuals/armor'
 import { markShadowCasters } from '../visuals/sceneResources'
+import { loadBossBlenderModel, mountArticulatedBlenderParts } from '../visuals/worldModelCache'
+import type { BlenderCreatureRigHandle } from '../visuals/worldModelCache'
 import { Mantle } from '../visuals/mantle'
 import {
   BoxGeometry,
@@ -45,6 +47,7 @@ export interface BossPresentation extends BossRig {
   dashMaterial: MeshBasicMaterial
   bodyMaterial: MeshStandardMaterial
   furnaceMaterial: MeshStandardMaterial
+  blenderRig?: BlenderCreatureRigHandle
 }
 
 export function createBossPresentation(type: BossType = 'ashenWarden'): BossPresentation {
@@ -205,7 +208,7 @@ export function createBossPresentation(type: BossType = 'ashenWarden'): BossPres
   root.add(dashTelegraph)
 
   markShadowCasters(body, 0.23)
-  return {
+  const presentation: BossPresentation = {
     root,
     body,
     ...rig,
@@ -224,6 +227,20 @@ export function createBossPresentation(type: BossType = 'ashenWarden'): BossPres
     bodyMaterial,
     furnaceMaterial,
   }
+  void loadBossBlenderModel(type).then((glb) => {
+    if (!glb) return
+    const preserve = rig.cape ? new Set([rig.cape]) : undefined
+    presentation.blenderRig = mountArticulatedBlenderParts(glb, {
+      torso: rig.torso,
+      leftLeg: rig.leftLeg,
+      rightLeg: rig.rightLeg,
+      leftArm: rig.leftArm,
+      rightArm: rig.rightArm,
+      orbit: rig.orbit,
+      preserve,
+    })
+  })
+  return presentation
 }
 
 export function updateBossPresentation(
@@ -263,14 +280,20 @@ export function updateBossPresentation(
   presentation.healthBar.visible = alive
   presentation.lanes.sync(boss)
   const slowed = combat.slowRemaining > 0
+  const hitFlash = Math.min(1, combat.hitFlashRemaining / 0.16)
   presentation.bodyMaterial.emissive.setHex(
     slowed ? 0x3b8ec4 : combat.enraged ? 0xc8391f : 0x54211b,
   )
   presentation.bodyMaterial.emissiveIntensity = (combat.enraged ? 0.72 : slowed ? 0.45 : 0.14)
-    + Math.min(1, combat.hitFlashRemaining / 0.16) * 1.4
+    + hitFlash * 1.4
   presentation.furnaceMaterial.emissiveIntensity = combat.enraged
     ? 1.9 + Math.sin(elapsedTime * 10) * 0.35
     : 1.15 + Math.sin(elapsedTime * 3.5) * 0.18
+  presentation.blenderRig?.setOverlayState(
+    slowed ? 0x3b8ec4 : combat.enraged ? 0xc8391f : null,
+    hitFlash,
+    combat.enraged,
+  )
 
   presentation.enrageAura.visible = alive && combat.enraged
   if (presentation.enrageAura.visible) {

@@ -1,4 +1,6 @@
 import { markShadowCasters } from '../visuals/sceneResources'
+import { loadEnemyBlenderModel, mountArticulatedBlenderParts } from '../visuals/worldModelCache'
+import type { BlenderCreatureRigHandle } from '../visuals/worldModelCache'
 import { Mantle } from '../visuals/mantle'
 import { hornGeometry, pauldron, plate } from '../visuals/armor'
 import { getArmorMetalTextures } from '../visuals/proceduralTextures'
@@ -46,6 +48,7 @@ export interface EnemyPresentation {
   bodyMaterial: MeshStandardMaterial
   baseEmissiveHex: number
   elite: boolean
+  blenderRig?: BlenderCreatureRigHandle
 }
 
 export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): EnemyPresentation {
@@ -351,7 +354,7 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
   }
 
   markShadowCasters(body, 0.19)
-  return {
+  const presentation: EnemyPresentation = {
     root,
     body,
     torso,
@@ -371,6 +374,19 @@ export function createEnemyPresentation(enemyType: EnemyType = 'ashenReaver'): E
     baseEmissiveHex,
     elite,
   }
+  void loadEnemyBlenderModel(enemyType).then((glb) => {
+    if (!glb) return
+    const preserve = cape ? new Set([cape]) : undefined
+    presentation.blenderRig = mountArticulatedBlenderParts(glb, {
+      torso,
+      leftLeg,
+      rightLeg,
+      leftArm,
+      rightArm,
+      preserve,
+    })
+  })
+  return presentation
 }
 
 export function updateEnemyPresentation(
@@ -445,6 +461,12 @@ export function updateEnemyPresentation(
   presentation.bodyMaterial.emissiveIntensity = (slowed ? 0.55 : 0.08)
     + (presentation.elite ? 0.18 : 0)
     + hitFlash * 2.65
+  const staggeredVisual = Boolean(combat.poise && combat.poise.staggeredRemaining > 0)
+  presentation.blenderRig?.setOverlayState(
+    staggeredVisual ? 0xffd24d : slowed ? 0x3b8ec4 : null,
+    hitFlash,
+    presentation.elite,
+  )
 
   presentation.telegraph.visible = alive
     && combat.state === 'attack'
