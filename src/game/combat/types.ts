@@ -3,15 +3,31 @@ import type { BossAttackType, EntityId, PlanarDirection, PlayerClassId, SkillAct
 
 export type CombatAudioCue =
   | 'attack-swing-light'
+  | 'attack-swing-combo2'
   | 'attack-swing-heavy'
   | 'bolt-cast'
+  | 'bolt-cast-dh'
   | 'attack-hit'
+  | 'attack-hit-heavy'
   | 'skill-cleave'
   | 'skill-nova'
   | 'skill-volley'
   | 'skill-buff'
   | 'skill-frost'
   | 'skill-lance'
+  | 'skill-sunder-cleave'
+  | 'skill-iron-roar'
+  | 'skill-ruin-slam'
+  | 'skill-blood-ward'
+  | 'skill-eclipse-nova'
+  | 'skill-frost-ring'
+  | 'skill-starlight-lance'
+  | 'skill-aether-ward'
+  | 'skill-piercing-volley'
+  | 'skill-caltrop-snare'
+  | 'skill-dusk-snipe'
+  | 'skill-shadow-surge'
+  | 'ultimate-awaken'
   | 'enemy-telegraph'
   | 'boss-telegraph'
   | 'enemy-hit'
@@ -33,14 +49,25 @@ export type CombatEvent =
     type: 'attackStarted'
     attackerId: EntityId
     comboStage: number
-    audioCue: 'attack-swing-light' | 'attack-swing-heavy' | 'bolt-cast'
+    audioCue: 'attack-swing-light' | 'attack-swing-combo2' | 'attack-swing-heavy' | 'bolt-cast' | 'bolt-cast-dh'
+  }
+  | {
+    type: 'attackActive'
+    attackerId: EntityId
+    comboStage: 1 | 2 | 3
+    reach: number
+    audioCue: 'attack-swing-light' | 'attack-swing-combo2' | 'attack-swing-heavy' | 'bolt-cast' | 'bolt-cast-dh'
   }
   | {
     type: 'skillUsed'
     casterId: EntityId
     slot: SkillActionSlot
     skillId: ClassSkillId
-    audioCue: 'skill-cleave' | 'skill-nova' | 'skill-volley' | 'skill-buff' | 'skill-frost' | 'skill-lance'
+    targetX?: number
+    targetZ?: number
+    radius?: number
+    range?: number
+    audioCue: CombatAudioCue
   }
   | {
     type: 'attackHit'
@@ -55,7 +82,7 @@ export type CombatEvent =
     isInterrupt?: boolean
     isShieldBlocked?: boolean
     isBackstab?: boolean
-    audioCue: 'attack-hit'
+    audioCue: 'attack-hit' | 'attack-hit-heavy'
   }
   | {
     type: 'perfectParry'
@@ -106,14 +133,14 @@ export type CombatEvent =
     type: 'ultimateActivated'
     casterId: EntityId
     classId: PlayerClassId
-    audioCue: 'skill-nova'
+    audioCue: 'ultimate-awaken' | 'skill-nova'
   }
   | {
     type: 'playerHealed'
     targetId: EntityId
     amount: number
     source: 'flask' | 'skill' | 'lifeOnKill'
-    audioCue: 'skill-buff'
+    audioCue: CombatAudioCue
   }
   | {
     type: 'entityDefeated'

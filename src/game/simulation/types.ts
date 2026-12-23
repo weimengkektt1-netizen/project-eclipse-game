@@ -90,11 +90,18 @@ export interface PoiseState {
   staggeredRemaining: number
 }
 
+export interface ActiveSkillCastState {
+  skillId: string
+  remaining: number
+  duration: number
+}
+
 export interface PlayerCombatState {
   basicAttack: BasicAttackState
   dodge: DodgeState
   guard: GuardState
   skills: Record<SkillActionSlot, SkillSlotState>
+  activeCast?: ActiveSkillCastState | null
   buffs: PlayerBuffState
   flask: FlaskState
   ultimate: UltimateState

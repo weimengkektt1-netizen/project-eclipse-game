@@ -92,7 +92,7 @@ export function updateBasicAttack(
     startAttack(state, player, emit, world)
   }
 
-  advanceAttack(state, player, delta, emit, critRandom)
+  advanceAttack(state, player, delta, emit, critRandom, world)
 }
 
 export function getAttackTuning(stage: 1 | 2 | 3, classId: PlayerClassId = 'barbarian'): Readonly<AttackTuning> {
@@ -172,13 +172,16 @@ function startAttack(
   attack.cooldownRemaining = tuning.windup + tuning.active + tuning.recovery
   attack.queuedInput = false
   attack.hitResolved = false
+  const swingCue = player.classId === 'barbarian'
+    ? (stage === 3 ? 'attack-swing-heavy' : stage === 2 ? 'attack-swing-combo2' : 'attack-swing-light')
+    : player.classId === 'demonHunter'
+      ? 'bolt-cast-dh'
+      : 'bolt-cast'
   emit({
     type: 'attackStarted',
     attackerId: player.id,
     comboStage: stage,
-    audioCue: player.classId === 'barbarian'
-      ? (stage === 3 ? 'attack-swing-heavy' : 'attack-swing-light')
-      : 'bolt-cast',
+    audioCue: swingCue,
   })
 }
 
@@ -188,6 +191,7 @@ function advanceAttack(
   deltaSeconds: number,
   emit: (event: CombatEvent) => void,
   critRandom: () => number,
+  world?: ArenaWorld,
 ): void {
   const attack = player.combat.basicAttack
   let remaining = deltaSeconds
@@ -221,19 +225,43 @@ function advanceAttack(
               + (isCounter ? 42 : 0)
               + (isBackstab ? 22 : 0)
             const poiseBroke = applyPoiseDamage(target, poiseDmg)
+            // Physical impact knockback away from the hero's sword strike
+            if (!target.components.health.isDead && !isShieldBlocked) {
+              const pPos = player.components.transform.position
+              const tPos = target.components.transform.position
+              const kdx = tPos.x - pPos.x
+              const kdz = tPos.z - pPos.z
+              const kd = Math.hypot(kdx, kdz)
+              if (kd > 1e-4) {
+                const kbBase = stage === 3 || hitRoll.isCrit || isCounter ? 0.44 : 0.22
+                const kbDist = target.kind === 'boss' ? kbBase * 0.28 : kbBase
+                const kDir = { x: kdx / kd, z: kdz / kd }
+                if (world) {
+                  movePlayerWithinArena(tPos, kDir, kbDist, {
+                    bounds: world.bounds,
+                    playerRadius: target.components.collider.radius,
+                    obstacles: world.obstacles,
+                  })
+                } else {
+                  tPos.x += kDir.x * kbDist
+                  tPos.z += kDir.z * kbDist
+                }
+              }
+            }
+            const heavyHit = stage === 3 || hitRoll.isCrit || isCounter || isBackstab
             emit({
               type: 'attackHit',
               attackerId: player.id,
               targetId: target.id,
               amount: damage,
               comboStage: stage,
-              isHeavy: stage === 3 || hitRoll.isCrit || isCounter || isBackstab,
+              isHeavy: heavyHit,
               isCrit: hitRoll.isCrit,
               isCounterExecute: isCounter,
               isInterrupt,
               isShieldBlocked,
               isBackstab,
-              audioCue: 'attack-hit',
+              audioCue: heavyHit ? 'attack-hit-heavy' : 'attack-hit',
             })
             if (poiseBroke) {
               emit({ type: 'poiseBroken', targetId: target.id, audioCue: 'poise-break' })
@@ -288,6 +316,18 @@ function advanceAttack(
     if (attack.phase === 'windup') {
       attack.phase = 'active'
       attack.phaseElapsed = 0
+      const activeCue = player.classId === 'barbarian'
+        ? (stage === 3 ? 'attack-swing-heavy' : stage === 2 ? 'attack-swing-combo2' : 'attack-swing-light')
+        : player.classId === 'demonHunter'
+          ? 'bolt-cast-dh'
+          : 'bolt-cast'
+      emit({
+        type: 'attackActive',
+        attackerId: player.id,
+        comboStage: stage,
+        reach: tuning.range,
+        audioCue: activeCue,
+      })
     } else if (attack.phase === 'active') {
       attack.phase = 'recovery'
       attack.phaseElapsed = 0

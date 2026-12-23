@@ -818,6 +818,29 @@ Dependencies below are actual prerequisites, not just sequence numbers. Stages m
 - `npm test` passes **116/116** automated unit tests across 30 test files (`tests/blenderWorldModels.test.ts` validates binary glTF headers and articulated pivot nodes for all 5 enemies, 3 bosses, and 16 world props plus runtime emissive flash/slow/enrage material mounting).
 - Live headless Chromium WebGL QA visually verified **5 rendered views** (`30_blender_camp_and_portal_gate.png`, `31_blender_monsters_combat.png`, `32_blender_boss_ashen_warden.png`, `33_blender_bamboo_grove.png`, `34_blender_ancient_tomb_dings.png`) with **0 console errors and 0 page errors**, confirming all sculpted shrines, camp trio, curved-eaves paifang portals, fluted pillars, bronze braziers, articulated monsters (`斗笠` archer, horned reaver, masked stalkers), monumental Ashen Warden boss, jade bamboo clusters, and colossal Ancient God bronze dings in live gameplay.
 
+## Wave 32 — Bespoke Hero Skill Choreography (15 Unique Animations), Exact Damage-Reach VFX Alignment, Visceral Hit-Feel & 16 Synthesized Skill/Combat SFX — implemented and live WebGL verified
+
+**Deliverables**
+
+- **15 Unique 52-Bone Skeletal & Procedural Hero Skill/Ultimate Choreographies (`glbCharacterRuntime.ts`, `createPlayer.ts`, `skillSystem.ts`, `ultimateSystem.ts`, `types.ts`):**
+  - Added per-cast tracking (`player.combat.activeCast`) with custom durations (`0.38s–0.68s`) driving distinct full-body animations on `WangLin.glb` (hips elevation/yaw/lunge, spine/chest torsion, dual-arm mudras & leg crouches) for every single skill across all 3 forms:
+    - **古神剑尊:** `sunderCleave` (360° full-body whirlwind sword spin), `ironRoar` (gather crouch → skyward chest-burst roar), `ruinSlam` (skyward leap during `0.22s` telegraph → two-handed vertical sword-plunge slam locked to exact detonation frame), `bloodWard` (floating Daoist sword-seal & twin-finger mudra), plus 3-stage melee combo (Stage 1 step-in horizontal cleave, Stage 2 fast reverse backhand uppercut, Stage 3 jumping overhead slam!).
+    - **禁幡仙尊:** `eclipseNova` (staff-raise → ground plant & palm snap toward target), `frostRing` (inward gather → 360° twin-palm radial frost push), `starlightLance` (deep forward spear-thrust lunge), `aetherWard` (levitating Tai-Chi lotus weave), plus crisp staff cast snap.
+    - **血煞修罗:** `piercingVolley` (wide horizontal dual-arm fan spread), `caltropSnare` (agile low floor crouch-scatter), `duskSnipe` (braced precision draw → heavy kickback recoil), `shadowSurge` (360° crimson aerial corkscrew dash), plus alternating dual-hand quickfire recoil.
+    - **Ultimate Awakening (`ultimate`):** `0.68s` levitating Ancient God Ascension (`+0.48m` hover, spread arms, Triple-Star Halo burst).
+- **Exact Animation/VFX/Damage-Range Synchronization & Visceral Hit-Feel (`attackSystem.ts`, `projectileSystem.ts`, `combatVfx.ts`, `createGame.ts`):**
+  - Moved basic attack slash arcs, blade trails, and swing audio from `windup` frame 0 to a dedicated `attackActive` event emitted on the EXACT `windup → active` hit frame, scaled to true melee reach (`2.45m` / `2.65m`) and centered along the forward reach.
+  - Anchored EVERY skill's 3D VFX to exact `targetX`, `targetZ`, and `radius` / `range` emitted from simulation (fixing `ruinSlam` & `eclipseNova` coordinate alignment 100%).
+  - Added visceral hit-feel to ALL hits: `spawnImpactCross` glowing X-slash chest flashes, micro hit-stop (`22ms` light / `44ms` heavy / `62ms` crit), physical directional knockback impulses (`0.22m–0.44m`, scaled for bosses and arena-clamped), and weight-scaled camera shake & FOV kick.
+- **16 Unique Procedural Web Audio Skill & Combat SFX (`audioEngine.ts`, `combat/types.ts`):**
+  - Synthesized 1-to-1 bespoke multi-layered SFX for all 12 class skills (`skill-sunder-cleave`, `skill-iron-roar`, `skill-ruin-slam` with synced `0.22s` slam boom, `skill-blood-ward`, `skill-eclipse-nova` with synced `0.44s` implosion, `skill-frost-ring`, `skill-starlight-lance`, `skill-aether-ward`, `skill-piercing-volley`, `skill-caltrop-snare`, `skill-dusk-snipe`, `skill-shadow-surge`), `ultimate-awaken` celestial gong chord, Stage 1/2/3 combo swings, class ranged casts, and light/heavy impact crunches.
+
+**Testing & Live WebGL Combat QA Completed**
+
+- `npm run build` passes cleanly (0 TypeScript errors, 0 >500 kB chunk warnings; `createGame` `483.93 kB`, entry `121.85 kB`).
+- `npm test` passes **119/119** automated unit tests across 31 test files (`tests/combatAnimationsAndAudio.test.ts` asserts all 13 unique skill/ultimate audio cues, exact `targetX/Z` VFX alignment, `attackActive` windup→active timing + reach + knockback, and distinct 52-bone skeletal poses).
+- Live headless Chromium WebGL QA verified **4 live combat action frames** (`42_basic_attack_active_slash_impact.png`, `40_skill_ruin_slam_leap_and_swords.png`, `41_skill_sunder_cleave_whirlwind.png`, `43_wizard_starlight_lance_thrust.png`) with **0 console errors and 0 page errors**.
+
 ## Stage 10 - Multiplayer feasibility — future planning gate only
 
 This stage is not authorization to implement multiplayer. It begins only after the offline single-player milestone is reviewed.

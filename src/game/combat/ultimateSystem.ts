@@ -71,6 +71,11 @@ export function updateUltimate(
   const def = ULTIMATE_DEFINITIONS[player.classId]
   ult.charge = 0
   ult.activeRemaining = ULTIMATE_DURATION_SECONDS
+  player.combat.activeCast = {
+    skillId: 'ultimate',
+    remaining: 0.68,
+    duration: 0.68,
+  }
 
   // Apply awakened buffs, absorb shield & instant heal
   const buffs = player.combat.buffs
@@ -112,7 +117,7 @@ export function updateUltimate(
     type: 'ultimateActivated',
     casterId: player.id,
     classId: player.classId,
-    audioCue: 'skill-nova',
+    audioCue: 'ultimate-awaken',
   })
   return true
 }

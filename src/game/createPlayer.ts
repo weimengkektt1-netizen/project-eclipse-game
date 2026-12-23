@@ -535,6 +535,15 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
   const breathe = Math.sin(elapsedTime * 2.8) * 0.018
 
   // Drive loaded high-poly .glb AnimationMixer / 52-Bone Humanoid Rig if active!
+  const activeCast = combat.activeCast
+  const isSkillCasting = anySkillTimer > 0 || (activeCast !== null && activeCast !== undefined && activeCast.remaining > 0)
+  const activeSkillId = activeCast && activeCast.remaining > 0 ? activeCast.skillId : null
+  const activeSkillProgress = activeCast && activeCast.duration > 1e-4
+    ? Math.max(0, Math.min(1, 1 - activeCast.remaining / activeCast.duration))
+    : anySkillTimer > 0
+      ? Math.max(0, Math.min(1, 1 - anySkillTimer / 0.42))
+      : 0
+
   if (rig.glbController) {
     const dt = rig.glbLastElapsed !== undefined
       ? Math.max(0, Math.min(0.1, elapsedTime - rig.glbLastElapsed))
@@ -546,7 +555,7 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
         ? 'dodge'
         : combat.guard?.active
           ? 'guard'
-          : anySkillTimer > 0
+          : isSkillCasting
             ? 'skill'
             : attack.phase === 'windup' || attack.phase === 'active' || attack.phase === 'recovery'
               ? 'attack'
@@ -562,6 +571,8 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
       attackPhase: attack.phase,
       attackProgress,
       anySkillTimer,
+      activeSkillId,
+      activeSkillProgress,
       deathElapsed: combat.deathElapsed,
       hitFlashRemaining: combat.hitFlashRemaining,
     })
@@ -684,12 +695,35 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
       rig.leftArm.rotation.set(-1.12, 0.56, 0.18)
       rig.rightArm.rotation.set(-0.92, -0.42, -0.28)
       weapon.rotation.set(0.35, 0.25, -1.05)
-    } else if (anySkillTimer > 0) {
-      const pulse = Math.sin((anySkillTimer / 0.28) * Math.PI)
-      rig.torso.rotation.y = pulse * 0.72
-      rig.rightArm.rotation.x = -1.55 * pulse - 0.28
-      rig.leftArm.rotation.x = -0.95 * pulse
-      weapon.rotation.x = 1.15 * pulse + 0.35
+    } else if (isSkillCasting) {
+      const pulse = Math.sin(activeSkillProgress * Math.PI)
+      if (activeSkillId === 'sunderCleave') {
+        body.rotation.y = activeSkillProgress * Math.PI * 2
+        rig.rightArm.rotation.set(-1.35 * pulse, 0.4, -0.85 * pulse)
+        weapon.rotation.set(1.2 * pulse, 0, -0.6 * pulse)
+      } else if (activeSkillId === 'ruinSlam') {
+        const leap = activeSkillProgress < 0.38
+          ? (activeSkillProgress / 0.38) * 0.44
+          : Math.max(0, (1 - (activeSkillProgress - 0.38) / 0.2) * 0.44)
+        body.position.y += leap
+        const slam = activeSkillProgress < 0.38 ? -2.2 * (activeSkillProgress / 0.38) : -2.2 + Math.min(1, (activeSkillProgress - 0.38) / 0.2) * 2.8
+        rig.rightArm.rotation.x = slam
+        rig.leftArm.rotation.x = slam * 0.85
+        weapon.rotation.x = 0.9
+      } else if (activeSkillId === 'ironRoar') {
+        rig.torso.rotation.x = -0.32 * pulse
+        rig.rightArm.rotation.set(-1.3 * pulse, 0, -0.85 * pulse)
+        rig.leftArm.rotation.set(-1.3 * pulse, 0, 0.85 * pulse)
+      } else if (activeSkillId === 'bloodWard' || activeSkillId === 'ultimate') {
+        body.position.y += (activeSkillId === 'ultimate' ? 0.46 : 0.22) * pulse
+        rig.rightArm.rotation.set(-1.6 * pulse, 0, activeSkillId === 'ultimate' ? -0.95 * pulse : 0.35 * pulse)
+        rig.leftArm.rotation.set(-1.6 * pulse, 0, activeSkillId === 'ultimate' ? 0.95 * pulse : -0.35 * pulse)
+      } else {
+        rig.torso.rotation.y = pulse * 0.72
+        rig.rightArm.rotation.x = -1.55 * pulse - 0.28
+        rig.leftArm.rotation.x = -0.95 * pulse
+        weapon.rotation.x = 1.15 * pulse + 0.35
+      }
     } else if (attack.phase === 'windup') {
       rig.torso.rotation.y = -direction * 0.45 * phaseProg
       rig.rightArm.rotation.x = -1.18 * phaseProg
@@ -722,12 +756,25 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
       rig.rightArm.rotation.set(-1.12, -0.38, -0.18)
       rig.leftArm.rotation.set(-1.05, 0.42, 0.2)
       weapon.rotation.z = 0.42
-    } else if (anySkillTimer > 0) {
-      const lift = Math.sin((anySkillTimer / 0.28) * Math.PI)
-      rig.rightArm.rotation.x = -1.45 * lift - 0.35
-      rig.leftArm.rotation.x = -1.15 * lift - 0.2
-      rig.torso.rotation.x = -0.1 * lift
-      weapon.rotation.x = 0.35 * lift
+    } else if (isSkillCasting) {
+      const lift = Math.sin(activeSkillProgress * Math.PI)
+      if (activeSkillId === 'frostRing') {
+        rig.rightArm.rotation.set(-1.2 * lift, 0, -1.1 * lift)
+        rig.leftArm.rotation.set(-1.2 * lift, 0, 1.1 * lift)
+      } else if (activeSkillId === 'starlightLance') {
+        rig.torso.rotation.x = 0.22 * lift
+        rig.rightArm.rotation.x = -1.65 * lift - 0.2
+        rig.leftArm.rotation.x = -1.45 * lift
+      } else if (activeSkillId === 'aetherWard' || activeSkillId === 'ultimate') {
+        body.position.y += (activeSkillId === 'ultimate' ? 0.46 : 0.24) * lift
+        rig.rightArm.rotation.set(-1.9 * lift, 0, -0.9 * lift)
+        rig.leftArm.rotation.set(-1.9 * lift, 0, 0.9 * lift)
+      } else {
+        rig.rightArm.rotation.x = -1.45 * lift - 0.35
+        rig.leftArm.rotation.x = -1.15 * lift - 0.2
+        rig.torso.rotation.x = -0.1 * lift
+        weapon.rotation.x = 0.35 * lift
+      }
     } else if (attack.phase === 'windup') {
       rig.rightArm.rotation.x = -0.75 * phaseProg - 0.2
       rig.leftArm.rotation.x = -0.5 * phaseProg
@@ -747,12 +794,32 @@ export function animatePlayerProxy(proxy: PlayerProxy, frame: PlayerAnimFrame): 
       rig.torso.rotation.x = 0.1
       rig.rightArm.rotation.set(-1.15, -0.48, -0.25)
       rig.leftArm.rotation.set(-1.15, 0.48, 0.25)
-    } else if (anySkillTimer > 0) {
-      const pulse = Math.sin((anySkillTimer / 0.28) * Math.PI)
-      rig.rightArm.rotation.x = -1.35 - pulse * 0.25
-      rig.leftArm.rotation.x = -1.35 - pulse * 0.25
-      rig.rightArm.rotation.y = -0.22 * pulse
-      rig.leftArm.rotation.y = 0.22 * pulse
+    } else if (isSkillCasting) {
+      const pulse = Math.sin(activeSkillProgress * Math.PI)
+      if (activeSkillId === 'caltropSnare') {
+        body.position.y -= 0.28 * pulse
+        rig.torso.rotation.x = 0.38 * pulse
+        rig.rightArm.rotation.set(-0.4, 0, -0.6 * pulse)
+        rig.leftArm.rotation.set(-0.4, 0, 0.6 * pulse)
+      } else if (activeSkillId === 'shadowSurge') {
+        body.rotation.y = activeSkillProgress * Math.PI * 2
+        body.position.y += 0.2 * pulse
+        rig.rightArm.rotation.set(0.5 * pulse, 0, -0.75 * pulse)
+        rig.leftArm.rotation.set(0.5 * pulse, 0, 0.75 * pulse)
+      } else if (activeSkillId === 'duskSnipe') {
+        rig.torso.rotation.y = 0.42 * pulse
+        rig.rightArm.rotation.x = -1.62 - 0.3 * pulse
+        rig.leftArm.rotation.x = -1.48 - 0.2 * pulse
+      } else if (activeSkillId === 'ultimate') {
+        body.position.y += 0.46 * pulse
+        rig.rightArm.rotation.set(-1.9 * pulse, 0, -1.0 * pulse)
+        rig.leftArm.rotation.set(-1.9 * pulse, 0, 1.0 * pulse)
+      } else {
+        rig.rightArm.rotation.x = -1.35 - pulse * 0.25
+        rig.leftArm.rotation.x = -1.35 - pulse * 0.25
+        rig.rightArm.rotation.y = -0.42 * pulse
+        rig.leftArm.rotation.y = 0.42 * pulse
+      }
     } else if (attack.phase === 'windup') {
       rig.rightArm.rotation.x = -1.32
       rig.leftArm.rotation.x = -1.18

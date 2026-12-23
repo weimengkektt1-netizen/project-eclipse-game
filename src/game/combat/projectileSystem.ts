@@ -69,15 +69,30 @@ export function updateProjectiles(
             || projectile.kind === 'starlightLance'
             || projectile.kind === 'duskSnipe'
           const poiseBroke = applyPoiseDamage(hit, isHeavyBolt ? 20 : 8)
+          const isHeavyHit = Boolean(hitRoll.isCrit || isHeavyBolt)
+          if (!hit.components.health.isDead && isHeavyHit) {
+            const spd = Math.hypot(projectile.vx, projectile.vz)
+            if (spd > 1e-4) {
+              const kb = hit.kind === 'boss' ? 0.12 : 0.32
+              hit.components.transform.position.x = Math.max(
+                world.bounds.minX + 0.5,
+                Math.min(world.bounds.maxX - 0.5, hit.components.transform.position.x + (projectile.vx / spd) * kb),
+              )
+              hit.components.transform.position.z = Math.max(
+                world.bounds.minZ + 0.5,
+                Math.min(world.bounds.maxZ - 0.5, hit.components.transform.position.z + (projectile.vz / spd) * kb),
+              )
+            }
+          }
           emit({
             type: 'attackHit',
             attackerId: projectile.ownerId,
             targetId: hit.id,
             amount: damage,
             comboStage: 1,
-            isHeavy: hitRoll.isCrit || isHeavyBolt,
+            isHeavy: isHeavyHit,
             isCrit: hitRoll.isCrit,
-            audioCue: 'attack-hit',
+            audioCue: isHeavyHit ? 'attack-hit-heavy' : 'attack-hit',
           })
           if (poiseBroke) {
             emit({ type: 'poiseBroken', targetId: hit.id, audioCue: 'poise-break' })
@@ -168,6 +183,14 @@ export function updateAreaEffects(
           const damage = hitRoll.amount > 0 ? applyDamage(player, entity, hitRoll.amount) : 0
           if (damage > 0) {
             const poiseBroke = applyPoiseDamage(entity, effect.isGemProc ? 14 : 26)
+            if (!entity.components.health.isDead) {
+              const dist = Math.hypot(dx, dz)
+              if (dist > 1e-4) {
+                const kb = entity.kind === 'boss' ? 0.14 : 0.36
+                entity.components.transform.position.x += (dx / dist) * kb
+                entity.components.transform.position.z += (dz / dist) * kb
+              }
+            }
             emit({
               type: 'attackHit',
               attackerId: effect.ownerId,
@@ -177,7 +200,7 @@ export function updateAreaEffects(
               isHeavy: true,
               isCrit: hitRoll.isCrit,
               isGemProc: effect.isGemProc,
-              audioCue: 'attack-hit',
+              audioCue: 'attack-hit-heavy',
             })
             if (poiseBroke) {
               emit({ type: 'poiseBroken', targetId: entity.id, audioCue: 'poise-break' })

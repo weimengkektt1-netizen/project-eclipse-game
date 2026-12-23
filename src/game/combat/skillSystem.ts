@@ -1,10 +1,26 @@
 import { SKILL_SLOTS, getClassDefinition } from '../simulation/classes'
+import type { ClassSkillId } from '../simulation/classes'
 import { allocateEffectId } from '../simulation/gameState'
 import type { ArenaWorld } from '../world'
 import type { GameState, PlayerEntityState, SkillActionSlot } from '../simulation/types'
 import { gainResource, spendResource } from './resourceSystem'
 import { findRangedAim } from './targeting'
 import type { CombatEvent } from './types'
+
+export const SKILL_CAST_DURATIONS: Readonly<Record<ClassSkillId, number>> = {
+  sunderCleave: 0.44,
+  ironRoar: 0.48,
+  ruinSlam: 0.56,
+  bloodWard: 0.46,
+  eclipseNova: 0.50,
+  frostRing: 0.46,
+  starlightLance: 0.42,
+  aetherWard: 0.48,
+  piercingVolley: 0.38,
+  caltropSnare: 0.42,
+  duskSnipe: 0.48,
+  shadowSurge: 0.38,
+}
 
 const VOLLEY_SPREAD_RADIANS = (14 * Math.PI) / 180
 const VOLLEY_SPEED = 18.5
@@ -52,6 +68,12 @@ export function updateSkills(
     slotState.cooldownRemaining = Math.max(0, slotState.cooldownRemaining - delta)
     slotState.activeTimer = Math.max(0, slotState.activeTimer - delta)
   }
+  if (player.combat.activeCast) {
+    player.combat.activeCast.remaining = Math.max(0, player.combat.activeCast.remaining - delta)
+    if (player.combat.activeCast.remaining <= 0) {
+      player.combat.activeCast = null
+    }
+  }
 
   if (player.components.health.isDead || player.combat.dodge.active) return null
 
@@ -65,9 +87,15 @@ export function updateSkills(
 
     const cdrScale = Math.max(0.5, 1 - (player.components.stats.cooldownReduction ?? 0) / 100)
     const effectiveCooldown = Math.round(spec.cooldown * cdrScale * 100) / 100
+    const castDuration = SKILL_CAST_DURATIONS[spec.id] ?? 0.42
     slotState.cooldownDuration = effectiveCooldown
     slotState.cooldownRemaining = effectiveCooldown
-    slotState.activeTimer = 0.28
+    slotState.activeTimer = castDuration
+    player.combat.activeCast = {
+      skillId: spec.id,
+      remaining: castDuration,
+      duration: castDuration,
+    }
 
     // Interrupt basic attack cleanly
     const attack = player.combat.basicAttack
@@ -114,7 +142,16 @@ function executeSkill(
         visualRemaining: DEFAULT_AOE_VISUAL_SECONDS,
         totalVisual: DEFAULT_AOE_VISUAL_SECONDS,
       })
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-cleave' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x,
+        targetZ: pos.z,
+        radius: spec.radius,
+        audioCue: 'skill-sunder-cleave',
+      })
       return
 
     case 'ironRoar':
@@ -138,7 +175,16 @@ function executeSkill(
         visualRemaining: DEFAULT_AOE_VISUAL_SECONDS,
         totalVisual: DEFAULT_AOE_VISUAL_SECONDS,
       })
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x,
+        targetZ: pos.z,
+        radius: spec.radius,
+        audioCue: 'skill-iron-roar',
+      })
       return
 
     case 'ruinSlam':
@@ -157,7 +203,16 @@ function executeSkill(
         visualRemaining: DEFAULT_AOE_VISUAL_SECONDS,
         totalVisual: DEFAULT_AOE_VISUAL_SECONDS,
       })
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-cleave' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x,
+        targetZ: pos.z,
+        radius: spec.radius,
+        audioCue: 'skill-ruin-slam',
+      })
       return
 
     case 'bloodWard': {
@@ -183,9 +238,18 @@ function executeSkill(
         totalVisual: DEFAULT_AOE_VISUAL_SECONDS,
       })
       if (healed > 0) {
-        emit({ type: 'playerHealed', targetId: player.id, amount: healed, source: 'skill', audioCue: 'skill-buff' })
+        emit({ type: 'playerHealed', targetId: player.id, amount: healed, source: 'skill', audioCue: 'skill-blood-ward' })
       }
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x,
+        targetZ: pos.z,
+        radius: spec.radius,
+        audioCue: 'skill-blood-ward',
+      })
       return
     }
 
@@ -215,7 +279,16 @@ function executeSkill(
         visualRemaining: NOVA_VISUAL_SECONDS,
         totalVisual: NOVA_VISUAL_SECONDS,
       })
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-nova' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX,
+        targetZ,
+        radius: spec.radius,
+        audioCue: 'skill-eclipse-nova',
+      })
       return
     }
 
@@ -235,7 +308,16 @@ function executeSkill(
         visualRemaining: 0.52,
         totalVisual: 0.52,
       })
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-frost' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x,
+        targetZ: pos.z,
+        radius: spec.radius,
+        audioCue: 'skill-frost-ring',
+      })
       return
 
     case 'starlightLance': {
@@ -257,7 +339,16 @@ function executeSkill(
         hitEntityIds: new Set(),
         resourceGainOnHit: 0,
       })
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-lance' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x + aim.direction.x * spec.range,
+        targetZ: pos.z + aim.direction.z * spec.range,
+        range: spec.range,
+        audioCue: 'skill-starlight-lance',
+      })
       return
     }
 
@@ -281,7 +372,16 @@ function executeSkill(
         visualRemaining: 0.5,
         totalVisual: 0.5,
       })
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x,
+        targetZ: pos.z,
+        radius: spec.radius,
+        audioCue: 'skill-aether-ward',
+      })
       return
 
     case 'piercingVolley': {
@@ -309,7 +409,16 @@ function executeSkill(
           resourceGainOnHit: 0,
         })
       }
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-volley' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x + aim.direction.x * spec.range,
+        targetZ: pos.z + aim.direction.z * spec.range,
+        range: spec.range,
+        audioCue: 'skill-piercing-volley',
+      })
       return
     }
 
@@ -329,7 +438,16 @@ function executeSkill(
         visualRemaining: 0.6,
         totalVisual: 0.6,
       })
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-frost' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x,
+        targetZ: pos.z,
+        radius: spec.radius,
+        audioCue: 'skill-caltrop-snare',
+      })
       return
 
     case 'duskSnipe': {
@@ -351,7 +469,16 @@ function executeSkill(
         hitEntityIds: new Set(),
         resourceGainOnHit: 0,
       })
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-lance' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x + aim.direction.x * spec.range,
+        targetZ: pos.z + aim.direction.z * spec.range,
+        range: spec.range,
+        audioCue: 'skill-dusk-snipe',
+      })
       return
     }
 
@@ -366,9 +493,18 @@ function executeSkill(
       buffs.damageBonusMultiplier = Math.max(buffs.damageBonusMultiplier, 1.25)
       player.combat.dodge.cooldownRemaining = 0
       if (healed > 0) {
-        emit({ type: 'playerHealed', targetId: player.id, amount: healed, source: 'skill', audioCue: 'skill-buff' })
+        emit({ type: 'playerHealed', targetId: player.id, amount: healed, source: 'skill', audioCue: 'skill-shadow-surge' })
       }
-      emit({ type: 'skillUsed', casterId: player.id, slot, skillId: spec.id, audioCue: 'skill-buff' })
+      emit({
+        type: 'skillUsed',
+        casterId: player.id,
+        slot,
+        skillId: spec.id,
+        targetX: pos.x,
+        targetZ: pos.z,
+        radius: 2.2,
+        audioCue: 'skill-shadow-surge',
+      })
       return
     }
   }

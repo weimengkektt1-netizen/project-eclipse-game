@@ -26,6 +26,8 @@ export interface GlbCombatMotion {
   attackPhase?: 'ready' | 'windup' | 'active' | 'recovery'
   attackProgress?: number
   anySkillTimer?: number
+  activeSkillId?: string | null
+  activeSkillProgress?: number
   deathElapsed?: number
   hitFlashRemaining?: number
 }
@@ -427,6 +429,8 @@ export class GlbCharacterController {
         attackPhase: motion?.attackPhase ?? 'ready',
         attackProgress: motion?.attackProgress ?? 0,
         anySkillTimer: motion?.anySkillTimer ?? 0,
+        activeSkillId: motion?.activeSkillId ?? null,
+        activeSkillProgress: motion?.activeSkillProgress ?? 0,
         deathElapsed: motion?.deathElapsed ?? 0,
         hitFlashRemaining: motion?.hitFlashRemaining ?? 0,
       })
@@ -456,25 +460,110 @@ export class GlbCharacterController {
       return
     }
 
-    // 1. Hips & Legs (grounded Xianxia stride — refined so flowing court robes glide smoothly)
+    // 1. Hips & Legs (grounded Xianxia stride + skill/attack dynamic elevation, spin & forward step!)
+    let extraHipY = 0
+    let extraHipYaw = 0
+    let extraHipPitch = 0
+    let extraHipZ = 0
+    const skillId = m.activeSkillId ?? null
+    const sp = Math.max(0, Math.min(1, m.activeSkillProgress ?? 0))
+
+    if (state === 'skill' && skillId) {
+      if (skillId === 'sunderCleave') {
+        // Explosive 360-degree full-body whirlwind sword cleave!
+        const spinEase = 1 - Math.pow(1 - sp, 2.2)
+        extraHipYaw = spinEase * Math.PI * 2
+        extraHipPitch = 0.22 * Math.sin(sp * Math.PI)
+        extraHipY = -0.06 * Math.sin(sp * Math.PI)
+      } else if (skillId === 'ruinSlam') {
+        // Leap into sky during 0.0 -> 0.39 (0.22s telegraph), SLAM down into earth at 0.39 -> 0.55!
+        if (sp < 0.38) {
+          const rise = Math.sin((sp / 0.38) * (Math.PI / 2))
+          extraHipY = rise * 0.44
+          extraHipPitch = -0.24 * rise
+        } else if (sp < 0.56) {
+          const slam = (sp - 0.38) / 0.18
+          extraHipY = (1 - slam) * 0.44 - slam * 0.22
+          extraHipPitch = -0.24 + slam * 0.68
+          extraHipZ = slam * 0.16
+        } else {
+          const rec = (sp - 0.56) / 0.44
+          extraHipY = -0.22 * (1 - rec)
+          extraHipPitch = 0.44 * (1 - rec)
+          extraHipZ = 0.16 * (1 - rec)
+        }
+      } else if (skillId === 'ironRoar') {
+        // Gather crouch -> explosive chest-open skyward Ancient God roar!
+        extraHipY = sp < 0.28 ? -0.18 * (sp / 0.28) : -0.18 * (1 - Math.min(1, (sp - 0.28) / 0.3))
+        extraHipPitch = sp < 0.28 ? 0.26 * (sp / 0.28) : -0.34 * Math.sin(Math.min(1, (sp - 0.28) / 0.72) * Math.PI)
+      } else if (skillId === 'bloodWard' || skillId === 'aetherWard') {
+        // Ethereal levitating Daoist ward meditation
+        extraHipY = Math.sin(sp * Math.PI) * 0.24
+      } else if (skillId === 'caltropSnare') {
+        // Agile low crouch-scatter dropping near the stone floor
+        extraHipY = -0.34 * Math.sin(sp * Math.PI)
+        extraHipPitch = 0.42 * Math.sin(sp * Math.PI)
+      } else if (skillId === 'shadowSurge') {
+        // High-speed 360-degree crimson aerial corkscrew dash!
+        extraHipYaw = sp * Math.PI * 2
+        extraHipY = Math.sin(sp * Math.PI) * 0.2
+        extraHipPitch = 0.28 * Math.sin(sp * Math.PI)
+      } else if (skillId === 'starlightLance') {
+        // Deep forward martial lunge driving thunder spear down the beam line
+        const thrust = Math.sin(Math.min(1, sp * 1.4) * Math.PI)
+        extraHipZ = thrust * 0.22
+        extraHipPitch = 0.24 * thrust
+      } else if (skillId === 'duskSnipe') {
+        // Braced sniper stance -> sharp backward kick recoil
+        extraHipY = -0.12 * Math.sin(sp * Math.PI)
+        extraHipZ = sp > 0.3 ? -0.18 * Math.sin(((sp - 0.3) / 0.7) * Math.PI) : 0
+      } else if (skillId === 'ultimate') {
+        // Ancient God Levitating Ascension (+0.48m hover with regal aura burst)
+        extraHipY = Math.sin(sp * Math.PI) * 0.48
+        extraHipPitch = -0.16 * Math.sin(sp * Math.PI)
+      }
+    } else if (state === 'attack' && m.classId === 'barbarian') {
+      const prog = m.attackProgress ?? 0.5
+      const phase = m.attackPhase ?? 'active'
+      if (m.attackStage === 3) {
+        // Stage 3 Heavy Finisher: subtle vertical hop during windup -> forward plunge on active!
+        if (phase === 'windup') {
+          extraHipY = prog * 0.24
+          extraHipPitch = -0.16 * prog
+        } else if (phase === 'active') {
+          extraHipY = (1 - prog) * 0.24 - prog * 0.1
+          extraHipPitch = 0.28 * prog
+          extraHipZ = prog * 0.18
+        } else {
+          extraHipZ = (1 - prog) * 0.18
+        }
+      } else if (phase === 'active') {
+        // Stage 1 & 2 snappy forward step-in reach surge
+        extraHipZ = Math.sin(prog * Math.PI) * 0.14
+        extraHipPitch = 0.12 * Math.sin(prog * Math.PI)
+      }
+    }
+
     const hipBob = state === 'dodge'
       ? -0.14
       : run > 0.05
         ? Math.abs(Math.sin(stridePhase)) * 0.045 * run
         : breathe * 0.25
     if (b.hips) {
-      const targetHipY = b.baseHipY + hipBob
+      const targetHipY = b.baseHipY + hipBob + extraHipY
       b.hips.position.y += (targetHipY - b.hips.position.y) * alpha
+      b.hips.position.z += (extraHipZ - b.hips.position.z) * alpha
     }
-    const hipPitch = state === 'dodge' ? 0.34 : run * 0.11
-    dampRot(b.hips, hipPitch, stride * 0.07, -stride * 0.03, alpha)
+    const hipPitch = (state === 'dodge' ? 0.34 : run * 0.11) + extraHipPitch
+    dampRot(b.hips, hipPitch, stride * 0.07 + extraHipYaw, -stride * 0.03, alpha)
 
     // In +Z forward coordinates: negative X swings upper leg forward, positive X bends knee backward
     const legSwing = stride * 0.46
     dampRot(b.leftUpperLeg, -legSwing, 0, 0, alpha)
     dampRot(b.rightUpperLeg, legSwing, 0, 0, alpha)
-    const leftKnee = state === 'dodge' ? 0.68 : Math.max(0, Math.cos(stridePhase)) * run * 0.64
-    const rightKnee = state === 'dodge' ? 0.52 : Math.max(0, -Math.cos(stridePhase)) * run * 0.64
+    const crouchKnee = extraHipY < -0.12 ? Math.min(0.85, -extraHipY * 2.4) : 0
+    const leftKnee = (state === 'dodge' ? 0.68 : Math.max(0, Math.cos(stridePhase)) * run * 0.64) + crouchKnee
+    const rightKnee = (state === 'dodge' ? 0.52 : Math.max(0, -Math.cos(stridePhase)) * run * 0.64) + crouchKnee
     dampRot(b.leftLowerLeg, leftKnee, 0, 0, alpha)
     dampRot(b.rightLowerLeg, rightKnee, 0, 0, alpha)
 
@@ -525,41 +614,262 @@ export class GlbCharacterController {
       lUA_z = -0.16
       lLA_x = -0.72
     } else if (state === 'skill') {
-      // Dramatic Xianxia Sword-Summon / Daoist Spell Release!
-      const pulse = Math.sin((Math.min(0.28, m.anySkillTimer ?? 0.14) / 0.28) * Math.PI)
-      spineY = 0.56 * pulse
-      chestX = -0.12 * pulse
-      rUA_x = -1.72 * pulse - 0.35
-      rUA_z = -0.32 * pulse
-      rLA_x = -0.24
-      lUA_x = -1.15 * pulse - 0.25
-      lUA_z = 0.28 * pulse
-      lLA_x = -0.42
+      // 15 Bespoke Xianxia Skill & Ultimate 52-Bone Martial Choreographies!
+      const pulse = Math.sin(sp * Math.PI)
+      switch (skillId) {
+        case 'sunderCleave':
+          // 青霜横扫: Wide horizontal 360-degree sword extension
+          spineY = 0.68 * pulse
+          chestX = 0.16 * pulse
+          rUA_x = -1.35 * pulse - 0.15
+          rUA_y = 0.72 * pulse
+          rUA_z = -0.95 * pulse
+          rLA_x = -0.12
+          lUA_x = -0.65 * pulse
+          lUA_z = 0.85 * pulse
+          lLA_x = -0.35
+          break
+        case 'ironRoar':
+          // 古神战吼: Gather inward then fling both arms wide & throw chest to the sky
+          if (sp < 0.28) {
+            const g = sp / 0.28
+            chestX = 0.24 * g
+            rUA_x = -0.85 * g
+            rUA_y = 0.45 * g
+            lUA_x = -0.85 * g
+            lUA_y = -0.45 * g
+          } else {
+            const bOut = Math.sin(Math.min(1, (sp - 0.28) / 0.72) * Math.PI)
+            chestX = -0.36 * bOut
+            rUA_x = -1.55 * bOut - 0.2
+            rUA_z = -0.98 * bOut
+            rLA_x = -0.15
+            lUA_x = -1.35 * bOut - 0.2
+            lUA_z = 0.98 * bOut
+            lLA_x = -0.15
+          }
+          break
+        case 'ruinSlam':
+          // 万剑归宗: Overhead two-handed sword raise -> earth-shattering vertical slam right at sp=0.39!
+          if (sp < 0.38) {
+            const r = sp / 0.38
+            chestX = -0.28 * r
+            rUA_x = -2.55 * r - 0.25
+            rUA_z = -0.12
+            rLA_x = -0.22
+            lUA_x = -2.35 * r - 0.2
+            lUA_z = 0.12
+          } else if (sp < 0.58) {
+            const s = (sp - 0.38) / 0.2
+            chestX = -0.28 + s * 0.76
+            rUA_x = -2.8 + s * 3.15
+            rLA_x = -0.14
+            lUA_x = -2.55 + s * 2.85
+            lLA_x = -0.24
+          } else {
+            const settle = 1 - (sp - 0.58) / 0.42
+            chestX = 0.48 * settle
+            rUA_x = 0.35 * settle - 0.26
+            lUA_x = 0.3 * settle - 0.16
+          }
+          break
+        case 'bloodWard':
+          // 古神护体: Upright Daoist sword-seal before chest + twin-finger left mudra
+          chestX = -0.08 * pulse
+          spineY = 0.16 * pulse
+          rUA_x = -1.28 * pulse - 0.22
+          rUA_y = 0.48 * pulse
+          rLA_x = -1.15 * pulse - 0.2
+          lUA_x = -1.18 * pulse - 0.18
+          lUA_y = -0.52 * pulse
+          lLA_x = -1.05 * pulse - 0.2
+          break
+        case 'eclipseNova':
+          // 太虚禁爆: Lift Soul-Banner high then plant staff downward & snap left palm toward target array
+          if (sp < 0.42) {
+            const lift = sp / 0.42
+            rUA_x = -2.1 * lift - 0.25
+            rUA_z = -0.35 * lift
+            lUA_x = -1.35 * lift
+            lUA_z = 0.25 * lift
+          } else {
+            const snap = Math.sin(((sp - 0.42) / 0.58) * Math.PI)
+            chestX = 0.16 * snap
+            rUA_x = -0.55 - 0.4 * (1 - snap)
+            lUA_x = -1.55 * snap - 0.3
+            lLA_x = -0.1
+          }
+          break
+        case 'frostRing':
+          // 极寒玄环: Pull hands inward -> blast both palms wide horizontally in 360 frost wave
+          if (sp < 0.3) {
+            const c = sp / 0.3
+            rUA_x = -1.1 * c
+            rUA_y = 0.55 * c
+            lUA_x = -1.1 * c
+            lUA_y = -0.55 * c
+          } else {
+            const push = Math.sin(((sp - 0.3) / 0.7) * Math.PI)
+            rUA_x = -1.25 * push
+            rUA_z = -1.22 * push
+            rLA_x = -0.1
+            lUA_x = -1.25 * push
+            lUA_z = 1.22 * push
+            lLA_x = -0.1
+          }
+          break
+        case 'starlightLance':
+          // 星陨雷矛: Deep forward spear-thrust channeling straight down the 12m lightning beam
+          spineY = -0.52 * pulse
+          chestX = 0.2 * pulse
+          rUA_x = -1.62 * pulse - 0.18
+          rUA_y = 0.22 * pulse
+          rLA_x = -0.06
+          lUA_x = -1.38 * pulse - 0.15
+          lUA_y = -0.26 * pulse
+          lLA_x = -0.18
+          break
+        case 'aetherWard':
+          // 玄光仙盾: Rising Tai-Chi circular weave lifting both arms gracefully overhead
+          chestX = -0.14 * pulse
+          rUA_x = -1.85 * pulse - 0.25
+          rUA_z = -0.78 * pulse
+          rLA_x = -0.52 * pulse
+          lUA_x = -1.85 * pulse - 0.25
+          lUA_z = 0.78 * pulse
+          lLA_x = -0.52 * pulse
+          break
+        case 'piercingVolley':
+          // 三煞穿云: Dual arms sweep wide across horizontal fan spread with sharp recoil
+          chestX = -0.14 * pulse
+          rUA_x = -1.48 - 0.22 * pulse
+          rUA_y = -0.48 * pulse
+          rUA_z = -0.52 * pulse
+          lUA_x = -1.48 - 0.22 * pulse
+          lUA_y = 0.48 * pulse
+          lUA_z = 0.52 * pulse
+          break
+        case 'caltropSnare':
+          // 锁魂钉阵: Low crouch sweeping both hands downward across the floor
+          chestX = 0.35 * pulse
+          rUA_x = -0.45 + 0.55 * pulse
+          rUA_z = -0.68 * pulse
+          lUA_x = -0.45 + 0.55 * pulse
+          lUA_z = 0.68 * pulse
+          break
+        case 'duskSnipe': {
+          // 绝影狙杀: Braced precision aim -> sharp high-caliber recoil kickback
+          const kick = sp > 0.32 ? Math.sin(((sp - 0.32) / 0.68) * Math.PI) : 0
+          spineY = 0.48 * (1 - kick * 0.4)
+          chestX = -0.26 * kick
+          rUA_x = -1.55 - 0.45 * kick
+          rLA_x = -0.14
+          lUA_x = -1.48 - 0.25 * kick
+          lLA_x = -0.24
+          break
+        }
+        case 'shadowSurge':
+          // 血遁疾影: Swept-back crimson shadow-sprint wings during aerial spin
+          chestX = 0.26 * pulse
+          rUA_x = 0.62 * pulse
+          rUA_z = -0.82 * pulse
+          lUA_x = 0.62 * pulse
+          lUA_z = 0.82 * pulse
+          break
+        case 'ultimate':
+          // 古神降临 / 太虚禁阵 / 修罗降世: Levitating skyward Ancient God Awakening!
+          chestX = -0.32 * pulse
+          rUA_x = -2.05 * pulse - 0.2
+          rUA_z = -1.12 * pulse
+          rLA_x = -0.18
+          lUA_x = -2.05 * pulse - 0.2
+          lUA_z = 1.12 * pulse
+          lLA_x = -0.18
+          break
+        default: {
+          const fallbackPulse = Math.sin((Math.min(0.28, m.anySkillTimer ?? 0.14) / 0.28) * Math.PI)
+          spineY = 0.56 * fallbackPulse
+          chestX = -0.12 * fallbackPulse
+          rUA_x = -1.72 * fallbackPulse - 0.35
+          rUA_z = -0.32 * fallbackPulse
+          rLA_x = -0.24
+          lUA_x = -1.15 * fallbackPulse - 0.25
+          lUA_z = 0.28 * fallbackPulse
+          lLA_x = -0.42
+          break
+        }
+      }
     } else if (state === 'attack') {
-      const dir = m.attackStage === 2 ? -1 : 1
       const prog = m.attackProgress ?? 0.5
       const phase = m.attackPhase ?? 'active'
-      if (phase === 'windup') {
-        spineY = -dir * 0.42 * prog
-        rUA_x = -1.35 * prog - 0.25
-        rUA_z = -dir * 0.35 * prog - 0.12
-        rLA_x = -0.38
-        lUA_x = -0.42 * prog
-      } else if (phase === 'active') {
-        const swing = prog * 2 - 1
-        spineY = dir * 0.58 * swing
-        chestX = 0.14
-        rUA_x = -1.45 + prog * 1.95
-        rUA_y = dir * 0.48 * swing
-        rUA_z = -0.24 + dir * 0.35 * swing
-        rLA_x = -0.22
-        lUA_x = -0.48
-        lUA_z = 0.28
+      if (m.classId === 'wizard') {
+        // Crisp Immortal Banner forward snap cast
+        if (phase === 'windup') {
+          spineY = -0.28 * prog
+          rUA_x = -1.45 * prog - 0.25
+          lUA_x = -0.85 * prog - 0.2
+        } else if (phase === 'active') {
+          spineY = 0.36 * prog
+          rUA_x = -1.65 + prog * 0.95
+          lUA_x = -1.35 * (1 - prog * 0.4)
+          lLA_x = -0.12
+        } else {
+          const settle = 1 - prog
+          rUA_x = -0.7 * settle - 0.24 * prog
+        }
+      } else if (m.classId === 'demonHunter') {
+        // Alternating left/right agile quickfire recoil
+        const alt = m.attackStage === 2 ? -1 : 1
+        const kick = phase === 'active' ? Math.sin(prog * Math.PI) * 0.36 : 0
+        spineY = alt * 0.24 * (phase === 'active' ? 1 : 0.4)
+        rUA_x = -1.36 - (alt > 0 ? kick : kick * 0.3)
+        lUA_x = -1.28 - (alt < 0 ? kick : kick * 0.3)
+      } else if (m.attackStage === 3) {
+        // Stage 3 Heavy Finisher: Dramatic Two-Handed Overhead Vertical Cleave!
+        if (phase === 'windup') {
+          chestX = -0.26 * prog
+          rUA_x = -2.45 * prog - 0.25
+          rUA_z = -0.14
+          lUA_x = -2.15 * prog - 0.2
+        } else if (phase === 'active') {
+          chestX = -0.26 + prog * 0.68
+          spineY = 0.38 * prog
+          rUA_x = -2.7 + prog * 3.1
+          rUA_y = 0.22 * prog
+          rLA_x = -0.12
+          lUA_x = -2.35 + prog * 2.55
+        } else {
+          const settle = 1 - prog
+          chestX = 0.42 * settle
+          rUA_x = 0.4 * settle - 0.26 * prog
+          lUA_x = 0.2 * settle - 0.16 * prog
+        }
       } else {
-        const settle = 1 - prog
-        spineY = dir * 0.3 * settle
-        rUA_x = 0.35 * settle - 0.26 * prog
-        rLA_x = -0.34
+        // Stage 1 (Right-to-Left horizontal cleave) vs Stage 2 (Fast reverse backhand diagonal uppercut!)
+        const dir = m.attackStage === 2 ? -1 : 1
+        if (phase === 'windup') {
+          spineY = -dir * 0.56 * prog
+          chestX = 0.08 * prog
+          rUA_x = (dir > 0 ? -1.48 : -0.82) * prog - 0.25
+          rUA_z = -dir * 0.52 * prog - 0.12
+          rLA_x = -0.34
+          lUA_x = -0.52 * prog
+        } else if (phase === 'active') {
+          const swing = prog * 2 - 1
+          spineY = dir * 0.72 * swing
+          chestX = 0.18
+          rUA_x = dir > 0 ? -1.55 + prog * 2.1 : -0.85 - prog * 1.15
+          rUA_y = dir * 0.62 * swing
+          rUA_z = -0.22 + dir * 0.52 * swing
+          rLA_x = -0.16
+          lUA_x = -0.56
+          lUA_z = 0.36
+        } else {
+          const settle = 1 - prog
+          spineY = dir * 0.36 * settle
+          rUA_x = (dir > 0 ? 0.42 : -1.2) * settle - 0.26 * prog
+          rLA_x = -0.34
+        }
       }
     } else if (state === 'dodge') {
       chestX = 0.28

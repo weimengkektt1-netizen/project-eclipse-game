@@ -141,40 +141,150 @@ export class AudioEngine implements CombatAudioSink {
     const t = this.context.currentTime
     switch (cue) {
       case 'attack-swing-light':
-        this.playNoise(t, 0.09, 950, 0.14)
-        this.playTone(t, 'triangle', 190, 95, 0.08, 0.14)
+        // Crisp Stage-1 sword-edge air slice + subtle steel ring
+        this.playNoise(t, 0.085, 1650, 0.16)
+        this.playTone(t, 'triangle', 260, 115, 0.08, 0.14)
+        this.playTone(t + 0.015, 'sine', 1420, 980, 0.07, 0.05)
+        return
+      case 'attack-swing-combo2':
+        // Snappier pitched-up Stage-2 reverse backhand blade whistle
+        this.playNoise(t, 0.09, 2150, 0.17)
+        this.playTone(t, 'triangle', 340, 155, 0.085, 0.15)
+        this.playTone(t + 0.01, 'sine', 1840, 1260, 0.08, 0.06)
         return
       case 'attack-swing-heavy':
-        this.playNoise(t, 0.14, 620, 0.2)
-        this.playTone(t, 'sawtooth', 145, 58, 0.16, 0.18)
+        // Weighty Stage-3 overhead cleave whoosh + low bronze resonance
+        this.playNoise(t, 0.16, 680, 0.24)
+        this.playTone(t, 'sawtooth', 165, 52, 0.19, 0.2)
+        this.playTone(t + 0.02, 'triangle', 520, 210, 0.15, 0.11)
         return
       case 'bolt-cast':
-        this.playTone(t, 'triangle', 580, 260, 0.09, 0.14)
+        // Wizard thunder-talisman cast snap
+        this.playNoise(t, 0.06, 2600, 0.11)
+        this.playTone(t, 'triangle', 640, 290, 0.09, 0.14)
+        this.playTone(t + 0.015, 'sine', 1280, 740, 0.08, 0.07)
+        return
+      case 'bolt-cast-dh':
+        // Demon Hunter crisp razor-dart zip
+        this.playNoise(t, 0.05, 3400, 0.13)
+        this.playTone(t, 'sawtooth', 880, 390, 0.065, 0.11)
         return
       case 'attack-hit':
-        this.playNoise(t, 0.075, 1350, 0.19)
-        this.playTone(t, 'sine', 115, 42, 0.09, 0.24)
-        this.playTone(t, 'square', 220, 88, 0.065, 0.13)
+        // Crisp steel-bite + tight sub-bass thump
+        this.playNoise(t, 0.075, 1650, 0.21)
+        this.playTone(t, 'sine', 128, 42, 0.095, 0.26)
+        this.playTone(t, 'square', 240, 92, 0.06, 0.13)
         return
+      case 'attack-hit-heavy':
+        // Visceral Stage-3 / Heavy Skill crunch + deep sub-bass punch + metallic spark
+        this.playNoise(t, 0.12, 1180, 0.28)
+        this.playTone(t, 'sine', 142, 34, 0.16, 0.34)
+        this.playTone(t, 'sawtooth', 260, 74, 0.11, 0.17)
+        this.playTone(t + 0.015, 'triangle', 980, 1340, 0.1, 0.09)
+        return
+      case 'skill-sunder-cleave':
       case 'skill-cleave':
-        this.playNoise(t, 0.26, 520, 0.26)
-        this.playTone(t, 'sine', 95, 34, 0.26, 0.28)
-        this.playTone(t, 'sawtooth', 165, 52, 0.24, 0.2)
+        // 青霜横扫: 360° whirlwind wind-vortex + triple metallic sword-ring crescendo
+        this.playNoise(t, 0.32, 820, 0.26)
+        this.playTone(t, 'sine', 110, 36, 0.3, 0.3)
+        this.playTone(t, 'sawtooth', 190, 68, 0.26, 0.18)
+        this.playTone(t + 0.03, 'triangle', 1180, 1620, 0.22, 0.12)
+        this.playTone(t + 0.11, 'sine', 1560, 1120, 0.2, 0.1)
         return
+      case 'skill-iron-roar':
+        // 古神战吼: Deep primal Ancient God tectonic war-horn roar + shock rumble
+        this.playNoise(t, 0.36, 460, 0.26)
+        this.playTone(t, 'sawtooth', 132, 62, 0.42, 0.24)
+        this.playTone(t + 0.02, 'sawtooth', 198, 92, 0.38, 0.16)
+        this.playTone(t + 0.04, 'sine', 96, 32, 0.44, 0.32)
+        return
+      case 'skill-ruin-slam':
+        // 万剑归宗: Ethereal sword-choir chime -> whistling descending blades -> earth-shattering 0.22s slam!
+        this.playTone(t, 'sine', 880, 1320, 0.18, 0.12)
+        this.playTone(t + 0.04, 'triangle', 1175, 1760, 0.16, 0.1)
+        this.playNoise(t + 0.1, 0.14, 2200, 0.16)
+        this.playNoise(t + 0.21, 0.24, 520, 0.3)
+        this.playTone(t + 0.21, 'sine', 130, 28, 0.34, 0.36)
+        this.playTone(t + 0.22, 'sawtooth', 210, 48, 0.24, 0.2)
+        return
+      case 'skill-blood-ward':
+        // 古神护体: Deep crimson heartbeat pulse + jade-gold Daoist protective resonance
+        this.playTone(t, 'sine', 92, 48, 0.18, 0.26)
+        this.playTone(t + 0.11, 'sine', 118, 56, 0.2, 0.22)
+        this.playTone(t + 0.04, 'triangle', 440, 660, 0.32, 0.14)
+        this.playTone(t + 0.14, 'sine', 880, 1175, 0.34, 0.11)
+        return
+      case 'skill-eclipse-nova':
       case 'skill-nova':
-        this.playTone(t, 'sine', 260, 520, 0.24, 0.16)
-        this.playTone(t + 0.04, 'triangle', 390, 180, 0.26, 0.14)
+        // 太虚禁爆: Arcane array gather -> crystalline void implosion & thunderclap at 0.44s!
+        this.playTone(t, 'sine', 240, 560, 0.36, 0.16)
+        this.playTone(t + 0.06, 'triangle', 360, 740, 0.32, 0.13)
+        this.playNoise(t + 0.42, 0.22, 920, 0.26)
+        this.playTone(t + 0.42, 'sine', 140, 34, 0.32, 0.34)
+        this.playTone(t + 0.43, 'triangle', 680, 240, 0.24, 0.16)
         return
-      case 'skill-volley':
-        this.playTone(t, 'triangle', 740, 340, 0.08, 0.13)
-        this.playTone(t + 0.04, 'triangle', 820, 360, 0.08, 0.11)
-        return
+      case 'skill-frost-ring':
       case 'skill-frost':
-        this.playNoise(t, 0.2, 2400, 0.16)
-        this.playTone(t, 'sine', 880, 440, 0.22, 0.13)
+        // 极寒玄环: High-frequency crystalline ice-shatter + shimmering cold triad
+        this.playNoise(t, 0.22, 3400, 0.2)
+        this.playTone(t, 'sine', 1320, 760, 0.24, 0.14)
+        this.playTone(t + 0.03, 'triangle', 1760, 1180, 0.26, 0.12)
+        this.playTone(t + 0.07, 'sine', 2349, 1760, 0.28, 0.09)
         return
+      case 'skill-starlight-lance':
       case 'skill-lance':
-        this.playTone(t, 'sawtooth', 920, 280, 0.16, 0.15)
+        // 星陨雷矛: Piercing electric thunder-crack + supersonic plasma-spear shriek
+        this.playNoise(t, 0.12, 3800, 0.24)
+        this.playTone(t, 'sawtooth', 1240, 280, 0.22, 0.18)
+        this.playTone(t, 'sine', 180, 46, 0.18, 0.26)
+        this.playTone(t + 0.02, 'triangle', 1980, 880, 0.18, 0.11)
+        return
+      case 'skill-aether-ward':
+        // 玄光仙盾: Ethereal Xianxia bell triad + shimmering dome expansion
+        this.playTone(t, 'sine', 523.3, 523.3, 0.36, 0.15)
+        this.playTone(t + 0.05, 'triangle', 784, 784, 0.34, 0.13)
+        this.playTone(t + 0.11, 'sine', 1046.5, 1318.5, 0.38, 0.12)
+        this.playNoise(t, 0.18, 2600, 0.08)
+        return
+      case 'skill-piercing-volley':
+      case 'skill-volley':
+        // 三煞穿云: Rapid triple staggered razor-fan bowstring twang + whistling zip
+        this.playNoise(t, 0.07, 3200, 0.16)
+        this.playTone(t, 'triangle', 720, 310, 0.085, 0.15)
+        this.playNoise(t + 0.045, 0.07, 3500, 0.15)
+        this.playTone(t + 0.045, 'triangle', 840, 350, 0.085, 0.14)
+        this.playNoise(t + 0.09, 0.08, 3800, 0.15)
+        this.playTone(t + 0.09, 'triangle', 960, 410, 0.09, 0.13)
+        return
+      case 'skill-caltrop-snare':
+        // 锁魂钉阵: Metallic chain-clink scatter + iron spikes locking into stone
+        this.playNoise(t, 0.14, 2900, 0.18)
+        this.playTone(t, 'square', 1420, 960, 0.06, 0.11)
+        this.playTone(t + 0.05, 'square', 1680, 1120, 0.07, 0.1)
+        this.playTone(t + 0.1, 'triangle', 1240, 620, 0.12, 0.12)
+        this.playTone(t + 0.04, 'sine', 145, 58, 0.14, 0.18)
+        return
+      case 'skill-dusk-snipe':
+        // 绝影狙杀: High-tension draw whine -> supersonic whip-crack + deep sonic boom!
+        this.playTone(t, 'sine', 620, 1480, 0.08, 0.11)
+        this.playNoise(t + 0.06, 0.16, 4200, 0.28)
+        this.playTone(t + 0.06, 'sawtooth', 1640, 210, 0.22, 0.19)
+        this.playTone(t + 0.06, 'sine', 160, 32, 0.26, 0.34)
+        return
+      case 'skill-shadow-surge':
+        // 血遁疾影: Swirling shadow-wind whoosh + sharp phantom phase chime
+        this.playNoise(t, 0.22, 1850, 0.2)
+        this.playTone(t, 'sine', 280, 620, 0.18, 0.16)
+        this.playTone(t + 0.06, 'triangle', 920, 1480, 0.2, 0.12)
+        return
+      case 'ultimate-awaken':
+        // 古神降临 / 太虚禁阵 / 修罗降世: Majestic Ancient God Celestial Gong + Pentatonic Sword Resonance + Sub Shockwave!
+        this.playNoise(t, 0.42, 740, 0.28)
+        this.playTone(t, 'sine', 110, 32, 0.62, 0.38)
+        this.playTone(t, 'sawtooth', 146.8, 146.8, 0.55, 0.16)
+        this.playTone(t + 0.05, 'triangle', 293.7, 440, 0.48, 0.16)
+        this.playTone(t + 0.12, 'sine', 587.3, 880, 0.52, 0.15)
+        this.playTone(t + 0.2, 'triangle', 1174.7, 1318.5, 0.58, 0.12)
         return
       case 'skill-buff':
         this.playTone(t, 'triangle', 220, 330, 0.16, 0.16)

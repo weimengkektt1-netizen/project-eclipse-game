@@ -1476,7 +1476,10 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
   }
 
   const handleCombatEvent = (event: CombatEvent): void => {
-    audioEngine.play(event.audioCue)
+    // Basic attack audio plays on attackActive (exact blade-swing / projectile-release frame) to stay 100% locked with VFX & hit timing
+    if (event.type !== 'attackStarted') {
+      audioEngine.play(event.audioCue)
+    }
     const pPos = playerEntity.components.transform.position
     const classVfxColor = playerEntity.classId === 'wizard'
       ? 0x70c8ff
@@ -1639,9 +1642,11 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
       notifications.notify(`${def.zhName}觉醒`, 'legendary', '+40% 伤害 · +25% 移速 · 霸体护盾')
       return
     }
-    if (event.type === 'attackStarted' && event.attackerId === playerEntity.id) {
+    if (event.type === 'attackActive' && event.attackerId === playerEntity.id) {
       const facingY0 = playerEntity.components.transform.rotationY
-      smashNearbyUrns(pPos.x + Math.sin(facingY0) * 1.05, pPos.z + Math.cos(facingY0) * 1.05, 2.25)
+      const fwdX = Math.sin(facingY0)
+      const fwdZ = Math.cos(facingY0)
+      smashNearbyUrns(pPos.x + fwdX * 1.15, pPos.z + fwdZ * 1.15, event.reach)
       const tmId = ensureReliquaryState(profile).activeTransmog
       const tmAccent = tmId !== 'default' ? HERO_TRANSMOGS[tmId].accentHex : null
       const weaponRarity = profile.inventory.equipment.weapon?.rarity
@@ -1653,31 +1658,23 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
             ? 0x6ab4ff
             : null
       if (playerEntity.classId === 'barbarian') {
-        const stage = (event.comboStage === 2 ? 2 : event.comboStage === 3 ? 3 : 1) as 1 | 2 | 3
+        const stage = event.comboStage
         const arcHex = tmAccent ?? weaponRarityHex ?? (stage === 3 ? 0xff7b33 : classVfxColor)
-        combatVfx.spawnSlashArc(
-          pPos.x,
-          pPos.z,
-          playerEntity.components.transform.rotationY,
-          arcHex,
-          1.75,
-          stage,
-        )
-        combatTrails.spawnBladeArc(
-          pPos.x,
-          pPos.y,
-          pPos.z,
-          playerEntity.components.transform.rotationY,
-          stage === 3 ? 2.25 : 1.75,
-          arcHex,
-          stage,
-        )
+        // Center crescent slash along the forward sword reach so VFX visually matches exact damage reach!
+        const arcX = pPos.x + fwdX * 0.45
+        const arcZ = pPos.z + fwdZ * 0.45
+        const visualRadius = event.reach * (stage === 3 ? 0.86 : 0.82)
+        combatVfx.spawnSlashArc(arcX, arcZ, facingY0, arcHex, visualRadius, stage)
+        combatTrails.spawnBladeArc(arcX, pPos.y, arcZ, facingY0, event.reach, arcHex, stage)
+        if (stage === 3) {
+          combatVfx.spawnShockwave(pPos.x + fwdX * 1.45, pPos.z + fwdZ * 1.45, arcHex, 2.35, 0.28)
+          cameraShake = Math.max(cameraShake, 0.14)
+        }
       } else {
-        // Crisp muzzle surge ring for Wizard & Demon Hunter basic casts
-        const facingY = playerEntity.components.transform.rotationY
-        const mx = pPos.x + Math.sin(facingY) * 0.72
-        const mz = pPos.z + Math.cos(facingY) * 0.72
-        combatVfx.spawnHitBurst(mx, 1.08, mz, tmAccent ?? weaponRarityHex ?? classVfxColor, 5, 0.72)
+        // Crisp muzzle surge ring fired on exact projectile release frame!
+        const mx = pPos.x + fwdX * 0.72
+        const mz = pPos.z + fwdZ * 0.72
+        combatVfx.spawnHitBurst(mx, 1.08, mz, tmAccent ?? weaponRarityHex ?? classVfxColor, 7, 0.88)
       }
     }
     if (event.type === 'entityDefeated' && event.attackerId === playerEntity.id) {
@@ -1718,64 +1715,83 @@ export function createGame(root: HTMLElement, options: CreateGameOptions = {}): 
     if (event.type === 'skillUsed') {
       addStyleScore(styleRank, 14, false)
       if (activeLegendaryPowers.has('stormreaverEdge')) stormreaverArmed = true
-      cameraShake = Math.max(cameraShake, 0.18)
-      fovKick = Math.max(fovKick, 1.35)
+      cameraShake = Math.max(cameraShake, 0.2)
+      fovKick = Math.max(fovKick, 1.45)
       const facingY = playerEntity.components.transform.rotationY
-      const fx = pPos.x + Math.sin(facingY) * 2.1
-      const fz = pPos.z + Math.cos(facingY) * 2.1
+      const tx = event.targetX ?? pPos.x
+      const tz = event.targetZ ?? pPos.z
+      const rad = event.radius ?? 3.0
+      const rng = event.range ?? 10.0
       switch (event.skillId) {
-        // Barbarian 4-Skill Signature VFX
+        // Barbarian 4-Skill Signature VFX — anchored to EXACT true damage coordinates & radius!
         case 'sunderCleave':
-          combatVfx.spawnWhirlwindRing(pPos.x, pPos.z, 0xff8a30, 0xffe272)
-          combatTrails.spawnBladeArc(pPos.x, pPos.y, pPos.z, facingY, 2.55, 0xff8a30, 3)
+          combatVfx.spawnWhirlwindRing(tx, tz, 0xff8a30, 0xffe272, rad)
+          combatTrails.spawnBladeArc(tx, pPos.y, tz, facingY, rad, 0xff8a30, 3)
           break
         case 'ironRoar':
-          combatVfx.spawnSonicRoar(pPos.x, pPos.z, 0xff6e38)
+          combatVfx.spawnSonicRoar(tx, tz, 0xff6e38, rad)
           break
         case 'ruinSlam':
-          combatVfx.spawnSkyBladeBarrage(fx, fz, 0xff6824, 0xffd86b)
-          combatTrails.spawnGroundScorch(fx, fz, 2.1, 0xff6824)
+          combatVfx.spawnSkyBladeBarrage(tx, tz, 0xff6824, 0xffd86b)
+          combatTrails.spawnGroundScorch(tx, tz, rad * 0.85, 0xff6824)
+          cameraShake = Math.max(cameraShake, 0.28)
           break
         case 'bloodWard':
-          combatVfx.spawnAegisPillar(pPos.x, pPos.z, 0xff3b58, 0x4be396)
+          combatVfx.spawnAegisPillar(tx, tz, 0xff3b58, 0x4be396, rad)
           break
-        // Wizard 4-Skill Signature VFX
+        // Wizard 4-Skill Signature VFX — anchored to EXACT true target coordinates & radius/range!
         case 'eclipseNova':
-          combatVfx.spawnRuneArray(fx, fz, 0x70c8ff, 3.3, 0.92)
+          combatVfx.spawnRuneArray(tx, tz, 0x70c8ff, rad * 1.18, 0.92)
           combatVfx.spawnHitBurst(pPos.x, 1.2, pPos.z, 0x9ad8ff, 10, 1.1)
-          combatTrails.spawnGroundScorch(fx, fz, 2.2, 0x70c8ff)
+          combatTrails.spawnGroundScorch(tx, tz, rad * 0.95, 0x70c8ff)
           break
         case 'frostRing':
-          combatVfx.spawnFrostNova(pPos.x, pPos.z)
-          combatTrails.spawnGroundScorch(pPos.x, pPos.z, 2.4, 0x76e0ff)
+          combatVfx.spawnFrostNova(tx, tz, rad)
+          combatTrails.spawnGroundScorch(tx, tz, rad * 0.85, 0x76e0ff)
           break
         case 'starlightLance':
-          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0x8ce8ff, 8.2)
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0x8ce8ff, rng)
           break
         case 'aetherWard':
-          combatVfx.spawnAegisPillar(pPos.x, pPos.z, 0xa878ff, 0x70d8ff)
+          combatVfx.spawnAegisPillar(tx, tz, 0xa878ff, 0x70d8ff, rad)
           break
-        // Demon Hunter 4-Skill Signature VFX
+        // Demon Hunter 4-Skill Signature VFX — anchored to EXACT true spread & range!
         case 'piercingVolley':
-          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY - 0.22, 0xffa64a, 5.2)
-          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0xffd268, 5.8)
-          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY + 0.22, 0xffa64a, 5.2)
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY - 0.24, 0xffa64a, rng * 0.72)
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0xffd268, rng * 0.82)
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY + 0.24, 0xffa64a, rng * 0.72)
           break
         case 'caltropSnare':
-          combatVfx.spawnShadowBurst(pPos.x, pPos.z, 0xff7838, 0xffd25a)
+          combatVfx.spawnShadowBurst(tx, tz, 0xff7838, 0xffd25a, rad)
           break
         case 'duskSnipe':
-          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0xffb84a, 9.5)
-          fovKick = Math.max(fovKick, 2.0)
+          combatVfx.spawnBeamFlash(pPos.x, pPos.z, facingY, 0xffb84a, rng)
+          fovKick = Math.max(fovKick, 2.2)
+          cameraShake = Math.max(cameraShake, 0.24)
           break
         case 'shadowSurge':
-          combatVfx.spawnShadowBurst(pPos.x, pPos.z, 0xc268ff, 0xff8c42)
+          combatVfx.spawnShadowBurst(tx, tz, 0xc268ff, 0xff8c42, rad)
           break
       }
     }
     if (event.type === 'attackHit') {
       runDamageDealt += event.amount
       if (event.amount > runHighestHit) runHighestHit = event.amount
+      const struck = gameState.entities.get(event.targetId)
+      if (struck && event.attackerId === playerEntity.id) {
+        const sp = struck.components.transform.position
+        const impactHex = event.isCrit ? 0xffe46b : event.isHeavy ? 0xff8a38 : classVfxColor
+        combatVfx.spawnImpactCross(sp.x, 1.08, sp.z, impactHex, event.isHeavy || Boolean(event.isCrit))
+        combatVfx.spawnHitBurst(sp.x, 1.05, sp.z, impactHex, event.isHeavy ? 11 : 6, event.isHeavy ? 1.25 : 0.92)
+        if (event.isHeavy && !event.isCrit) {
+          hitStopRemaining = Math.max(hitStopRemaining, 0.044)
+          cameraShake = Math.max(cameraShake, 0.16)
+          fovKick = Math.max(fovKick, 0.95)
+        } else if (!event.isCrit) {
+          hitStopRemaining = Math.max(hitStopRemaining, 0.022)
+          cameraShake = Math.max(cameraShake, 0.075)
+        }
+      }
     }
     if (event.type === 'attackHit' && event.isCrit) {
       audioEngine.play('crit-hit')
